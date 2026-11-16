@@ -1,6 +1,6 @@
 ---
-name: TimeVision Web Home
-description: A calm work overview extending the established TimeVision iPhone identity.
+name: TimeVision Web
+description: Workspace desktop TimeVision nell’identità AGIC approvata.
 colors:
   page: "#fafafa"
   surface: "#ffffff"
@@ -19,68 +19,69 @@ colors:
 typography:
   headline:
     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
-    fontSize: "32px"
+    fontSize: "30px"
     fontWeight: 650
-    lineHeight: 1.17
-    letterSpacing: "-1px"
+    lineHeight: 1.15
+    letterSpacing: "-0.8px"
   title:
     fontSize: "19px"
     fontWeight: 650
     lineHeight: 1.4
 rounded:
-  panel: "16px"
-  action: "11px"
+  dialog: "16px"
+  panel: "14px"
+  table: "12px"
+  action: "9px"
 ---
 
-# Design System: TimeVision Web Home
+# Design System: TimeVision Web
 
 ## Overview
 
-Preserve the existing TimeVision identity while adapting Home to a browser. Neutral surfaces carry the information; the AGIC color family identifies progress, performance, and the primary action. This is an extension of the iPhone app, with a restrained desktop workspace and a compact mobile flow.
+TimeVision conserva il mondo visivo AGIC dell’app iPhone: superfici neutre, tipografia di sistema e gradiente arancio–corallo–magenta. Il desktop usa lo spazio orizzontale per confrontare dati, mantenere il contesto e modificare un documento. La direzione della superficie è descritta in `DESKTOP-BRIEF.md`.
 
 ## Colors
 
-The frontmatter records the light palette. The graph and continuous progress bar use the original orange–coral–magenta gradient; the white-text primary action uses the darker action gradient for contrast. Magenta marks selection and chargeable values.
+Il frontmatter riporta la palette chiara. Il gradiente originale accompagna grafico e progressione continua; il gradiente azione più scuro sostiene il testo bianco dei pulsanti primari. Il magenta identifica selezione e valori di addebitabilità. Gli avvisi di annotazione mancante usano ambra, testo e indicatori espliciti.
 
-Dark appearance uses page `#171719`, surface `#202023`, secondary `#2b2b30`, text `#f4f4f6`, muted `#b2b2bc`, line `#37373e`, accent `#ff73b6`, and soft accent `#302129`. Preserve the logo’s white backing in both themes.
+Il tema scuro usa pagina `#171719`, superficie `#202023`, superficie secondaria `#2b2b30`, testo `#f4f4f6`, testo secondario `#b2b2bc`, divisori `#37373e`, accento `#ff73b6` e fondo accento `#302129`. Il logo conserva il supporto bianco in entrambi i temi.
 
 ## Typography
 
-Use the native system sans stack throughout. The greeting stays on two lines and reduces to 29px on smaller layouts. Section titles are compact; most supporting text is 11–14px. Numeric summaries use tabular figures where alignment matters. Keep Italian sentence case and comma decimal formatting.
+Usare il carattere nativo di sistema. Il saluto resta su due righe; i titoli delle pagine sono compatti (28px), quelli degli inspector più piccoli (20px). Tabelle e controlli usano principalmente 12–14px; i numeri allineati adottano cifre tabulari. Le dimensioni del desktop rispettano la scala testo configurabile. Applicare le convenzioni della lingua selezionata a date e numeri.
 
 ## Layout
 
-Desktop uses a fixed 216px sidebar, a 73px top bar, and a content container up to 1512px. The main dashboard pairs the period/chart column with a 288px summary column. Panels use 24–28px padding and generous separation.
+Il sito si usa con larghezza di almeno 1024 pixel CSS e larghezza maggiore o uguale all’altezza. Sotto questa soglia o in verticale compare una schermata che invita ad allargare la finestra o usare l’app su iPhone; il workspace diventa inerte e non accessibile alla navigazione. Il sito non espone un flusso mobile alternativo.
 
-At 1180px the workspace tightens; at 900px the sidebar becomes an icon rail and content stacks. At 560px the sidebar becomes a compact brand header. Mobile reading order is period, quick summaries, then performance. The primary action spans the available width, and the chart keeps all twelve month labels.
+La barra laterale resta fissa (216px), con testata superiore (64px) e contenuto scorrevole senza limite globale di larghezza. Il padding orizzontale ordinario è 32px. Tra 1024 e 1199px la barra misura 190px e il padding 24px; da 1600px misurano rispettivamente 232px e 40px.
+
+La Home occupa due righe: quindicina con elementi da completare, poi andamento annuale con riepilogo commesse/clienti. Le colonne laterali misurano 300px, si riducono a 230px sulle finestre desktop minime e arrivano a 350px da 1600px. Da 1300px i valori annuali si dispongono accanto al grafico; sotto restano sopra. Le Impostazioni mantengono due colonne anche a 1024px.
+
+Spese, Assenze e Abilitazioni commesse usano tabelle con intestazioni persistenti, importi allineati e scorrimento interno quando necessario. Il Timesheet apre la matrice della quindicina, con cliente/commessa/attività a sinistra e giorni in colonne; la prima colonna rimane visibile durante lo scorrimento orizzontale. La cella apre il dettaglio del giorno sotto la matrice. L’editor o il dettaglio documento occupa un inspector destro da 420px, ridotto a 390px tra 1024 e 1199px e ampliato a 460px da 1600px. Il contesto resta visibile e inerte finché il documento è aperto.
 
 ## Elevation & Depth
 
-Use neutral tonal layers and thin separators. Resting panels have no decorative shadows. The year menu has a small positioning shadow; the native modal dialog uses a dim backdrop. Avoid glass effects and ornamental depth.
+Strati neutri e divisori sottili distinguono le superfici. I pannelli a riposo non hanno ombre decorative. I selettori ancorati usano un’ombra di posizionamento (`0 12px 32px #00000024`); i dialoghi di conferma oscurano lo sfondo. Nessun effetto vetro nel workspace desktop. Rispettare la preferenza di movimento ridotto.
 
 ## Shapes
 
-Panels and dialogs use 16px corners, the primary action 11px, and smaller controls roughly 7–10px. Circular treatment is reserved for the avatar and small state markers. Use one continuous progress track.
+Pannelli principali con angoli morbidi, tabelle e gruppi leggermente più compatti, controlli arrotondati secondo i token. L’inspector è un pannello rettangolare separato da una linea verticale. Avatar e piccoli indicatori sono circolari. La progressione usa una sola traccia continua.
 
 ## Components
 
-- **Period:** soft accent panel, readable completed-day/hour totals, continuous gradient progress, and a single primary action opening the read-only calendar dialog.
-- **Performance:** annual value and target above a monthly line chart. Missing months break the line; missing data stays explicitly empty. Year changes also update project/client totals. Month selection supports pointer input, previous/next controls, and arrow/Home/End keys.
-- **Quick summaries:** simple rows separated by rules, with counts and chevrons. Detail dialogs support close, Escape, backdrop dismissal, and restored trigger focus.
-- **Navigation:** Home is selected. Future destinations are visibly disabled on wide layouts and omitted from compact navigation.
-- **Accessibility:** visible focus outlines, labeled icon controls, a skip link, a live month detail region, native dialog behavior, and at least 44px icon buttons. Respect reduced motion.
+- **Navigazione:** barra laterale con destinazioni operative, stato selezionato magenta e Profilo aperto dal nome dell’account in basso. Nessuna voce Profilo nel menu principale.
+- **Quindicina:** riepilogo corrente in Home e controllo del periodo selezionato nel Timesheet. Calendario e lista distinguono ore mancanti da annotazioni mancanti; ogni avviso apre l’attività corretta. L’invio resta bloccato finché i requisiti non sono soddisfatti.
+- **Andamento:** valore annuale, obiettivo e linea mensile. I mesi senza dati restano vuoti e interrompono la linea. Cambio anno e selezione mese aggiornano il relativo contesto; sono disponibili controlli da tastiera.
+- **Tabelle e inspector:** righe compatte con etichette persistenti, stati testuali e azioni esplicite. Elenco, periodo, scorrimento e focus vengono ripristinati al ritorno; le bozze mantengono la protezione delle modifiche. I documenti inviati o bloccati restano in sola lettura.
+- **Campi e selettori:** etichette visibili, ricerca e scelta singola o multipla secondo il campo. I selettori sono ancorati al trigger, si adattano allo spazio sopra o sotto e mantengono ricerca, Escape, navigazione da tastiera e ripristino del focus.
+- **Accessibilità:** focus visibile, controlli con nome accessibile, collegamento per saltare la navigazione e attenzione al focus iniziale dei dettagli. La schermata di accesso desktop rende inerte il workspace fuori soglia. Verificare anche testo ingrandito, lingue e temi.
 
 ## Do's and Don'ts
 
-- Do preserve the AGIC logo, two-line greeting, continuous progress, monthly line, and clear empty states.
-- Do retain the darker primary-action gradient with white text.
-- Don't add scores, streaks, badges of achievement, or other gamification.
-- Don't imply that disabled destinations or read-only demo dialogs are completed workflows.
-## Estensione a tutte le pagine — 16 novembre 2026
-
-La Home approvata ora usa il motore dati dell’app e naviga a pagine complete. Il desktop mantiene una barra laterale e una testata; il Timesheet dispone calendario orizzontale ed editor affiancati. Liste e moduli condividono componenti, dimensioni e stati dell’app; su schermi ridotti diventano una colonna. L’accesso al Profilo è sul nome dell’account, non nel menu principale. I pannelli di scelta conservano ricerca, selezione e ripristino del focus.
-
-La quindicina evidenzia separatamente annotazioni e ore mancanti, con avvisi ambra e collegamenti diretti alle attività da correggere. Le annotazioni mancanti bloccano l’invio senza cancellare i valori inseriti. Periodi e scorrimento sono mantenuti per sezione. La navigazione conserva la protezione dei moduli modificati.
-
-Le sezioni sotto documentano la prima Home e i token originari. I limiti “Home-only” e le destinazioni disabilitate sono superati da questa estensione; palette e direzione restano valide.
-
+- Do mantenere logo AGIC, saluto su due righe, progressione continua, linea mensile e stati vuoti espliciti.
+- Do mantenere il gradiente azione scuro per i pulsanti con testo bianco.
+- Do conservare il contesto dell’elenco, l’indipendenza dei periodi e la protezione delle bozze.
+- Don't introdurre punteggi, serie, premi o altre forme di gamification.
+- Don't ripristinare layout telefonici, navigazione mobile o una voce Profilo nel menu principale del sito.
+- Don't presentare dati e invii locali come integrazione aziendale reale.

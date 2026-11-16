@@ -1,28 +1,32 @@
 # TimeVision Web
 
-Applicazione web dimostrativa completa, adattata dall’app iPhone alla Home desktop approvata. Progetto statico senza compilazione: `dist/`.
+Applicazione web dimostrativa per PC, adattata dall’app iPhone nell’identità AGIC approvata. Progetto statico senza compilazione: `dist/`.
 
-## Pagine e flussi
-Home, Timesheet giornaliero e tabellare, riepilogo/invio della quindicina, Spese, Assenze (ferie e permessi), Abilitazioni commesse, Profilo, Impostazioni, Supporto e dettagli.
+## Uso e flussi
+Usare una finestra orizzontale larga almeno 1024 pixel CSS, con larghezza maggiore o uguale all’altezza. Finestre strette o verticali mostrano l’invito ad allargare la finestra o usare l’app su iPhone.
 
-Il Profilo si apre dal nome Francesco Urilli in basso nella barra laterale; su browser piccoli dal nome nell’intestazione. Non compare nel menu principale.
+Home su due righe; Timesheet con matrice della quindicina, dettaglio giornaliero e inspector destro; Spese, Assenze e Abilitazioni commesse in tabelle; Impostazioni su due colonne. Il Profilo si apre dal nome Francesco Urilli in basso nella barra laterale e non compare nel menu principale. Sono disponibili anche Supporto e dettagli.
 
-I moduli supportano creazione e modifica, bozze riapribili senza duplicazioni, allegati locali, approvatori e persone in copia multipli. Le richieste inviate e i periodi bloccati rispettano la sola lettura. L’inserimento delle ore rispetta il limite giornaliero di otto ore, comprese le assenze approvate.
+I moduli supportano creazione e modifica, bozze riapribili senza duplicazioni, allegati locali, approvatori e persone in copia multipli. I selettori con ricerca sono ancorati al campo. Il ritorno dall’inspector ripristina periodo, scorrimento e focus; le modifiche non salvate mantengono la protezione della bozza. Richieste inviate e periodi bloccati rispettano la sola lettura. Il limite giornaliero è di otto ore, comprese le assenze approvate.
 
-Nel riepilogo della quindicina i giorni con annotazioni mancanti hanno un indicatore; l’elenco mostra ogni attività, cliente, commessa, giorno e ore. Cliccando l’avviso si apre l’attività corretta. L’invio richiede ore e note complete.
+La Home resta sulla quindicina corrente; i periodi delle sezioni sono indipendenti. Il riepilogo conserva il periodo scelto nel Timesheet. Calendario e lista segnalano le annotazioni mancanti; ogni avviso apre la relativa attività. L’invio richiede ore e note complete.
 
 ## Esecuzione locale
 `python3 -m http.server 4173 --directory dist`
 
 ## Dati e limiti
-Salvataggio locale nel browser, chiave compatibile con il motore dimostrativo dell’app. Nessun backend aziendale, sincronizzazione con l’iPhone o invio reale: gli invii cambiano lo stato locale. Il sito resta privato su Sites. Il progetto non contiene i dati effettivamente inseriti dagli utenti nel browser.
+Salvataggio locale nel browser, con chiave compatibile con il motore dimostrativo dell’app. Nessun backend aziendale, sincronizzazione con l’iPhone o invio reale: gli invii cambiano lo stato locale. Il sito resta privato su Sites. Il progetto non contiene i dati effettivamente inseriti dagli utenti nel browser.
 
 Il calendario dimostrativo usa otto ore lun–ven. Restano le date e le assenze approvate delle fixture, anche future; le regole effettive aziendali non sono collegate. Per nuove installazioni viene aggiunta un’attività di esempio senza nota nel giorno corrente, se lavorativo, per rendere verificabile l’avviso.
 
 ## Struttura
-- `core/`: motore, traduzioni e componenti ripresi dall’app; la versione iPhone resta separata.
-- `workspace.js`, `workspace.css`: adattamento desktop, navigazione, Home e avvisi delle annotazioni.
-- `home-template.js`, `styles.css`: struttura e identità della Home web approvata.
+- `dist/core/`: motore, traduzioni e componenti ripresi dall’app; la versione iPhone resta separata.
+- `dist/workspace.js`, `dist/workspace.css`: collegamento tra motore, navigazione web e Home approvata.
+- `dist/desktop.js`, `dist/desktop.css`: composizione desktop, tabelle, inspector, selettori ancorati e schermata di accesso per finestre non supportate; caricati dopo gli adattamenti precedenti.
+- `dist/home-template.js`, `dist/styles.css`: struttura e identità della Home web approvata.
+- `PRODUCT.md`, `DESIGN.md`, `DESKTOP-BRIEF.md`: contesto prodotto, sistema visivo e contratto della superficie desktop.
 
 ## Verifica
-48 controlli funzionali WebKit superati, inclusa la regressione del periodo storico nel riepilogo. 480 casi di layout: 20 pagine/stati, tre lingue, due temi, quattro larghezze (320/375/768/1440). Controllati visivamente Home, Timesheet, Assenze, Impostazioni e avvisi della quindicina. Navigazioni orizzontali e tabelle mantengono lo scorrimento previsto.
+Evidenze in `../../work/`: 48 controlli funzionali WebKit superati (`desktop-v3-flow-results.json`) e 23 controlli di interazione desktop superati (`desktop-v3-interaction-results.json`). Il controllo layout comprende 120 casi per larghezza a 1024, 1366, 1440 e 1920px: 20 pagine/stati, tre lingue (it/en/de) e due temi. Altri 120 casi con testo ingrandito a 1024px non riportano errori. I controlli a 900×700 e 1200×1400 confermano schermata di accesso e workspace inerte.
+
+La revisione finale frontend/desktop ha espresso «ship» sulle schermate fornite a 1440×900, 1024×768 e sulla schermata di accesso a 390×844; il revisore non ha eseguito autonomamente il browser. Queste verifiche non attestano dispositivi fisici o compatibilità completa tra browser. Il launcher Impeccable non era disponibile: nessun passaggio del detector è dichiarato. L’assenza preesistente di `.impeccable/design.json` resta uno scostamento dello strumento, senza riparazioni fuori ambito.

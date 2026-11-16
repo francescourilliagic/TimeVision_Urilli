@@ -1,0 +1,157 @@
+/* Desktop presentation; document validation and persistence remain in core. */
+desktopTable=true;
+languageRows.push(
+ ['Apri','Open','Öffnen'],['Data','Date','Datum'],['Importo','Amount','Betrag'],['Stato','Status','Status'],['Giustificativi','Receipts','Belege'],
+ ['Ore della quindicina','Period hours','Stunden im Zeitraum'],['Seleziona una cella per aprire le attività del giorno.','Select a cell to open the day’s activities.','Wähle eine Zelle, um die Tätigkeiten des Tages zu öffnen.'],
+ ['Giornata selezionata','Selected day','Ausgewählter Tag'],['Chiudi dettaglio','Close details','Details schließen'],['Aggiungi attività','Add activity','Tätigkeit hinzufügen'],
+ ['Il tuo spazio di lavoro','Your workspace','Dein Arbeitsbereich'],['Da usare su uno schermo orizzontale','Use a landscape screen','Auf einem Querformat-Bildschirm verwenden'],
+ ['Allarga la finestra ad almeno 1024 pixel e usa l’orientamento orizzontale. Su iPhone trovi TimeVision nell’app.','Widen the window to at least 1024 pixels and use landscape orientation. On iPhone, use the TimeVision app.','Vergrößere das Fenster auf mindestens 1024 Pixel im Querformat. Auf dem iPhone nutze die TimeVision-App.'],
+ ['Dettaglio documento','Document details','Dokumentdetails'],['Periodo','Period','Zeitraum'],['Responsabile','Manager','Verantwortliche Person'],['Annotazione mancante','Missing note','Fehlende Notiz'],['Nessun allegato','No attachment','Kein Anhang'],['giorno','day','Tag'],['giorni','days','Tage']
+);
+const desktopBaseExpenseList=expenseList,desktopBaseAbsenceList=absenceList,desktopBasePermissionList=permissionList;
+function deskTable(headers,rows,label){return '<div class="desktop-table-scroll"><table class="desktop-record-table" aria-label="'+esc(label)+'"><thead><tr>'+headers.map(h=>'<th scope="col">'+h+'</th>').join('')+'<th scope="col"><span class="sr-only">Apri</span></th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';}
+function deskOpen(attribute,id,label){return '<button class="desktop-open" data-i18n="off" '+attribute+'="'+esc(id)+'" aria-label="'+esc(translateUI('Apri')+' '+label)+'">'+icon('chevron')+'</button>';}
+expenseList=function(){
+ const node=document.createElement('div');node.innerHTML=desktopBaseExpenseList();
+ const rows=expensePeriodRows().filter(x=>expenseStatus==='all'||x.status===expenseStatus).sort(compareExpenses);
+ node.querySelector('.expenses-unified-list').innerHTML=rows.length?deskTable(['Data','Causale','Cliente / Commessa','Giustificativi','Stato','Importo'],rows.map(x=>'<tr'+(editId===x.id?' class="current-record"':'')+'><td class="date-cell">'+fmt(x.date,{day:'2-digit',month:'short',year:'numeric'})+'</td><td><button class="desktop-record-name" data-desktop-expense="'+esc(x.id)+'">'+expenseCategoryMark(x.category)+'<strong>'+esc(x.category||'Spesa da completare')+'</strong></button></td><td><strong>'+esc(client(x.client)?.name||'Cliente da selezionare')+'</strong><small>'+esc(projectText(x.client,x.project)||'—')+'</small></td><td class="receipt-cell">'+(x.files?.length?icon('clip')+' '+x.files.length:'<span class="muted">—</span>')+'</td><td>'+badge(x.status)+'</td><td class="amount-cell">'+(x.status==='Bozza'&&!x.amount?'—':euro(x.amount))+'</td><td>'+deskOpen('data-desktop-expense',x.id,translateUI('Spesa')+' '+fmt(x.date,{day:'numeric',month:'long',year:'numeric'})+' · '+(client(x.client)?.name||translateUI('Cliente da selezionare')))+'</td></tr>'),'Le mie spese'):'';
+ return node.innerHTML;
+};
+absenceList=function(pending=false){
+ const node=document.createElement('div');node.innerHTML=desktopBaseAbsenceList(pending);
+ const status=pending?'In approvazione':absenceStatus,rows=db.absences.filter(x=>status==='all'||x.status===status).sort((a,b)=>pending?a.from.localeCompare(b.from):b.from.localeCompare(a.from)).slice(0,absenceLimit);
+ node.querySelectorAll('.absence-month').forEach(x=>x.remove());
+ if(rows.length){const table=deskTable(['Tipo di richiesta','Periodo','Durata','Approvatori','Stato'],rows.map(x=>'<tr'+(editId===x.id?' class="current-record"':'')+'><td><button class="desktop-record-name" data-detail="'+esc(x.id)+'"><span class="absence-type-icon '+(x.type==='Ferie'?'holiday':'permission')+'">'+icon(x.type==='Ferie'?'leave':'clock')+'</span><strong>'+esc(x.type||'Richiesta da completare')+'</strong></button></td><td>'+fmt(x.from,{day:'numeric',month:'short',year:'numeric'})+(x.to&&x.to!==x.from?' – '+fmt(x.to,{day:'numeric',month:'short',year:'numeric'}):'')+(x.type==='Permesso'?'<small>'+esc(x.start||'—')+'–'+esc(x.end||'—')+'</small>':'')+'</td><td>'+esc(x.type==='Ferie'?days(x.from,x.to||x.from)+' '+translateUI(days(x.from,x.to||x.from)===1?'giorno':'giorni'):num(timeHours(x.start,x.end))+'h')+'</td><td>'+esc(personNames(x.approver).join(', ')||'—')+'</td><td>'+badge(x.status)+'</td><td>'+deskOpen('data-detail',x.id,translateUI(x.type)+' '+fmt(x.from,{day:'numeric',month:'long',year:'numeric'}))+'</td></tr>'),'Assenze');
+  const more=node.querySelector('.absence-more');if(more)more.insertAdjacentHTML('beforebegin',table);else node.insertAdjacentHTML('beforeend',table);
+ }
+ return node.innerHTML;
+};
+permissionList=function(){
+ const node=document.createElement('div');node.innerHTML=desktopBasePermissionList();
+ node.querySelector('.page-actions-header [data-action="back"]')?.remove();
+ const rows=db.permissions.filter(x=>(permissionTab==='active'?x.status==='Attiva':permissionTab==='drafts'?x.status==='Bozza':x.status!=='Attiva'&&x.status!=='Bozza')&&((client(x.client)?.name||'')+' '+projectText(x.client,x.project)).toLowerCase().includes(search.toLowerCase()));
+ if(rows.length)node.querySelector('#permission-results').innerHTML=deskTable(['Cliente','Commessa','Periodo','Responsabile','Stato'],rows.map(x=>'<tr'+(editId===x.id?' class="current-record"':'')+'><td><button class="desktop-record-name" data-detail="'+esc(x.id)+'"><strong>'+esc(client(x.client)?.name||'Cliente da selezionare')+'</strong></button></td><td>'+esc(projectText(x.client,x.project)||'—')+'</td><td>'+esc(x.unlimited?'Senza limiti':x.period||'—')+'</td><td>'+esc(x.manager||'—')+'</td><td>'+badge(x.status)+'</td><td>'+deskOpen('data-detail',x.id,(client(x.client)?.name||translateUI('Cliente da selezionare'))+' · '+projectText(x.client,x.project))+'</td></tr>'),'Abilitazioni commesse');
+ return node.innerHTML;
+};
+desktopHome=function(){
+ return '<div class="tv-home desktop-home">'+homeWelcome()+'<div class="desktop-home-top">'+periodHome().replace('period-home home-focus','period-home home-focus web-period-home')+'<aside class="context-column"><section class="watch"><h2>Da tenere d’occhio</h2>'+(homeWatch()||'<p class="muted">Nessun documento da completare.</p>')+'</section></aside></div><div class="desktop-home-bottom">'+webPerformance()+'<aside class="desktop-work-column">'+webWorkSummary()+'</aside></div></div>';
+};
+const desktopBaseTimesheetTable=desktopTimesheetTable;
+desktopTimesheetTable=function(p){
+ const node=document.createElement('div');node.innerHTML=desktopBaseTimesheetTable(p);
+ node.querySelector('.small.muted').textContent='Seleziona una cella per aprire le attività del giorno.';
+ node.querySelectorAll('thead th').forEach((th,i)=>{if(i>0&&i<=p.days.length){const d=p.days[i-1];th.innerHTML='<span>'+fmt(d.date,{weekday:'short'})+'</span><b>'+dt(d.date).getDate()+'</b>';if(!d.expected)th.classList.add('rest-day');if(d.date===date)th.classList.add('selected-day');}});
+ node.querySelectorAll('[data-web-date]').forEach(button=>{
+  const day=button.dataset.webDate;button.removeAttribute('data-web-date');button.dataset.desktopDay=day;
+  if(!p.days.find(d=>d.date===day)?.expected)button.parentElement.classList.add('rest-day');
+  if(day===date)button.parentElement.classList.add('selected-day');
+  if(p.missingNotes.some(x=>x.date===day)){button.classList.add('desktop-cell-warning');button.setAttribute('aria-label',button.getAttribute('aria-label')+', '+translateUI('Annotazione mancante'));}
+ });
+ return node.innerHTML;
+};
+let desktopDayOpen=false,desktopOrigin=null;
+function desktopDayPanel(){
+ const account=dayAccounting(date),locked=periodLocked(date);
+ return '<section class="desktop-day-panel"><header class="row"><div><h2>'+fmt(date,{weekday:'long',day:'numeric',month:'long'})+'</h2><p class="muted">'+num(account.total)+' / 8 ore</p></div><div class="row">'+(!locked&&hoursAvailable(date)>0?'<button class="primary" data-action="new">'+icon('plus')+'Aggiungi attività</button>':'')+'<button class="icon-btn" data-desktop-close-day aria-label="Chiudi dettaglio">'+icon('down')+'</button></div></header>'+account.entries.map(x=>'<button class="desktop-day-entry" data-edit="'+esc(x.id)+'"><span><strong>'+esc(task(x.client,x.project,x.task)?.name||'Attività')+'</strong><small>'+esc(client(x.client)?.name||'')+' · '+esc(projectText(x.client,x.project))+'</small></span><span class="desktop-entry-note '+(!x.note?.trim()?'note-missing':'')+'" data-i18n="'+(x.note?.trim()?'off':'on')+'">'+esc(x.note?.trim()||'Annotazione mancante')+'</span><b>'+num(x.hours)+'h</b>'+icon('chevron')+'</button>').join('')+timesheetAbsences(account)+(!account.entries.length&&!account.absences.length?empty('Nessuna attività','Apri il modulo per registrare le ore di questa giornata.'):'')+'</section>';
+}
+desktopTimesheet=function(editor=''){
+ const p=getPeriod();
+ const header='<header class="web-heading"><div><h1>Timesheet</h1><p>Registra le attività e controlla la quindicina</p></div><div class="row"><button class="secondary" data-action="timesheet-today">Oggi</button><button class="primary" data-action="period-review">'+icon('check')+'Controlla quindicina</button></div></header>';
+ const toolbar='<div class="desktop-period-toolbar"><div class="row">'+periodNavigation()+periodBadge(p.status)+'</div><div class="desktop-period-status"><span>'+num(p.recorded)+' / '+num(p.expected)+' ore · '+p.complete+' / '+p.working+' giorni completi</span>'+(p.missingNotes.length&&!p.sent?'<button class="desktop-note-warning" data-action="period-review">'+icon('info')+'Annotazioni mancanti: '+p.missingNotes.length+'</button>':'')+'</div></div>';
+ const table=header+toolbar+desktopTimesheetTable(p)+(desktopDayOpen||!desktopTable?desktopDayPanel():'<div class="desktop-table-footer"><span class="muted">'+fmt(date,{day:'numeric',month:'long',year:'numeric'})+'</span>'+(!periodLocked(date)&&hoursAvailable(date)>0?'<button class="secondary" data-action="new">'+icon('plus')+'Aggiungi attività</button>':'')+'</div>');
+ return editor?desktopSplit(table,editor,'hours'):table+'<div class="web-editor-idle" hidden></div>';
+};
+function desktopSplit(context,body,kind){
+ const content=document.createElement('div');content.innerHTML=body;
+ content.querySelectorAll('p.small.muted').forEach(p=>{if(p.textContent.startsWith('Nel prototipo il periodo')||p.textContent.startsWith('L’invio crea una richiesta di test')||p.textContent.startsWith('Se torni indietro, le modifiche'))p.remove();});
+ return '<div class="desktop-split"><section class="desktop-context" inert aria-hidden="true">'+context+'</section><section class="desktop-inspector web-editor is-editing" role="region" aria-label="Dettaglio documento" data-kind="'+esc(kind)+'">'+content.innerHTML+'</section></div>';
+}
+const desktopPreviousBody=desktopBody;
+desktopBody=function(body){
+ if(view==='stats'&&screen==='main')return desktopHome();
+ if(view==='timesheet'&&(screen==='main'||screen==='form'&&draft.kind==='hours'))return desktopTimesheet(screen==='form'?body:'');
+ if(screen==='form'){
+  const selectedPeriod=periodAnchor;if(desktopOrigin&&draft.kind!=='hours')periodAnchor=desktopOrigin.period;
+  const context=activityExpenseContext?desktopTimesheet():draft.kind==='expense'?expenseList():draft.kind==='absence'?absenceList():permissionList();
+  periodAnchor=selectedPeriod;
+  return desktopSplit(context,body,draft.kind);
+ }
+ if(screen==='detail'){
+  const item=db.absences.find(x=>x.id===editId);return desktopSplit(item?absenceList():permissionList(),body,item?'absence':'permission');
+ }
+ if(screen==='period-review'){
+  const node=document.createElement('div');node.innerHTML=body;
+  const notes=node.querySelector('.period-missing-notes'),cta=node.querySelector('.period-inline-action');
+  if(notes||cta){const side=document.createElement('aside');side.className='desktop-review-side';if(notes)side.append(notes);if(cta)side.append(cta);const main=document.createElement('section');main.className='desktop-review-calendar';const root=node.firstElementChild;main.append(...root.childNodes);root.append(main,side);root.classList.add('desktop-review-layout');}
+  return '<div class="web-page web-page-period-review">'+node.innerHTML+'</div>';
+ }
+ return desktopPreviousBody(body);
+};
+const desktopPreviousRender=render;
+let desktopLastPage='',desktopContextTop=0;
+render=function(){
+ const oldScroller=document.querySelector('.desktop-context')||document.querySelector('#app>.screen');
+ const wasSplit=!!document.querySelector('.desktop-split');
+ if(!wasSplit&&screen==='detail')desktopOrigin={view,screen:'main',period:periodAnchor,top:oldScroller?.scrollTop||0,id:editId,kind:db.absences.some(x=>x.id===editId)?'absence':'permission'};
+ if(oldScroller&&(!wasSplit||desktopLastPage===view+':'+screen))desktopContextTop=oldScroller.scrollTop;
+ const returning=wasSplit&&screen!=='form'&&screen!=='detail'&&desktopOrigin?.view===view;
+ if(returning&&desktopOrigin.kind!=='hours')periodAnchor=desktopOrigin.period;
+ desktopPreviousRender();
+ const split=document.querySelector('.desktop-split');document.querySelector('#app>.screen').classList.toggle('has-desktop-split',!!split);
+ if(split){
+  split.querySelector('.desktop-context').scrollTop=desktopContextTop;
+  const inspector=split.querySelector('.desktop-inspector'),h=inspector.querySelector('h1');if(h){h.id='desktop-inspector-title';inspector.setAttribute('aria-labelledby',h.id);}
+  const formNode=inspector.querySelector('#edit-form');
+  if(formNode){const actions=document.createElement('div');actions.className='desktop-form-actions';for(const selector of [':scope>.primary[type="submit"]',':scope>.document-delete-button']){const button=formNode.querySelector(selector);if(button)actions.append(button);}formNode.append(actions);}
+  const camera=inspector.querySelector('label:has(#camera)');if(camera)camera.remove();
+  const files=inspector.querySelector('label:has(#attachments)');if(files)files.parentElement.classList.add('desktop-attachments');
+ }
+ if(split&&!wasSplit&&screen==='detail')queueMicrotask(()=>{const heading=document.querySelector('.desktop-inspector h1');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}});
+ desktopLastPage=view+':'+screen;
+ if(returning){const origin={...desktopOrigin};queueMicrotask(()=>{const page=document.querySelector('#app>.screen');if(page&&!page.classList.contains('has-desktop-split')){page.scrollTop=origin.top;const attr=origin.kind==='expense'?'data-desktop-expense':origin.kind==='hours'?'data-edit':'data-detail';const target=origin.id?[...page.querySelectorAll('['+attr+']')].find(el=>el.getAttribute(attr)===origin.id):page.querySelector('[data-action="new"],[data-action="permission-new"]');(target||page).focus({preventScroll:true});}});desktopOrigin=null;}
+ document.querySelectorAll('.mobile-account').forEach(el=>el.remove());
+ document.querySelectorAll('.web-demo-label').forEach(el=>el.hidden=true);
+ const back=document.querySelector('.web-page-settings>.back');if(back)back.querySelector('button')?.remove();
+ localizeUI(document.body);
+};
+const desktopOriginalStartForm=startForm;
+startForm=function(kind,id=null){
+ desktopContextTop=(document.querySelector('.desktop-context')||document.querySelector('#app>.screen'))?.scrollTop||0;
+ if(!document.querySelector('.desktop-split'))desktopOrigin={view,screen,period:periodAnchor,top:desktopContextTop,kind,id};
+ desktopOriginalStartForm(kind,id);
+ if(screen==='form')queueMicrotask(()=>document.querySelector('.desktop-inspector .back button')?.focus({preventScroll:true}));
+};
+document.addEventListener('click',event=>{
+ const expense=event.target.closest('[data-desktop-expense]');if(expense){startForm('expense',expense.dataset.desktopExpense);return;}
+ const day=event.target.closest('[data-desktop-day]');if(day){date=day.dataset.desktopDay;periodAnchor=date;desktopDayOpen=true;desktopTable=true;render();return;}
+ if(event.target.closest('[data-desktop-close-day]')){desktopDayOpen=false;desktopTable=true;render();}
+});
+document.addEventListener('keydown',event=>{
+ if(event.key==='Escape'&&document.querySelector('.desktop-inspector')&&!document.querySelector('.picker-overlay,.entry-overlay,.draft-exit-overlay,dialog[open]')){event.preventDefault();document.querySelector('.desktop-inspector [data-action="back"]')?.click();}
+});
+// Use the same searchable selectors, positioned against their desktop trigger.
+const desktopShowSheet=showSheet,desktopDismissSheet=dismissSheet;
+showSheet=function(overlay){desktopShowSheet(overlay);if(overlay.classList.contains('picker-overlay'))requestAnimationFrame(()=>requestAnimationFrame(()=>overlay.querySelector('input[type="search"]')?.focus({preventScroll:true})));};
+dismissSheet=function(overlay,done){if(overlay?.classList.contains('desktop-popover')){overlay.remove();done?.();}else desktopDismissSheet(overlay,done);};
+document.addEventListener('click',event=>{
+ const trigger=event.target.closest('.picker-trigger');if(!trigger||trigger.disabled)return;
+ const rect=trigger.getBoundingClientRect();
+ queueMicrotask(()=>{
+  const overlay=document.querySelector('.picker-overlay');if(!overlay)return;
+  const sheet=overlay.querySelector('.picker-sheet');if(!sheet)return;
+  overlay.classList.add('desktop-popover');
+  const width=Math.min(480,Math.max(320,rect.width)),below=innerHeight-rect.bottom-20,above=rect.top-20,useBelow=below>=240||below>=above;
+  Object.assign(sheet.style,{position:'fixed',left:Math.max(12,Math.min(rect.left,innerWidth-width-12))+'px',right:'auto',top:useBelow?rect.bottom+6+'px':'auto',bottom:useBelow?'auto':innerHeight-rect.top+6+'px',margin:'0',width:width+'px',maxHeight:Math.min(480,Math.max(160,useBelow?below:above))+'px',transform:'none'});
+ });
+},true);
+const desktopGate=document.createElement('section');desktopGate.className='desktop-size-gate';desktopGate.setAttribute('aria-labelledby','desktop-size-title');
+desktopGate.innerHTML='<img src="logo.png" alt="TimeVision"><h1 id="desktop-size-title">Da usare su uno schermo orizzontale</h1><p>Allarga la finestra ad almeno 1024 pixel e usa l’orientamento orizzontale. Su iPhone trovi TimeVision nell’app.</p>';
+document.body.append(desktopGate);
+function desktopCheckViewport(){
+ const blocked=innerWidth<1024||innerHeight>innerWidth;
+ document.documentElement.classList.toggle('desktop-size-blocked',blocked);
+ document.querySelector('.device-stage').inert=blocked;document.querySelector('#web-topbar').inert=blocked;
+ desktopGate.inert=!blocked;
+}
+window.addEventListener('resize',desktopCheckViewport);
+render();desktopCheckViewport();

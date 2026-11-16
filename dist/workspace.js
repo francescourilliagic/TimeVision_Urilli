@@ -4,7 +4,7 @@ paths.sun='M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4M5.6 18.4 7 17M
 languageRows.push(['attività senza nota. Completa le annotazioni prima di inviare la quindicina.','activities without notes. Complete the notes before submitting the period.','Tätigkeiten ohne Notiz. Ergänze die Notizen vor dem Einreichen des Zeitraums.'],['annotazioni mancanti','missing notes','fehlende Notizen'],['Il riepilogo segue l’anno selezionato.','The summary follows the selected year.','Die Übersicht folgt dem ausgewählten Jahr.'],['Il tuo lavoro, a colpo d’occhio.','Your work at a glance.','Deine Arbeit auf einen Blick.'],['Navigazione principale','Main navigation','Hauptnavigation'],['Cambia aspetto','Change appearance','Darstellung ändern'],['Nessun documento da completare.','No documents to complete.','Keine Dokumente zu vervollständigen.']);
 languageRows.push(['Automatico (sistema)','Automatic (system)','Automatisch (System)'],['Annotazioni da completare','Notes to complete','Notizen vervollständigen'],['Annotazioni mancanti','Missing notes','Fehlende Notizen'],['Nota mancante','Missing note','Fehlende Notiz'],['Torna al controllo quindicina','Back to period review','Zurück zur Zeitraumprüfung'],['Ambiente dimostrativo · dati locali','Demo environment · local data','Demo-Umgebung · lokale Daten'],['L’invio sarà disponibile quando ore e annotazioni saranno complete.','Submission will be available when hours and notes are complete.','Das Einreichen ist möglich, wenn Stunden und Notizen vollständig sind.']);
 let webHistoryPopping=false;
-function webRoute(){return ['permissions','settings','text-settings','app-info','demo-settings','notification-settings','support'].includes(screen)?screen:view;}
+function webRoute(){if(screen==='form'&&draft.kind==='permission'||screen==='detail'&&db.permissions.some(x=>x.id===editId))return 'permissions';return ['permissions','settings','text-settings','app-info','demo-settings','notification-settings','support'].includes(screen)?screen:view;}
 const routeNames={stats:'Home',timesheet:'Timesheet',expenses:'Spese',absences:'Assenze',profile:'Profilo',permissions:'Abilitazioni commesse',settings:'Impostazioni'};
 function webNavigate(route){
  if(['permissions','settings','support','notification-settings','text-settings','app-info','demo-settings'].includes(route)){activateSectionPeriod('profile');view='profile';search='';go(route);}
@@ -29,7 +29,7 @@ refreshPerformance=function(){
  enhancePickers();localizeUI($('#app'));scroller.scrollTop=top;
 };
 function desktopSidebar(){
- const route=screen==='permissions'||draft.kind==='permission'&&screen==='form'?'permissions':['settings','text-settings','app-info','demo-settings','notification-settings','support'].includes(screen)?'settings':view;
+ const route=webRoute()==='permissions'?'permissions':['settings','text-settings','app-info','demo-settings','notification-settings','support'].includes(screen)?'settings':view;
  const links=[['stats','home','Home'],['timesheet','clock','Timesheet'],['expenses','receipt','Spese'],['absences','leave','Assenze'],['permissions','briefcase','Abilitazioni commesse'],['settings','settings','Impostazioni']];
  return '<aside class="web-sidebar"><a class="web-brand" href="./"><img src="logo.png" alt=""><strong>TimeVision</strong></a><nav aria-label="Navigazione principale">'+links.map(([id,mark,label])=>'<button aria-label="'+label+'" '+(['permissions','settings'].includes(id)?'data-web-action="'+id+'"':'data-view="'+id+'"')+' class="'+(route===id?'selected':'')+'">'+icon(mark)+'<span>'+label+'</span></button>').join('')+'</nav><div class="web-sidebar-bottom"><button data-web-action="support">'+icon('book')+'<span>Guida e assistenza</span></button><p class="web-demo-label">Ambiente dimostrativo · dati locali</p><button data-view="profile" class="web-account">'+profileAvatar()+'<span><strong>Francesco Urilli</strong><small>AGIC Technology</small></span></button></div></aside>';
 }
@@ -48,7 +48,7 @@ periodReview=function(){
 };
 render=function(){
  originalWebRender();
- const route=['permissions','settings','text-settings','app-info','demo-settings','notification-settings','support'].includes(screen)?screen:view;
+ const route=webRoute();
  const title=routeNames[route]||({support:'Guida e assistenza','text-settings':'Dimensione testo','app-info':'Informazioni sull’app','demo-settings':'Ambiente dimostrativo','notification-settings':'Notifiche'})[route]||'TimeVision';
  document.title=translateUI(title)+' · TimeVision';
  $('#web-topbar').innerHTML='<span class="breadcrumb">TimeVision <span>/</span><strong>'+esc(title)+'</strong></span><div class="topbar-actions"><button class="mobile-account" data-view="profile" aria-label="Profilo di Francesco Urilli">'+profileAvatar()+'<span data-i18n="off">Francesco Urilli</span></button><button class="icon-btn" data-web-theme aria-label="Cambia aspetto">'+icon(document.documentElement.classList.contains('dark-mode')?'sun':'moon')+'</button></div>';
