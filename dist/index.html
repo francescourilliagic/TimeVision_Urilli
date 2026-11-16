@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="it">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="theme-color" content="#fafafa"><meta name="description" content="TimeVision: la tua quindicina, l’andamento del lavoro e i documenti da completare."><title>Home · TimeVision</title><link rel="icon" href="logo.png"><link rel="stylesheet" href="styles.css"><script src="app.js" defer></script></head>
+<body>
+<a class="skip" href="#main">Vai al contenuto</a>
+<aside class="sidebar" aria-label="Navigazione principale">
+<a class="brand" href="./"><img src="logo.png" alt="" width="33" height="33"><span>TimeVision</span></a>
+<nav>
+<a href="./" class="nav-item selected" aria-current="page"><span data-icon="home"></span>Home</a>
+<button class="nav-item" disabled title="Il Timesheet web sarà disponibile nella prossima fase"><span data-icon="clock"></span>Timesheet</button>
+<button class="nav-item" disabled title="La pagina Spese sarà disponibile nella prossima fase"><span data-icon="receipt"></span>Spese</button>
+<button class="nav-item" disabled title="La pagina Assenze sarà disponibile nella prossima fase"><span data-icon="calendar"></span>Assenze</button>
+</nav>
+<div class="sidebar-bottom"><p class="preview-label"><span class="demo-dot"></span> Anteprima web</p><p class="preview-copy">Dati dimostrativi.<br>Per ora, esplora la Home.</p><div class="account"><span class="avatar">FU</span><div><strong>Francesco Urilli</strong><small>AGIC Technology</small></div></div></div>
+</aside>
+<div class="workspace">
+<header class="topbar"><span class="breadcrumb">TimeVision <span>/</span> <strong>Home</strong></span><button id="theme-toggle" class="icon-button" aria-label="Attiva modalità scura" title="Cambia aspetto"><span data-icon="moon"></span></button></header>
+<main id="main" tabindex="-1">
+<header class="welcome"><h1>Ciao,<br>Francesco</h1><span class="welcome-context">Il tuo lavoro, a colpo d’occhio.</span></header>
+<div class="dashboard">
+<div class="main-column">
+<section class="period-panel" aria-labelledby="period-title"><div class="section-heading"><h2 id="period-title">La tua quindicina</h2><span class="badge neutral">Aperto</span></div><p class="muted period-label" id="period-label"></p><div class="period-content"><div><p class="period-complete"><strong>3</strong> giornate completate</p><p class="muted" id="period-days"></p></div><span class="period-icon" data-icon="calendar"></span></div><progress id="period-progress" max="10" value="3" aria-label="Giornate completate"></progress><div class="period-bottom"><p id="period-hours"></p><button class="primary" id="open-period">Completa il timesheet<span data-icon="arrow"></span></button></div></section>
+<section class="performance" aria-labelledby="performance-title">
+<div class="section-heading performance-heading"><h2 id="performance-title">Il tuo andamento</h2><details class="year-select"><summary><span id="year-label">2026</span><span data-icon="down"></span></summary><div class="year-menu" aria-label="Anno di riferimento" id="year-menu"></div></details></div>
+<div class="annual-summary"><div><span class="muted">Chargeability annua</span><p class="annual-value" id="annual-value">70,83<span>%</span></p></div><div class="annual-target"><span class="muted">Obiettivo annuo</span><p>85<span>%</span></p></div><p class="goal-gap" id="goal-gap">14,17 punti percentuali<br>all’obiettivo</p></div>
+<div class="chart-heading"><h3>Andamento mensile</h3><span class="target-legend"><i></i>Obiettivo 85%</span></div>
+<div id="chart" class="chart" role="slider" tabindex="0" aria-label="Mese dell’andamento" aria-valuemin="1" aria-valuemax="12" aria-valuenow="11"><svg id="chart-svg" viewBox="0 0 760 245" preserveAspectRatio="none" aria-hidden="true"></svg></div><div class="month-labels" aria-hidden="true" id="month-labels"></div>
+<div class="month-detail" aria-live="polite" aria-atomic="true"><div class="month-control"><button id="previous-month" class="icon-button" aria-label="Mese precedente"><span data-icon="left"></span></button><span id="selected-month"></span><button id="next-month" class="icon-button" aria-label="Mese successivo"><span data-icon="arrow"></span></button></div><div class="month-values"><div><span class="muted">Chargeable</span><strong id="charge-value"></strong></div><div><span class="muted">Unchargeable</span><strong id="uncharge-value"></strong></div></div></div><p class="chart-note muted" id="chart-note"></p>
+</section>
+</div>
+<aside class="context-column" aria-label="Riepiloghi della Home">
+<section class="watch" aria-labelledby="watch-title"><h2 id="watch-title">Da tenere d’occhio</h2><button class="action-row" data-panel="expenses"><span class="row-icon" data-icon="receipt"></span><span class="grow"><strong>Spese in bozza</strong><small>Da completare</small></span><span class="count">2</span><span data-icon="arrow"></span></button><button class="action-row" data-panel="requests"><span class="row-icon" data-icon="calendar"></span><span class="grow"><strong>Richieste in attesa</strong><small>Ferie e permessi</small></span><span class="count">1</span><span data-icon="arrow"></span></button></section>
+<section class="work-summary" aria-labelledby="work-title"><h2 id="work-title">Commesse e clienti</h2><p class="muted" id="work-year">Lavoro registrato nel 2026</p><button class="action-row" data-panel="projects"><span class="grow"><strong>Commesse</strong></span><span class="work-count" id="project-count">3</span><span data-icon="arrow"></span></button><button class="action-row" data-panel="clients"><span class="grow"><strong>Clienti</strong></span><span class="work-count" id="client-count">3</span><span data-icon="arrow"></span></button><p class="work-hint muted">Il riepilogo segue l’anno selezionato.</p></section>
+<div class="quiet-brand"><img src="logo.png" alt="" width="23" height="23"><span>Made by AGIC</span></div>
+</aside>
+</div>
+</main>
+<footer class="footer">TimeVision <span>Home web · anteprima dimostrativa</span></footer>
+</div>
+<dialog id="detail-dialog" aria-labelledby="dialog-title"><div class="dialog-header"><h2 id="dialog-title"></h2><button class="icon-button" id="close-dialog" aria-label="Chiudi"><span data-icon="close"></span></button></div><div id="dialog-content"></div></dialog>
+</body></html>
