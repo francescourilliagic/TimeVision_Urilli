@@ -76,3 +76,11 @@ Panels and dialogs use 16px corners, the primary action 11px, and smaller contro
 - Do retain the darker primary-action gradient with white text.
 - Don't add scores, streaks, badges of achievement, or other gamification.
 - Don't imply that disabled destinations or read-only demo dialogs are completed workflows.
+## Estensione a tutte le pagine — 16 novembre 2026
+
+La Home approvata ora usa il motore dati dell’app e naviga a pagine complete. Il desktop mantiene una barra laterale e una testata; il Timesheet dispone calendario orizzontale ed editor affiancati. Liste e moduli condividono componenti, dimensioni e stati dell’app; su schermi ridotti diventano una colonna. L’accesso al Profilo è sul nome dell’account, non nel menu principale. I pannelli di scelta conservano ricerca, selezione e ripristino del focus.
+
+La quindicina evidenzia separatamente annotazioni e ore mancanti, con avvisi ambra e collegamenti diretti alle attività da correggere. Le annotazioni mancanti bloccano l’invio senza cancellare i valori inseriti. Periodi e scorrimento sono mantenuti per sezione. La navigazione conserva la protezione dei moduli modificati.
+
+Le sezioni sotto documentano la prima Home e i token originari. I limiti “Home-only” e le destinazioni disabilitate sono superati da questa estensione; palette e direzione restano valide.
+

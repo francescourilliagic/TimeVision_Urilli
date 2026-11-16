@@ -1,0 +1,1 @@
+document.addEventListener('click',function(event){const target=event.target.closest('[data-web-action]');if(!target||target.dataset.webAction==='table')return;if(shouldConfirmDraftExit()){event.stopImmediatePropagation();const action=target.dataset.webAction;pendingDraftNavigation=()=>webNavigate(action);openDraftExit();}},true);
