@@ -1,7 +1,7 @@
 /* Desktop presentation; document validation and persistence remain in core. */
 desktopTable=true;
 languageRows.push(
- ['Apri','Open','Öffnen'],['Data','Date','Datum'],['Importo','Amount','Betrag'],['Stato','Status','Status'],['Giustificativi','Receipts','Belege'],
+ ['Modifiche non salvate','Unsaved changes','Ungespeicherte Änderungen'],['Vuoi salvare le modifiche prima di aprire un’altra attività?','Save your changes before opening another activity?','Änderungen vor dem Öffnen einer anderen Tätigkeit speichern?'],['Salva e continua','Save and continue','Speichern und fortfahren'],['Continua senza salvare','Continue without saving','Ohne Speichern fortfahren'],['Rimani qui','Stay here','Hier bleiben'],['Apri','Open','Öffnen'],['Data','Date','Datum'],['Importo','Amount','Betrag'],['Stato','Status','Status'],['Giustificativi','Receipts','Belege'],
  ['Ore della quindicina','Period hours','Stunden im Zeitraum'],['Seleziona una cella per aprire le attività del giorno.','Select a cell to open the day’s activities.','Wähle eine Zelle, um die Tätigkeiten des Tages zu öffnen.'],
  ['Giornata selezionata','Selected day','Ausgewählter Tag'],['Chiudi dettaglio','Close details','Details schließen'],['Aggiungi attività','Add activity','Tätigkeit hinzufügen'],
  ['Il tuo spazio di lavoro','Your workspace','Dein Arbeitsbereich'],['Da usare su uno schermo orizzontale','Use a landscape screen','Auf einem Querformat-Bildschirm verwenden'],
@@ -43,16 +43,16 @@ desktopTimesheetTable=function(p){
  node.querySelector('.web-table-panel>.row')?.remove();
  node.querySelectorAll('thead th').forEach((th,i)=>{if(i>0&&i<=p.days.length){const d=p.days[i-1];th.innerHTML='<span>'+fmt(d.date,{weekday:'short'})+'</span><b>'+dt(d.date).getDate()+'</b>';if(!d.expected)th.classList.add('rest-day');if(d.date===date)th.classList.add('selected-day');}});
  node.querySelectorAll('[data-web-date]').forEach(button=>{
-  const day=button.dataset.webDate;const row=button.closest('tr');const entry=db.entries.find(e=>e.date===day&&client(e.client)?.name===row.querySelector('th strong')?.textContent&&project(e.client,e.project)?.name===row.querySelector('th small')?.textContent&&(task(e.client,e.project,e.task)?.name||e.task)===row.querySelector('th>span')?.textContent);if(entry)button.dataset.desktopEntry=entry.id;button.removeAttribute('data-web-date');button.dataset.desktopDay=day;
+  const day=button.dataset.webDate;const row=button.closest('tr');const entry=db.entries.find(e=>e.date===day&&client(e.client)?.name===row.querySelector('th strong')?.textContent&&project(e.client,e.project)?.name===row.querySelector('th small')?.textContent&&(task(e.client,e.project,e.task)?.name||e.task)===row.querySelector('th>span')?.textContent);if(entry){button.dataset.desktopEntry=entry.id;if(screen==='form'&&draft.kind==='hours'&&editId===entry.id){button.classList.add('desktop-cell-active');button.setAttribute('aria-current','true');}}button.removeAttribute('data-web-date');button.dataset.desktopDay=day;
   if(!p.days.find(d=>d.date===day)?.expected)button.parentElement.classList.add('rest-day');
   if(day===date)button.parentElement.classList.add('selected-day');
-  if(p.missingNotes.some(x=>x.date===day)){button.classList.add('desktop-cell-warning');button.setAttribute('aria-label',button.getAttribute('aria-label')+', '+translateUI('Annotazione mancante'));}
+  if(entry&&!String(entry.note||'').trim()){button.classList.add('desktop-cell-warning');button.setAttribute('aria-label',button.getAttribute('aria-label')+', '+translateUI('Annotazione mancante'));}
  });
  node.querySelector('thead th').textContent='Commessa / Task';
  const tbody=node.querySelector('tbody'),groups=new Map();
  [...tbody.children].filter(row=>!row.classList.contains('web-table-total')).forEach(row=>{const label=row.querySelector('th strong').textContent;if(!groups.has(label))groups.set(label,[]);groups.get(label).push(row);});
  const total=tbody.querySelector('.web-table-total');
- for(const [label,rows] of groups){const folded=desktopFoldedClients.has(label),group=document.createElement('tr');group.className='desktop-client-group';const th=document.createElement('th');th.colSpan=p.days.length+2;const button=document.createElement('button');button.type='button';button.dataset.clientGroup=label;button.setAttribute('aria-expanded',String(!folded));button.innerHTML=icon(folded?'chevron':'down')+'<strong data-i18n="off">'+esc(label)+'</strong><span>'+new Set(rows.map(row=>row.querySelector('th small').textContent)).size+' '+translateUI('Commesse')+'</span>';th.append(button);group.append(th);tbody.insertBefore(group,total);for(const row of rows){row.querySelector('th strong').remove();row.querySelector('th small').classList.add('desktop-project-label');row.hidden=folded;tbody.insertBefore(row,total);}}
+ for(const [label,rows] of groups){const folded=desktopFoldedClients.has(label),group=document.createElement('tr');group.className='desktop-client-group';const th=document.createElement('th');th.colSpan=p.days.length+2;const button=document.createElement('button');button.type='button';button.dataset.clientGroup=label;button.setAttribute('aria-expanded',String(!folded));button.innerHTML=icon(folded?'chevron':'down')+'<strong data-i18n="off">'+esc(label)+'</strong><span>'+new Set(rows.map(row=>row.querySelector('th small').textContent)).size+' '+translateUI(new Set(rows.map(row=>row.querySelector('th small').textContent)).size===1?'Commessa':'Commesse')+'</span>';th.append(button);group.append(th);tbody.insertBefore(group,total);const shownProjects=new Set();for(const row of rows){const projectLabel=row.querySelector('th small'),projectName=projectLabel.textContent;row.classList.add(shownProjects.has(projectName)?'desktop-project-continuation':'desktop-project-start');if(shownProjects.has(projectName))projectLabel.classList.add('sr-only');else shownProjects.add(projectName);row.querySelector('th strong').remove();row.querySelector('th small').classList.add('desktop-project-label');row.hidden=folded;tbody.insertBefore(row,total);}}
  return node.innerHTML;
 };
 let desktopDayOpen=false,desktopOrigin=null;
@@ -73,7 +73,7 @@ desktopTimesheet=function(editor=''){
 function desktopSplit(context,body,kind){
  const content=document.createElement('div');content.innerHTML=body;
  content.querySelectorAll('p.small.muted').forEach(p=>{if(p.textContent.startsWith('Nel prototipo il periodo')||p.textContent.startsWith('L’invio crea una richiesta di test')||p.textContent.startsWith('Se torni indietro, le modifiche'))p.remove();});
- return '<div class="desktop-split"><section class="desktop-context" inert aria-hidden="true">'+context+'</section><section class="desktop-inspector web-editor is-editing" role="region" aria-label="Dettaglio documento" data-kind="'+esc(kind)+'">'+content.innerHTML+'</section></div>';
+ return '<div class="desktop-split"><section class="desktop-context" '+(kind==='hours'?'':'inert aria-hidden="true"')+'> '+context+'</section><section class="desktop-inspector web-editor is-editing" role="region" aria-label="Dettaglio documento" data-kind="'+esc(kind)+'">'+content.innerHTML+'</section></div>';
 }
 const desktopPreviousBody=desktopBody;
 desktopBody=function(body){
@@ -126,17 +126,20 @@ render=function(){
  const back=document.querySelector('.web-page-settings>.back');if(back)back.querySelector('button')?.remove();
  localizeUI(document.body);
 };
+let desktopHoursBaseline='';
+function desktopHoursSignature(){return JSON.stringify({date:draft.date||'',client:draft.client||'',project:draft.project||'',task:draft.task||'',hours:String(draft.hours??''),note:draft.note||'',onsite:!!draft.onsite,activityExpenses});}
+function desktopSwitchActivity(next){if(screen!=='form'||draft.kind!=='hours'){next();return;}captureDraft();if(desktopHoursSignature()===desktopHoursBaseline){next();return;}if(document.querySelector('.desktop-switch-dialog'))return;const dialog=document.createElement('dialog');dialog.className='desktop-switch-dialog';dialog.innerHTML='<h2>'+translateUI('Modifiche non salvate')+'</h2><p>'+translateUI('Vuoi salvare le modifiche prima di aprire un’altra attività?')+'</p><button class="primary" data-switch-save>'+translateUI('Salva e continua')+'</button><button class="secondary" data-switch-discard>'+translateUI('Continua senza salvare')+'</button><button class="text-btn" data-switch-stay>'+translateUI('Rimani qui')+'</button>';document.body.append(dialog);const close=()=>{dialog.close();dialog.remove();};dialog.querySelector('[data-switch-stay]').onclick=close;dialog.addEventListener('cancel',e=>{e.preventDefault();close();});dialog.querySelector('[data-switch-discard]').onclick=()=>{close();next();};dialog.querySelector('[data-switch-save]').onclick=async()=>{if(busy)return;close();await save({preventDefault(){}});if(!error)next();};dialog.showModal();}
 const desktopOriginalStartForm=startForm;
 startForm=function(kind,id=null){
  desktopContextTop=(document.querySelector('.desktop-context')||document.querySelector('#app>.screen'))?.scrollTop||0;
  if(!document.querySelector('.desktop-split'))desktopOrigin={view,screen,period:periodAnchor,top:desktopContextTop,kind,id};
- desktopOriginalStartForm(kind,id);
+ desktopOriginalStartForm(kind,id);if(kind==='hours'&&screen==='form')desktopHoursBaseline=desktopHoursSignature();
  if(screen==='form')queueMicrotask(()=>document.querySelector('.desktop-inspector .back button')?.focus({preventScroll:true}));
 };
 document.addEventListener('click',event=>{
  const group=event.target.closest('[data-client-group]');if(group){const label=group.dataset.clientGroup;desktopFoldedClients.has(label)?desktopFoldedClients.delete(label):desktopFoldedClients.add(label);const scroller=document.querySelector('.web-table-scroll'),top=scroller.scrollTop,left=scroller.scrollLeft;const p=document.createElement('div');p.innerHTML=desktopTimesheetTable(getPeriod());document.querySelector('.web-table-panel').replaceWith(p.firstElementChild);document.querySelector('.web-table-scroll').scrollTop=top;document.querySelector('.web-table-scroll').scrollLeft=left;localizeUI(document.querySelector('.web-table-panel'));[...document.querySelectorAll('[data-client-group]')].find(x=>x.dataset.clientGroup===label)?.focus({preventScroll:true});return;}
  const expense=event.target.closest('[data-desktop-expense]');if(expense){startForm('expense',expense.dataset.desktopExpense);return;}
- const day=event.target.closest('[data-desktop-day]');if(day){date=day.dataset.desktopDay;periodAnchor=date;desktopDayOpen=true;desktopTable=true;if(day.dataset.desktopEntry){startForm('hours',day.dataset.desktopEntry);return;}render();return;}
+ const day=event.target.closest('[data-desktop-day]');if(day){const targetDate=day.dataset.desktopDay,targetId=day.dataset.desktopEntry;if(screen==='form'&&draft.kind==='hours'&&targetId===editId)return;desktopSwitchActivity(()=>{date=targetDate;periodAnchor=date;desktopDayOpen=true;desktopTable=true;if(targetId&&!periodLocked(date)){startForm('hours',targetId);return;}screen='main';editId=null;render();});return;}
  if(event.target.closest('[data-desktop-close-day]')){desktopDayOpen=false;desktopTable=true;render();}
 });
 document.addEventListener('keydown',event=>{

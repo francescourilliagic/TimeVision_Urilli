@@ -278,3 +278,15 @@
 .desktop-web .desktop-timesheet-workspace .web-timesheet-table thead th{height:44px}
 .desktop-web .desktop-timesheet-workspace .web-table-total th,.desktop-web .desktop-timesheet-workspace .web-table-total td{padding:8px 10px!important;font-size:11px;line-height:1.3}
 .desktop-timesheet-workspace .web-heading>.row{min-width:0;max-width:100%;flex-wrap:wrap;gap:8px}
+
+/* Missing-note marks occupy a separate line, never the hour numeral. */
+.desktop-web .desktop-timesheet-workspace .web-timesheet-table td button.desktop-cell-warning{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.desktop-web .desktop-timesheet-workspace .desktop-cell-warning:after{position:static;display:block;width:5px;height:5px;flex:0 0 5px}
+.desktop-project-continuation th>span:not(.sr-only){padding-left:12px}
+.desktop-web .web-timesheet-table .desktop-project-continuation th{border-top:0}
+.desktop-project-start .desktop-project-label{margin-bottom:4px!important}
+.desktop-switch-dialog{max-width:440px}
+.desktop-switch-dialog h2{font-size:20px;margin:0 0 12px}
+.desktop-switch-dialog>button{width:100%;margin-top:12px;min-height:44px}
+
+.desktop-web .web-timesheet-table .desktop-cell-active{box-shadow:inset 0 0 0 2px var(--accent);background:var(--soft)}
