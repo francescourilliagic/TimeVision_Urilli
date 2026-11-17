@@ -15,3 +15,6 @@ Palette AGIC, font di sistema, superfici neutre, saluto su due righe, progressio
 
 ## Limiti
 Demo locale nel browser, con fixture e allegati locali. Nessuna integrazione aziendale, sincronizzazione con l’iPhone o approvazione reale. Gli invii modificano soltanto lo stato locale; le notifiche sono preferenze, non notifiche push. L’accesso privato al sito tramite ChatGPT non sostituisce l’autenticazione aziendale.
+
+## Riepilogo ore della quindicina
+Regola confermata dall’utente il 17 novembre 2026: le ore su clienti esterni sono chargeable; le ore AGIC, ferie e permessi approvati sono unchargeable. Il riepilogo inferiore usa il conteggio canonico della giornata, evita copie delle assenze e rimane invariato quando si richiudono i gruppi. Gli indicatori delle spese aprono il giorno esatto; le spese collegate esplicitamente a un’attività sono riconoscibili anche nella cella.

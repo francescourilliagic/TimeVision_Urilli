@@ -1,0 +1,53 @@
+/* Read rows first; show column boundaries only where they aid orientation. */
+.desktop-web .desktop-timesheet-workspace{grid-template-rows:auto auto minmax(0,1fr) auto;gap:10px}
+.desktop-web .desktop-timesheet-workspace:has(>.period-return){grid-template-rows:auto auto auto minmax(0,1fr) auto}
+.desktop-web .desktop-timesheet-workspace .web-table-panel{overflow:hidden}
+.desktop-web .desktop-timesheet-workspace .web-timesheet-table td{border-right:0;border-bottom-color:color-mix(in srgb,var(--line) 65%,transparent)}
+.desktop-web .desktop-timesheet-workspace .web-timesheet-table tbody tr:not(.desktop-client-group):hover>td{background-color:color-mix(in srgb,var(--soft) 35%,var(--surface))}
+.desktop-web .desktop-timesheet-workspace .web-timesheet-table tbody .selected-day{box-shadow:none;background:color-mix(in srgb,var(--soft) 38%,var(--surface))}
+.desktop-web .desktop-timesheet-workspace .web-timesheet-table .tv-empty-hour{color:var(--muted);display:flex;align-items:center;justify-content:center}
+.tv-empty-hour>.icon{width:16px;height:16px;visibility:hidden}
+.tv-empty-hour:hover>.icon,.tv-empty-hour:focus-visible>.icon{visibility:visible}
+.desktop-web .desktop-timesheet-workspace .web-timesheet-table td:last-child{font-weight:650;border-left:1px solid var(--line)}
+.desktop-web .desktop-timesheet-workspace .web-timesheet-table thead th{height:44px;border-right:0}
+.desktop-web .desktop-timesheet-workspace .web-timesheet-table:has(.tv-day-expenses) thead th{height:62px}
+.desktop-web .desktop-timesheet-workspace .web-timesheet-table thead .tv-week-start{border-left:1px solid var(--line)}
+.desktop-web .desktop-timesheet-workspace .web-timesheet-table thead th:first-child{border-right:1px solid var(--line)}
+.desktop-web .web-timesheet-table .tv-day-expenses{display:flex;align-items:center;justify-content:center;min-height:24px;min-width:30px;width:30px;margin:2px auto 0;padding:2px;border-radius:5px;color:var(--muted)}
+.tv-day-expenses>.icon{width:14px;height:14px}
+.desktop-web .web-timesheet-table .tv-day-expenses:hover{background:var(--soft);color:var(--accent)}
+.desktop-web .web-timesheet-table .tv-recorded-hour:has(.tv-linked-receipt){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.tv-linked-receipt{display:flex;align-items:center;justify-content:center;height:12px;color:var(--muted)}
+.tv-linked-receipt>.icon{height:12px;width:12px}
+.tv-period-summary{flex-shrink:0;display:flex;align-items:center;gap:36px;padding:16px 20px;border-top:1px solid var(--line);background:var(--surface);font-variant-numeric:tabular-nums}
+.tv-period-summary>div{display:flex;align-items:baseline;gap:12px;min-width:0}
+.tv-period-summary span{font-size:calc(12px * var(--ui-scale,1));color:var(--muted)}
+.tv-period-summary strong{font-size:calc(20px * var(--ui-scale,1));font-weight:650;white-space:nowrap;letter-spacing:-.3px}
+.tv-period-summary strong>small{font-size:calc(12px * var(--ui-scale,1));font-weight:450;color:var(--muted);margin-left:4px}
+.tv-period-summary .tv-period-total{margin-right:auto}
+.tv-period-summary .tv-period-total strong{font-size:calc(23px * var(--ui-scale,1));color:var(--accent)}
+.tv-matrix-legend{display:flex;align-items:center;gap:20px;font-size:calc(11px * var(--ui-scale,1));color:var(--muted);min-height:20px;flex-wrap:wrap}
+.tv-matrix-legend>span{display:flex;align-items:center;gap:6px}
+.tv-matrix-legend .icon{width:13px;height:13px}.tv-note-key{display:inline-block;background:#b87900;width:5px;height:5px;border-radius:50%}
+.tv-matrix-legend .tv-empty-key{margin-left:auto}
+.desktop-context .tv-period-summary{gap:12px;flex-wrap:wrap;padding:12px}
+.desktop-context .tv-period-summary>div{gap:8px}
+.desktop-context .tv-period-summary span{font-size:calc(11px * var(--ui-scale,1))}
+.desktop-context .tv-period-summary strong{font-size:calc(17px * var(--ui-scale,1))}
+.desktop-context .tv-period-summary .tv-period-total{width:100%}
+.tv-expense-day-label{font-size:calc(13px * var(--ui-scale,1));color:var(--muted);margin:0 0 24px;line-height:1.5}
+.tv-expense-day-total{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding-bottom:18px;border-bottom:1px solid var(--line);font-size:calc(13px * var(--ui-scale,1));color:var(--muted)}
+.tv-expense-day-total strong{font-size:calc(22px * var(--ui-scale,1));font-weight:650;color:var(--text-primary)}
+.tv-timesheet-expense-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto 16px;align-items:center;gap:12px;width:100%;padding:18px 0;text-align:left;border-bottom:1px solid var(--line);border-radius:0}
+.tv-timesheet-expense-row>span{min-width:0}.tv-timesheet-expense-row strong{display:block;font-size:calc(13px * var(--ui-scale,1))}
+.tv-timesheet-expense-row small{display:block;font-size:calc(12px * var(--ui-scale,1));color:var(--muted);margin:5px 0;line-height:1.5;overflow-wrap:anywhere}
+.tv-timesheet-expense-row>b{font-size:calc(14px * var(--ui-scale,1));white-space:nowrap}.tv-timesheet-expense-row>.icon{width:16px}
+@media(min-width:1024px) and (max-width:1199px){.tv-period-summary{gap:20px;padding:14px 16px}.tv-period-summary>div{gap:8px}.tv-period-summary strong{font-size:calc(18px * var(--ui-scale,1))}}
+
+.desktop-web .desktop-timesheet-workspace .web-timesheet-table td button.tv-marked-hour{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px}
+.desktop-web .desktop-timesheet-workspace .tv-marked-hour:after{content:none}
+.tv-hour-markers{height:12px;display:flex;align-items:center;justify-content:center;gap:5px}
+.tv-hour-markers>.icon{height:12px;width:12px;color:var(--muted)}
+.tv-hour-value{font-weight:550}
+
+.tv-day-expense-placeholder{display:block;height:24px;width:30px;margin:2px auto 0}

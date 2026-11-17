@@ -87,4 +87,7 @@ Pannelli principali con angoli morbidi, tabelle e gruppi leggermente più compat
 - Don't presentare dati e invii locali come integrazione aziendale reale.
 
 ## Calendari dei campi data
-I campi data condividono un popover da336px, contenuto nella finestra e ancorato al controllo. Giorni su sette colonne con sei settimane, selezione AGIC arancio/magenta e contorno per Oggi. Il titolo apre scelta mese e anno; i limiti del campo rendono indisponibili i giorni esclusi. La chiusura conserva i dati e ripristina il focus. Aspetto e lingua seguono le preferenze del sito.
+I campi data condividono un popover da 336 px, contenuto nella finestra e ancorato al controllo. Giorni su sette colonne con sei settimane, selezione AGIC arancio/magenta e contorno per Oggi. Il titolo apre scelta mese e anno; i limiti del campo rendono indisponibili i giorni esclusi. La chiusura conserva i dati e ripristina il focus. Aspetto e lingua seguono le preferenze del sito.
+
+## Lettura del Timesheet
+La matrice privilegia le ore presenti: celle vuote senza trattini, simbolo aggiunta al passaggio/focus, separatori verticali ridotti, bordi orizzontali leggeri e intestazioni dei clienti. Le date riservano uno spazio uniforme all’indicatore delle spese, evitando disallineamenti. Note mancanti e ricevute collegate condividono una fascia di indicatori sotto il numero. Il riepilogo inferiore fisso mostra totale, chargeable e unchargeable; i totali giornalieri restano nella matrice. L’elenco laterale delle spese segue il giorno selezionato e conserva il contesto del Timesheet.
