@@ -1,0 +1,24 @@
+.desktop-web .tv-native-date[hidden]{display:none!important}
+.desktop-web .tv-date-trigger{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-field,var(--surface));color:var(--text-primary);font:inherit;font-size:calc(14px * var(--ui-scale,1));text-align:left;line-height:1.5}
+.tv-date-trigger>span{min-width:0;overflow-wrap:anywhere}.tv-date-trigger>.icon{width:18px;height:18px;color:var(--muted);flex-shrink:0}
+.desktop-web .tv-date-trigger:hover{border-color:var(--accent)}
+.tv-calendar-popover{position:fixed;z-index:1600;width:336px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;padding:16px;border-radius:14px;background:var(--surface);color:var(--text-primary);box-shadow:0 12px 36px #00000028;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+.tv-calendar-header{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;align-items:center;gap:4px;margin-bottom:14px}
+.tv-calendar-header>button{min-width:0;min-height:36px;display:flex;align-items:center;justify-content:center;border-radius:8px;color:var(--text-primary);background:transparent}
+.tv-calendar-header .tv-calendar-title{gap:7px;font-size:calc(15px * var(--ui-scale,1));font-weight:650;text-transform:capitalize;padding:6px 2px}
+.tv-calendar-title>.icon{width:14px;height:14px}
+.tv-calendar-weekdays,.tv-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.tv-calendar-weekdays{color:var(--muted);font-size:calc(11px * var(--ui-scale,1));margin-bottom:8px}
+.desktop-web .tv-calendar-grid>.tv-calendar-day{height:36px;min-height:36px;min-width:0;padding:0;border:0;border-radius:8px;background:transparent;color:var(--text-primary);font-size:calc(13px * var(--ui-scale,1));line-height:1}
+.desktop-web .tv-calendar-day.outside-month{color:var(--muted)}
+.desktop-web .tv-calendar-day.is-today{box-shadow:inset 0 0 0 1px var(--accent)}
+.desktop-web .tv-calendar-day.selected,.desktop-web .tv-calendar-choices>button[aria-pressed="true"]{color:#fff;background:linear-gradient(105deg,#c74318,#cc303d 48%,#bd0067);font-weight:650}
+.tv-calendar-header>button:hover:not(:disabled),.tv-calendar-day:hover:not(:disabled):not(.selected),.tv-calendar-choices>button:hover:not(:disabled):not([aria-pressed="true"]){background:var(--soft)}
+.tv-calendar-popover button:disabled{opacity:.35;cursor:default}
+.tv-calendar-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;min-height:232px}
+.tv-calendar-choices>button{min-height:46px;border-radius:9px;padding:8px;color:var(--text-primary);font-size:calc(13px * var(--ui-scale,1));background:var(--surface-secondary);text-transform:capitalize}
+.tv-calendar-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:10px;margin-top:12px}
+.tv-calendar-footer>button{min-height:36px;min-width:52px;padding:6px 8px;font-size:calc(13px * var(--ui-scale,1));color:var(--text-primary);border-radius:8px}
+.tv-calendar-footer>button:first-child{font-weight:600;color:var(--accent)}
+.tv-calendar-footer>button:hover:not(:disabled){background:var(--soft)}
+.dark-mode .tv-calendar-popover{box-shadow:0 14px 38px #00000070}

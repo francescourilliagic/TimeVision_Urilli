@@ -85,3 +85,6 @@ Pannelli principali con angoli morbidi, tabelle e gruppi leggermente più compat
 - Don't introdurre punteggi, serie, premi o altre forme di gamification.
 - Don't ripristinare layout telefonici, navigazione mobile o una voce Profilo nel menu principale del sito.
 - Don't presentare dati e invii locali come integrazione aziendale reale.
+
+## Calendari dei campi data
+I campi data condividono un popover da336px, contenuto nella finestra e ancorato al controllo. Giorni su sette colonne con sei settimane, selezione AGIC arancio/magenta e contorno per Oggi. Il titolo apre scelta mese e anno; i limiti del campo rendono indisponibili i giorni esclusi. La chiusura conserva i dati e ripristina il focus. Aspetto e lingua seguono le preferenze del sito.
