@@ -33,3 +33,5 @@ La revisione finale frontend/desktop ha espresso «ship» sulle schermate fornit
 
 ## Correzione pannelli — 17 novembre 2026
 I pannelli laterali hanno altezza vincolata alla finestra e scorrimento indipendente, anche nei moduli lunghi. Verificati Timesheet, Spese, Assenze e dettaglio in sola lettura a 1024×768 e 1440×900: azioni finali raggiungibili. Impostazioni si apre dal Profilo; Abilitazioni commesse dal menu principale.
+
+Timesheet: testata compatta, matrice a tutta altezza residua e clienti raggruppati/richiudibili. Le attività restano distinte e i totali includono anche i gruppi richiusi. La posizione della matrice viene conservata durante apertura e chiusura del pannello. Verifica con dieci commesse su tre clienti, su 1440×900 e 1024×768.

@@ -249,3 +249,32 @@
 .desktop-web #app>.screen .desktop-inspector,
 .desktop-web #app>.screen .web-editor.is-editing{position:relative;min-height:0;height:100%;max-height:100%;min-width:0;width:auto;max-width:none;margin:0;overflow-y:auto!important;overflow-x:hidden;overscroll-behavior:contain;scroll-padding-block:24px}
 .desktop-web .desktop-inspector .desktop-form-actions{bottom:-24px;flex-shrink:0}
+
+/* Timesheet: one viewport workspace and client groups, without repeated names. */
+.desktop-web #app>.screen:has(.desktop-timesheet-workspace){padding:16px 20px!important;overflow:hidden}
+.desktop-web #app>.screen.has-desktop-split:has(.desktop-timesheet-workspace){padding:0!important}
+.desktop-timesheet-workspace{height:100%;min-height:0;display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:12px}
+.desktop-timesheet-workspace .web-heading{margin:0;min-height:44px}
+.desktop-timesheet-workspace .web-heading h1{font-size:24px;margin:0}
+.desktop-timesheet-workspace .desktop-period-toolbar{margin:0;min-height:40px}
+.desktop-timesheet-workspace .web-table-panel{min-height:0;display:flex;flex-direction:column}
+.desktop-web .desktop-timesheet-workspace .web-table-scroll{flex:1;min-height:0;max-height:none;margin:0}
+.desktop-web #app>.screen .desktop-context:has(.desktop-timesheet-workspace){padding:16px;overflow:hidden}
+.desktop-web .desktop-timesheet-workspace .web-timesheet-table td button{height:44px;min-height:44px}
+.desktop-web .desktop-timesheet-workspace .web-timesheet-table tbody th:first-child{padding:6px 12px}
+.desktop-web .desktop-timesheet-workspace .desktop-project-label{font-size:12px;line-height:1.3;color:var(--text-primary);font-weight:600;margin:0 0 2px}
+.desktop-web .desktop-timesheet-workspace .web-timesheet-table tbody th>span{font-size:11px;line-height:1.3}
+.desktop-web .web-timesheet-table .desktop-client-group th:first-child{position:static;max-width:none;padding:0;background:var(--surface-secondary);text-align:left}
+.desktop-client-group button{display:flex;align-items:center;gap:8px;position:sticky;left:0;max-width:100%;min-height:34px;padding:6px 12px;text-align:left}
+.desktop-client-group button>.icon{width:14px;height:14px;flex-shrink:0}
+.desktop-client-group button>strong{font-size:12px!important;display:inline!important}
+.desktop-client-group button>span{font-size:11px;color:var(--muted);white-space:nowrap}
+.desktop-web .web-timesheet-table .web-table-total th:first-child{z-index:4}
+.desktop-timesheet-workspace .web-timesheet-table{min-width:900px}
+.desktop-context .desktop-timesheet-workspace .web-timesheet-table th:first-child{width:210px;min-width:210px;max-width:210px}
+
+.desktop-timesheet-workspace:has(>.period-return){grid-template-rows:auto auto auto minmax(0,1fr)}
+.desktop-timesheet-workspace .period-navigation{margin:0!important}
+.desktop-web .desktop-timesheet-workspace .web-timesheet-table thead th{height:44px}
+.desktop-web .desktop-timesheet-workspace .web-table-total th,.desktop-web .desktop-timesheet-workspace .web-table-total td{padding:8px 10px!important;font-size:11px;line-height:1.3}
+.desktop-timesheet-workspace .web-heading>.row{min-width:0;max-width:100%;flex-wrap:wrap;gap:8px}
