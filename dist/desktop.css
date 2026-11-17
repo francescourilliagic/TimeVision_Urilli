@@ -290,3 +290,6 @@
 .desktop-switch-dialog>button{width:100%;margin-top:12px;min-height:44px}
 
 .desktop-web .web-timesheet-table .desktop-cell-active{box-shadow:inset 0 0 0 2px var(--accent);background:var(--soft)}
+/* Every task uses the same indent, including the first task below its project. */
+.desktop-web .web-timesheet-table .desktop-project-start th>span:not(.sr-only),
+.desktop-web .web-timesheet-table .desktop-project-continuation th>span:not(.sr-only){padding-left:12px}
