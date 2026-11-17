@@ -42,7 +42,7 @@ desktopTimesheetTable=function(p){
  node.querySelector('.small.muted').textContent='Seleziona una cella per aprire le attività del giorno.';
  node.querySelectorAll('thead th').forEach((th,i)=>{if(i>0&&i<=p.days.length){const d=p.days[i-1];th.innerHTML='<span>'+fmt(d.date,{weekday:'short'})+'</span><b>'+dt(d.date).getDate()+'</b>';if(!d.expected)th.classList.add('rest-day');if(d.date===date)th.classList.add('selected-day');}});
  node.querySelectorAll('[data-web-date]').forEach(button=>{
-  const day=button.dataset.webDate;button.removeAttribute('data-web-date');button.dataset.desktopDay=day;
+  const day=button.dataset.webDate;const row=button.closest('tr');const entry=db.entries.find(e=>e.date===day&&client(e.client)?.name===row.querySelector('th strong')?.textContent&&project(e.client,e.project)?.name===row.querySelector('th small')?.textContent&&(task(e.client,e.project,e.task)?.name||e.task)===row.querySelector('th>span')?.textContent);if(entry)button.dataset.desktopEntry=entry.id;button.removeAttribute('data-web-date');button.dataset.desktopDay=day;
   if(!p.days.find(d=>d.date===day)?.expected)button.parentElement.classList.add('rest-day');
   if(day===date)button.parentElement.classList.add('selected-day');
   if(p.missingNotes.some(x=>x.date===day)){button.classList.add('desktop-cell-warning');button.setAttribute('aria-label',button.getAttribute('aria-label')+', '+translateUI('Annotazione mancante'));}
@@ -58,8 +58,11 @@ desktopTimesheet=function(editor=''){
  const p=getPeriod();
  const header='<header class="web-heading"><div><h1>Timesheet</h1><p>Registra le attività e controlla la quindicina</p></div><div class="row"><button class="secondary" data-action="timesheet-today">Oggi</button><button class="primary" data-action="period-review">'+icon('check')+'Controlla quindicina</button></div></header>';
  const toolbar='<div class="desktop-period-toolbar"><div class="row">'+periodNavigation()+periodBadge(p.status)+'</div><div class="desktop-period-status"><span>'+num(p.recorded)+' / '+num(p.expected)+' ore · '+p.complete+' / '+p.working+' giorni completi</span>'+(p.missingNotes.length&&!p.sent?'<button class="desktop-note-warning" data-action="period-review">'+icon('info')+'Annotazioni mancanti: '+p.missingNotes.length+'</button>':'')+'</div></div>';
- const table=header+toolbar+desktopTimesheetTable(p)+(desktopDayOpen||!desktopTable?desktopDayPanel():'<div class="desktop-table-footer"><span class="muted">'+fmt(date,{day:'numeric',month:'long',year:'numeric'})+'</span>'+(!periodLocked(date)&&hoursAvailable(date)>0?'<button class="secondary" data-action="new">'+icon('plus')+'Aggiungi attività</button>':'')+'</div>');
- return editor?desktopSplit(table,editor,'hours'):table+'<div class="web-editor-idle" hidden></div>';
+ const table=header+toolbar+desktopTimesheetTable(p);
+ if(editor)return desktopSplit(table,editor,'hours');
+ if(desktopDayOpen||!desktopTable)return '<div class="desktop-split desktop-day-split"><section class="desktop-context">'+table+'</section><aside class="desktop-inspector" aria-label="Giornata selezionata">'+desktopDayPanel()+'</aside></div>';
+ return table+'<div class="web-editor-idle" hidden></div>';
+
 };
 function desktopSplit(context,body,kind){
  const content=document.createElement('div');content.innerHTML=body;
@@ -123,7 +126,7 @@ startForm=function(kind,id=null){
 };
 document.addEventListener('click',event=>{
  const expense=event.target.closest('[data-desktop-expense]');if(expense){startForm('expense',expense.dataset.desktopExpense);return;}
- const day=event.target.closest('[data-desktop-day]');if(day){date=day.dataset.desktopDay;periodAnchor=date;desktopDayOpen=true;desktopTable=true;render();return;}
+ const day=event.target.closest('[data-desktop-day]');if(day){date=day.dataset.desktopDay;periodAnchor=date;desktopDayOpen=true;desktopTable=true;if(day.dataset.desktopEntry){startForm('hours',day.dataset.desktopEntry);return;}render();return;}
  if(event.target.closest('[data-desktop-close-day]')){desktopDayOpen=false;desktopTable=true;render();}
 });
 document.addEventListener('keydown',event=>{
