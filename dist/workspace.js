@@ -30,7 +30,7 @@ refreshPerformance=function(){
 };
 function desktopSidebar(){
  const route=webRoute()==='permissions'?'permissions':['settings','text-settings','app-info','demo-settings','notification-settings','support'].includes(screen)?'settings':view;
- const links=[['stats','home','Home'],['timesheet','clock','Timesheet'],['expenses','receipt','Spese'],['absences','leave','Assenze'],['permissions','briefcase','Abilitazioni commesse'],['settings','settings','Impostazioni']];
+ const links=[['stats','home','Home'],['timesheet','clock','Timesheet'],['expenses','receipt','Spese'],['absences','leave','Assenze'],['permissions','briefcase','Abilitazioni commesse']];
  return '<aside class="web-sidebar"><a class="web-brand" href="./"><img src="logo.png" alt=""><strong>TimeVision</strong></a><nav aria-label="Navigazione principale">'+links.map(([id,mark,label])=>'<button aria-label="'+label+'" '+(['permissions','settings'].includes(id)?'data-web-action="'+id+'"':'data-view="'+id+'"')+' class="'+(route===id?'selected':'')+'">'+icon(mark)+'<span>'+label+'</span></button>').join('')+'</nav><div class="web-sidebar-bottom"><button data-web-action="support">'+icon('book')+'<span>Guida e assistenza</span></button><p class="web-demo-label">Ambiente dimostrativo · dati locali</p><button data-view="profile" class="web-account">'+profileAvatar()+'<span><strong>Francesco Urilli</strong><small>AGIC Technology</small></span></button></div></aside>';
 }
 periodMissingNotesView=function(p){

@@ -242,3 +242,10 @@
 .desktop-day-split .desktop-entry-note{grid-column:1/-1;grid-row:2}
 .desktop-day-split .desktop-day-entry>b{grid-column:2;grid-row:1}
 .desktop-day-split .desktop-day-entry>.icon{grid-column:3;grid-row:1}
+
+/* Bound both columns to the viewport; override the legacy mobile editor overflow. */
+.desktop-web #app>.screen.has-desktop-split>.desktop-split{height:100%;min-height:0;grid-template-rows:minmax(0,1fr);overflow:hidden}
+.desktop-web #app>.screen .desktop-context{min-height:0;height:100%;overflow:auto;overscroll-behavior:contain}
+.desktop-web #app>.screen .desktop-inspector,
+.desktop-web #app>.screen .web-editor.is-editing{position:relative;min-height:0;height:100%;max-height:100%;min-width:0;width:auto;max-width:none;margin:0;overflow-y:auto!important;overflow-x:hidden;overscroll-behavior:contain;scroll-padding-block:24px}
+.desktop-web .desktop-inspector .desktop-form-actions{bottom:-24px;flex-shrink:0}

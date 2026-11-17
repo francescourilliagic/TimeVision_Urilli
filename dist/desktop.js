@@ -88,6 +88,7 @@ desktopBody=function(body){
   if(notes||cta){const side=document.createElement('aside');side.className='desktop-review-side';if(notes)side.append(notes);if(cta)side.append(cta);const main=document.createElement('section');main.className='desktop-review-calendar';const root=node.firstElementChild;main.append(...root.childNodes);root.append(main,side);root.classList.add('desktop-review-layout');}
   return '<div class="web-page web-page-period-review">'+node.innerHTML+'</div>';
  }
+ if(view==='profile'&&screen==='main'){const node=document.createElement('div');node.innerHTML=body;node.querySelector('[data-action="permissions"]')?.remove();body=node.innerHTML;}
  return desktopPreviousBody(body);
 };
 const desktopPreviousRender=render;
