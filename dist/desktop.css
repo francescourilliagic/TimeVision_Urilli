@@ -293,3 +293,9 @@
 /* Every task uses the same indent, including the first task below its project. */
 .desktop-web .web-timesheet-table .desktop-project-start th>span:not(.sr-only),
 .desktop-web .web-timesheet-table .desktop-project-continuation th>span:not(.sr-only){padding-left:12px}
+
+.desktop-web .web-timesheet-table .desktop-approved-absence-heading th:first-child{padding:8px 12px;background:var(--surface-secondary)}
+.desktop-absence-heading{position:sticky;left:12px;font-size:12px;font-weight:600}
+.desktop-web .web-timesheet-table .desktop-approved-absence th>strong{font-size:12px}
+.desktop-web .web-timesheet-table .desktop-approved-absence th>span{font-size:10px;color:var(--muted)}
+.desktop-web .web-timesheet-table .desktop-approved-absence td button{color:var(--text-primary);background:color-mix(in srgb,var(--soft) 45%,var(--surface))}

@@ -1,7 +1,7 @@
 /* Desktop presentation; document validation and persistence remain in core. */
 desktopTable=true;
 languageRows.push(
- ['Modifiche non salvate','Unsaved changes','Ungespeicherte Änderungen'],['Vuoi salvare le modifiche prima di aprire un’altra attività?','Save your changes before opening another activity?','Änderungen vor dem Öffnen einer anderen Tätigkeit speichern?'],['Salva e continua','Save and continue','Speichern und fortfahren'],['Continua senza salvare','Continue without saving','Ohne Speichern fortfahren'],['Rimani qui','Stay here','Hier bleiben'],['Apri','Open','Öffnen'],['Data','Date','Datum'],['Importo','Amount','Betrag'],['Stato','Status','Status'],['Giustificativi','Receipts','Belege'],
+ ['Assenze approvate','Approved leave','Genehmigte Abwesenheiten'],['Sola lettura','Read only','Schreibgeschützt'],['Modifiche non salvate','Unsaved changes','Ungespeicherte Änderungen'],['Vuoi salvare le modifiche prima di aprire un’altra attività?','Save your changes before opening another activity?','Änderungen vor dem Öffnen einer anderen Tätigkeit speichern?'],['Salva e continua','Save and continue','Speichern und fortfahren'],['Continua senza salvare','Continue without saving','Ohne Speichern fortfahren'],['Rimani qui','Stay here','Hier bleiben'],['Apri','Open','Öffnen'],['Data','Date','Datum'],['Importo','Amount','Betrag'],['Stato','Status','Status'],['Giustificativi','Receipts','Belege'],
  ['Ore della quindicina','Period hours','Stunden im Zeitraum'],['Seleziona una cella per aprire le attività del giorno.','Select a cell to open the day’s activities.','Wähle eine Zelle, um die Tätigkeiten des Tages zu öffnen.'],
  ['Giornata selezionata','Selected day','Ausgewählter Tag'],['Chiudi dettaglio','Close details','Details schließen'],['Aggiungi attività','Add activity','Tätigkeit hinzufügen'],
  ['Il tuo spazio di lavoro','Your workspace','Dein Arbeitsbereich'],['Da usare su uno schermo orizzontale','Use a landscape screen','Auf einem Querformat-Bildschirm verwenden'],
@@ -53,6 +53,12 @@ desktopTimesheetTable=function(p){
  [...tbody.children].filter(row=>!row.classList.contains('web-table-total')).forEach(row=>{const label=row.querySelector('th strong').textContent;if(!groups.has(label))groups.set(label,[]);groups.get(label).push(row);});
  const total=tbody.querySelector('.web-table-total');
  for(const [label,rows] of groups){const folded=desktopFoldedClients.has(label),group=document.createElement('tr');group.className='desktop-client-group';const th=document.createElement('th');th.colSpan=p.days.length+2;const button=document.createElement('button');button.type='button';button.dataset.clientGroup=label;button.setAttribute('aria-expanded',String(!folded));button.innerHTML=icon(folded?'chevron':'down')+'<strong data-i18n="off">'+esc(label)+'</strong><span>'+new Set(rows.map(row=>row.querySelector('th small').textContent)).size+' '+translateUI(new Set(rows.map(row=>row.querySelector('th small').textContent)).size===1?'Commessa':'Commesse')+'</span>';th.append(button);group.append(th);tbody.insertBefore(group,total);const shownProjects=new Set();for(const row of rows){const projectLabel=row.querySelector('th small'),projectName=projectLabel.textContent;row.classList.add(shownProjects.has(projectName)?'desktop-project-continuation':'desktop-project-start');if(shownProjects.has(projectName))projectLabel.classList.add('sr-only');else shownProjects.add(projectName);row.querySelector('th strong').remove();row.querySelector('th small').classList.add('desktop-project-label');row.hidden=folded;tbody.insertBefore(row,total);}}
+ const approved=db.absences.filter(a=>a.status==='Approvata'&&p.days.some(d=>approvedDayAbsences(d.date).some(x=>x.id===a.id)));
+ if(approved.length){
+  const heading=document.createElement('tr');heading.className='desktop-client-group desktop-approved-absence-heading';heading.innerHTML='<th colspan="'+(p.days.length+2)+'"><span class="desktop-absence-heading">'+translateUI('Assenze approvate')+'</span></th>';tbody.insertBefore(heading,total);
+  for(const absence of approved){const row=document.createElement('tr');row.className='desktop-approved-absence';row.dataset.absenceId=absence.id;const hours=p.days.map(d=>approvedDayAbsences(d.date).find(a=>a.id===absence.id)?.hours||0),sumHours=hours.reduce((a,b)=>a+b,0);row.innerHTML='<th scope="row"><strong>'+esc(translateUI(absence.type))+'</strong><small>'+esc(absence.type==='Ferie'?fmt(absence.from,{day:'numeric',month:'short'})+((absence.to||absence.from)!==absence.from?' – '+fmt(absence.to,{day:'numeric',month:'short'}):''):absence.start+'–'+absence.end)+'</small><span>'+translateUI('Approvata')+' · '+translateUI('Sola lettura')+'</span></th>'+p.days.map((d,i)=>'<td class="'+(!d.expected?'rest-day ':'')+(d.date===date?'selected-day':'')+'">'+(hours[i]?'<button data-timesheet-absence="'+esc(absence.id)+'" aria-label="'+esc(translateUI(absence.type)+' · '+fmt(d.date,{day:'numeric',month:'long'})+' · '+num(hours[i])+'h · '+translateUI('Approvata'))+'">'+num(hours[i])+'</button>':'<span class="muted">—</span>')+'</td>').join('')+'<td><b>'+num(sumHours)+'</b></td>';tbody.insertBefore(row,total);}
+  node.querySelector('.web-table-panel>.empty')?.remove();
+ }
  return node.innerHTML;
 };
 let desktopDayOpen=false,desktopOrigin=null;
@@ -66,7 +72,7 @@ desktopTimesheet=function(editor=''){
  const toolbar='<div class="desktop-period-toolbar"><div class="row">'+periodNavigation()+periodBadge(p.status)+'</div><div class="desktop-period-status"><span>'+num(p.recorded)+' / '+num(p.expected)+' ore · '+p.complete+' / '+p.working+' giorni completi</span>'+(p.missingNotes.length&&!p.sent?'<button class="desktop-note-warning" data-action="period-review">'+icon('info')+'Annotazioni mancanti: '+p.missingNotes.length+'</button>':'')+'</div></div>';
  const table='<div class="desktop-timesheet-workspace">'+header+toolbar+desktopTimesheetTable(p)+'</div>';
  if(editor)return desktopSplit(table,editor,'hours');
- if(desktopDayOpen||!desktopTable)return '<div class="desktop-split desktop-day-split"><section class="desktop-context">'+table+'</section><aside class="desktop-inspector" aria-label="Giornata selezionata">'+desktopDayPanel()+'</aside></div>';
+ if(screen==='main'&&(desktopDayOpen||!desktopTable))return '<div class="desktop-split desktop-day-split"><section class="desktop-context">'+table+'</section><aside class="desktop-inspector" aria-label="Giornata selezionata">'+desktopDayPanel()+'</aside></div>';
  return table+'<div class="web-editor-idle" hidden></div>';
 
 };
@@ -86,7 +92,7 @@ desktopBody=function(body){
   return desktopSplit(context,body,draft.kind);
  }
  if(screen==='detail'){
-  const item=db.absences.find(x=>x.id===editId);return desktopSplit(item?absenceList():permissionList(),body,item?'absence':'permission');
+  const item=db.absences.find(x=>x.id===editId);return desktopSplit(view==='timesheet'?desktopTimesheet():item?absenceList():permissionList(),body,view==='timesheet'?'hours':item?'absence':'permission');
  }
  if(screen==='period-review'){
   const node=document.createElement('div');node.innerHTML=body;
