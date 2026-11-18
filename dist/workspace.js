@@ -2,6 +2,7 @@ const originalWebRender=render;
 paths.moon='M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z';
 paths.sun='M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0';
 languageRows.push(['attività senza nota. Completa le annotazioni prima di inviare la quindicina.','activities without notes. Complete the notes before submitting the period.','Tätigkeiten ohne Notiz. Ergänze die Notizen vor dem Einreichen des Zeitraums.'],['annotazioni mancanti','missing notes','fehlende Notizen'],['Il riepilogo segue l’anno selezionato.','The summary follows the selected year.','Die Übersicht folgt dem ausgewählten Jahr.'],['Il tuo lavoro, a colpo d’occhio.','Your work at a glance.','Deine Arbeit auf einen Blick.'],['Navigazione principale','Main navigation','Hauptnavigation'],['Cambia aspetto','Change appearance','Darstellung ändern'],['Nessun documento da completare.','No documents to complete.','Keine Dokumente zu vervollständigen.']);
+languageRows.push(['Persone e moduli','People and modules','Personen und Module'],['Dalle ore del Timesheet','From recorded timesheet hours','Aus erfassten Stunden'],['Ore su clienti esterni, ore AGIC e assenze approvate','External client hours, AGIC hours and approved leave','Stunden für externe Kunden, AGIC-Stunden und genehmigte Abwesenheiten']);
 languageRows.push(['Automatico (sistema)','Automatic (system)','Automatisch (System)'],['Annotazioni da completare','Notes to complete','Notizen vervollständigen'],['Annotazioni mancanti','Missing notes','Fehlende Notizen'],['Nota mancante','Missing note','Fehlende Notiz'],['Torna al controllo quindicina','Back to period review','Zurück zur Zeitraumprüfung'],['Ambiente dimostrativo · dati locali','Demo environment · local data','Demo-Umgebung · lokale Daten'],['L’invio sarà disponibile quando ore e annotazioni saranno complete.','Submission will be available when hours and notes are complete.','Das Einreichen ist möglich, wenn Stunden und Notizen vollständig sind.']);
 let webHistoryPopping=false;
 function webRoute(){if(screen==='form'&&draft.kind==='permission'||screen==='detail'&&db.permissions.some(x=>x.id===editId))return 'permissions';return ['permissions','settings','text-settings','app-info','demo-settings','notification-settings','support'].includes(screen)?screen:view;}
@@ -31,7 +32,7 @@ refreshPerformance=function(){
 function desktopSidebar(){
  const route=webRoute()==='permissions'?'permissions':['settings','text-settings','app-info','demo-settings','notification-settings','support'].includes(screen)?'settings':view;
  const links=[['stats','home','Home'],['timesheet','clock','Timesheet'],['expenses','receipt','Spese'],['absences','leave','Assenze'],['permissions','briefcase','Abilitazioni commesse']];
- return '<aside class="web-sidebar"><a class="web-brand" href="./"><img src="logo.png" alt=""><strong>TimeVision</strong></a><nav aria-label="Navigazione principale">'+links.map(([id,mark,label])=>'<button aria-label="'+label+'" '+(['permissions','settings'].includes(id)?'data-web-action="'+id+'"':'data-view="'+id+'"')+' class="'+(route===id?'selected':'')+'">'+icon(mark)+'<span>'+label+'</span></button>').join('')+'</nav><div class="web-sidebar-bottom"><button data-web-action="support">'+icon('book')+'<span>Guida e assistenza</span></button><p class="web-demo-label">Ambiente dimostrativo · dati locali</p><button data-view="profile" class="web-account">'+profileAvatar()+'<span><strong>Francesco Urilli</strong><small>AGIC Technology</small></span></button></div></aside>';
+ return '<aside class="web-sidebar"><a class="web-brand" href="./"><img src="logo.png" alt=""><strong>TimeVision</strong></a><nav aria-label="Navigazione principale">'+links.map(([id,mark,label])=>'<button aria-label="'+label+'" '+(['permissions','settings'].includes(id)?'data-web-action="'+id+'"':'data-view="'+id+'"')+' class="'+(route===id?'selected':'')+'">'+icon(mark)+'<span>'+label+'</span></button>').join('')+'<a class="web-people-link" data-open-people href="people/index.html#moduli">'+icon('book')+'<span>Persone e moduli</span></a></nav><div class="web-sidebar-bottom"><button data-web-action="support">'+icon('book')+'<span>Guida e assistenza</span></button><p class="web-demo-label">Ambiente dimostrativo · dati locali</p><button data-view="profile" class="web-account">'+profileAvatar()+'<span><strong>Francesco Urilli</strong><small>AGIC Technology</small></span></button></div></aside>';
 }
 periodMissingNotesView=function(p){
  if(p.sent||!p.missingNotes.length)return '';
@@ -67,7 +68,35 @@ document.addEventListener('click',event=>{
 const oldWebTheme=localStorage.getItem('timevision-web-theme');
 if(!db.settings.appearance&&['light','dark'].includes(oldWebTheme))db.settings.appearance=oldWebTheme;
 const initialRoute=location.hash.slice(1).split('/')[0];
+const initialParams=new URLSearchParams(location.search);
+const reportDay=initialParams.get('day');
+if(initialRoute==='timesheet'&&reportDay&&/^\d{4}-\d{2}-\d{2}$/.test(reportDay)&&!Number.isNaN(dt(reportDay).getTime())&&iso(dt(reportDay))===reportDay){
+ sectionPeriods.timesheet=reportDay;date=reportDay;
+}
 if(initialRoute)webNavigate(initialRoute);else render();
+if(initialRoute==='timesheet'&&initialParams.get('review')==='1'){
+ const current=periodAnchor;activateSectionPeriod('review');periodAnchor=current;go('period-review');
+}
+if(initialParams.has('day')||initialParams.has('review')){
+ initialParams.delete('day');initialParams.delete('review');
+ history.replaceState(history.state,'',location.pathname+(initialParams.size?'?'+initialParams:'')+location.hash);
+}
+document.addEventListener('click',event=>{
+ const link=event.target.closest('[data-open-people]');
+ if(!link||event.button||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+ event.preventDefault();
+ const next=()=>{location.href=link.href;};
+ if(screen==='form'&&draft.kind==='hours'&&typeof desktopSwitchActivity==='function'){desktopSwitchActivity(next);return;}
+ if(shouldConfirmDraftExit()){pendingDraftNavigation=next;openDraftExit();return;}
+ if(saveExpenseOnLeave())next();
+});
+function reloadSharedWorkspace(){
+ if(screen==='form'||screen==='copy-activities'||busy)return;
+ const fresh=TimeVisionData.initialize();
+ db=fresh.db;storageAvailable=fresh.storageAvailable;render();
+}
+window.addEventListener('storage',event=>{if(event.key===KEY)reloadSharedWorkspace();});
+window.addEventListener('pageshow',event=>{if(event.persisted)reloadSharedWorkspace();});
 window.addEventListener('popstate',()=>{
  const target=location.hash.slice(1).split('/')[0];
  if(shouldConfirmDraftExit()){history.replaceState({route:webRoute()},'','#'+webRoute());pendingDraftNavigation=()=>webNavigate(target);openDraftExit();return;}

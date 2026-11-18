@@ -167,7 +167,7 @@ document.addEventListener('click',event=>{
  });
 },true);
 const desktopGate=document.createElement('section');desktopGate.className='desktop-size-gate';desktopGate.setAttribute('aria-labelledby','desktop-size-title');
-desktopGate.innerHTML='<img src="logo.png" alt="TimeVision"><h1 id="desktop-size-title">Da usare su uno schermo orizzontale</h1><p>Allarga la finestra ad almeno 1024 pixel e usa l’orientamento orizzontale. Su iPhone trovi TimeVision nell’app.</p>';
+desktopGate.innerHTML='<img src="logo.png" alt="TimeVision"><h1 id="desktop-size-title">Da usare su uno schermo orizzontale</h1><p>Allarga la finestra ad almeno 1024 pixel e usa l’orientamento orizzontale. Su iPhone trovi TimeVision nell’app.</p><a class="web-people-link" href="people/index.html#moduli">Persone e moduli</a>';
 document.body.append(desktopGate);
 function desktopCheckViewport(){
  const blocked=innerWidth<1024||innerHeight>innerWidth;

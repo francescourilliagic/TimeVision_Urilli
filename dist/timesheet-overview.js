@@ -1,7 +1,7 @@
 /* Daily totals and project-scoped expenses. Approved classification: external / AGIC+leave. */
 languageRows.push(['Commessa / Task','Project / Task','Projekt / Aufgabe'],['Totale spese','Total expenses','Gesamtausgaben'],['Controlla quindicina','Review period','Zeitraum prüfen'],['Totale ore','Total hours','Gesamtstunden'],['Totale del giorno','Day total','Tagessumme'],['Spese della commessa','Project expenses','Projektausgaben'],['Nessuna spesa per questa commessa e giorno','No expenses for this project and day','Keine Ausgaben für dieses Projekt und diesen Tag'],['Celle vuote: aggiungi ore','Empty cells: add hours','Leere Zellen: Stunden hinzufügen'],['Spese presenti','Expenses available','Ausgaben vorhanden']);
 let tvExpenseScope={day:'',client:'',project:''},tvExpenseReturnScope=null;
-function tvDayHourTotals(day){const accounting=dayAccounting(day);let chargeable=0,unchargeable=accounting.absenceHours;for(const entry of accounting.entries){if(entry.client!=='agic'&&!entry.absenceId&&client(entry.client))chargeable+=Number(entry.hours)||0;else unchargeable+=Number(entry.hours)||0;}return {total:chargeable+unchargeable,chargeable,unchargeable};}
+function tvDayHourTotals(day){return TimeVisionData.billingDay(db,day);}
 function tvPeriodHourTotals(p=getPeriod()){return p.days.reduce((sum,day)=>{const value=tvDayHourTotals(day.date);for(const key of ['total','chargeable','unchargeable'])sum[key]+=value[key];return sum;},{total:0,chargeable:0,unchargeable:0});}
 function tvScopedExpenses(scope=tvExpenseScope){return expensePeriodRows(scope.day).filter(x=>x.date===scope.day&&x.client===scope.client&&x.project===scope.project).sort(compareExpenses);}
 const tvOverviewBaseTable=desktopTimesheetTable;

@@ -1,0 +1,101 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs/promises');
+const http=require('node:http');
+const path=require('node:path');
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const root=path.resolve(__dirname,'../dist');
+const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.pdf':'application/pdf'};
+const server=http.createServer(async (request,response)=>{
+ try{
+  const url=new URL(request.url,'http://localhost');
+  const file=path.resolve(root,'.'+decodeURIComponent(url.pathname));
+  if(!file.startsWith(root+path.sep))throw Error('Invalid path');
+  response.setHeader('Content-Type',types[path.extname(file)]||'application/octet-stream');
+  response.end(await fs.readFile(file));
+ }catch{response.statusCode=404;response.end();}
+});
+
+(async()=>{
+ await new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',resolve));
+ const origin='http://127.0.0.1:'+server.address().port;
+ const browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome',headless:true});
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:900}});
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(origin+'/index.html');
+  await page.locator('#home-performance').waitFor();
+  const base=await page.evaluate(()=>{
+   const totals=TimeVisionData.chargeability(db,2026);
+   return {total:totals.annual.percent,day:homeReferenceDay(),entries:db.entries.map(item=>item.id),nov:totals.months[10]};
+  });
+  assert.ok(base.nov.projects.some(row=>row.project==='Assenze approvate'&&row.hours===10));
+  assert.match(await page.locator('#home-performance').innerText(),/Dalle ore del Timesheet/);
+  assert.ok(await page.locator('#home-performance .metric-main strong').first().innerText());
+  await page.getByRole('link',{name:'Persone e moduli',exact:true}).click();
+  await page.getByRole('heading',{name:'Moduli TimeVision'}).waitFor();
+  const snapshot=await page.evaluate(()=>{
+   const db=TimeVision.snapshot(),report=TimeVision.chargeability(2026);
+   return {total:report.annual.percent,entries:db.entries.map(item=>item.id),day:TimeVision.today,
+    clients:TimeVisionData.clients.map(item=>item.id),regions:Object.keys(suiteRoles).length,areas:suiteAreas.length};
+  });
+  assert.deepEqual(snapshot.entries,base.entries);
+  assert.equal(snapshot.day,base.day);
+  assert.equal(snapshot.total,base.total);
+  assert.ok(snapshot.clients.includes('blueice'));assert.equal(snapshot.regions,14);assert.equal(snapshot.areas,48);
+  await page.selectOption('#role','hr');
+  await page.locator('#suite-area-search').fill('recruiting');
+  await page.getByRole('link',{name:/Recruiting e ATS/}).click();
+  await page.getByRole('heading',{name:'Pipeline candidati'}).waitFor();
+
+  await page.selectOption('#role','manager');
+  await page.goto(origin+'/people/index.html#approvazioni/absence/l1');
+  const currentRole=await page.locator('#role').inputValue();
+  if(currentRole!=='manager')await page.selectOption('#role','manager');
+  await page.evaluate(()=>location.hash='approvazioni/absence/l1');
+  await page.getByRole('button',{name:'Approva',exact:true}).click();
+  await page.getByRole('dialog',{name:'Conferma approvazione'}).getByRole('button',{name:'Conferma approvazione'}).click();
+  await page.locator('.portal-detail').getByText('Approvata',{exact:true}).waitFor();
+
+  await page.goto(origin+'/index.html?day=2026-11-23#timesheet');
+  await page.locator('.web-timesheet-table').waitFor();
+  const overtime=await page.evaluate(()=>({day:date,billing:tvDayHourTotals(date),absence:dayAccounting(date).absenceHours}));
+  assert.deepEqual(overtime,{day:'2026-11-23',billing:{total:8,chargeable:0,unchargeable:8},absence:8});
+  assert.ok(await page.locator('.desktop-approved-absence').count()>0);
+  assert.equal(await page.locator('[data-summary-type="unchargeable"] [data-summary-day="2026-11-23"]').getAttribute('data-hours'),'8');
+
+  await page.goto(origin+'/people/index.html#statistiche');
+  await page.getByRole('heading',{name:'Ore e chargeability'}).waitFor();
+  await page.getByLabel('Mese chargeability').selectOption('10');
+  const leave=page.locator('.charge-detail-layout').getByRole('link',{name:'Assenze approvate'});
+  await leave.waitFor();
+  await leave.click();
+  await page.locator('.web-timesheet-table').waitFor();
+  assert.equal(await page.evaluate(()=>date),'2026-11-18');
+  assert.equal(await page.evaluate(()=>db.absences.find(item=>item.id==='l1').status),'Approvata');
+  await page.goto(origin+'/index.html?day=2026-11-11#timesheet');
+  await page.locator('[data-desktop-entry="e1"]').click();
+  await page.locator('[name="hours"]').fill('1');
+  await page.getByRole('link',{name:'Persone e moduli',exact:true}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Rimani qui',exact:true}).click();
+  assert.ok(page.url().includes('/index.html#timesheet'));
+  assert.equal(await page.locator('[name="hours"]').inputValue(),'1');
+  await page.getByRole('link',{name:'Persone e moduli',exact:true}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Continua senza salvare',exact:true}).click();
+  await page.getByRole('heading',{name:'Moduli TimeVision'}).waitFor();
+  assert.equal(await page.evaluate(()=>TimeVision.snapshot().entries.find(item=>item.id==='e1').hours),2);
+
+  if(process.env.TV_LEGACY_TESTS){
+   for(const file of ['test-daily-summary.js','test-daily-summary-dark.js']){
+    const original=await browser.newPage({viewport:{width:1440,height:900}});
+    original.on('pageerror',error=>errors.push(error.message));
+    await original.goto(origin+'/index.html');
+    await original.locator('#home-performance').waitFor();
+    const check=JSON.parse(await original.evaluate(await fs.readFile(path.join(process.env.TV_LEGACY_TESTS,file),'utf8')));
+    assert.deepEqual(check.failures||check.results.filter(item=>!item.ok),[],file);
+    await original.close();
+   }
+  }
+  assert.deepEqual(errors,[]);
+  console.log('OK: cartella originale, collegamento ai 48 moduli, dati condivisi, approvazione e classificazione Timesheet, link al giorno.');
+ }finally{await browser.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>server.close());

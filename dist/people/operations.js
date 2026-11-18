@@ -1,0 +1,117 @@
+const presenceTransitions={
+ 'In servizio':[['pause','Inizia pausa'],['out','Registra uscita']],
+ 'In pausa':[['resume','Riprendi lavoro']],
+ 'Fuori servizio':[['in','Registra entrata']]
+};
+const presenceLabels={in:'Entrata',pause:'Inizio pausa',resume:'Fine pausa',out:'Uscita'};
+const localPortalDay=date=>{
+ const parts=new Intl.DateTimeFormat('it-IT',{timeZone:'Europe/Rome',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date);
+ const part=type=>parts.find(item=>item.type===type).value;
+ return [part('year'),part('month'),part('day')].join('-');
+};
+function presenceStatus(punches){
+ const last=punches.at(-1)?.type;
+ return last==='pause'?'In pausa':last==='in'||last==='resume'?'In servizio':'Fuori servizio';
+}
+function savePunch(type){
+ return updatePeopleState(next=>{
+  const state=presenceStatus(next.punches);
+  if(!presenceTransitions[state].some(([action])=>action===type))throw Error('Lo stato della timbratura è cambiato.');
+  const now=new Date();
+  if(next.punches.length&&now<new Date(next.punches.at(-1).at))throw Error('L’orario attuale precede l’ultima timbratura.');
+  next.punches.push({type,at:now.toISOString()});
+  return presenceLabels[type]+' registrata.';
+ });
+}
+const romeHourMinute=new Intl.DateTimeFormat('it-IT',{timeZone:'Europe/Rome',hour:'2-digit',minute:'2-digit'});
+const romeOffset=new Intl.DateTimeFormat('en',{timeZone:'Europe/Rome',timeZoneName:'longOffset'});
+function correctedPunches(rows,state){
+ const changes=new Map(ownRecords('rettifiche-presenza',state).filter(row=>row.status==='Accolta').reverse()
+  .map(row=>[row.data.punchKey,row.data.correctedAt]));
+ return rows.map(raw=>({...raw,originalAt:raw.at,at:changes.get(raw.type+'|'+raw.at)||raw.at}));
+}
+function revisedPunch(d,type,state){
+ const punches=correctedPunches(peopleStore.punches,state);
+ const matches=punches.map((event,index)=>({event,index})).filter(({event})=>{
+  const time=new Date(event.at);
+  return localPortalDay(time)===d.date&&romeHourMinute.format(time)===d.before&&presenceLabels[event.type]===type;
+ });
+ if(matches.length!==1)throw Error('L’orario deve identificare una registrazione univoca del registro.');
+ const {event,index}=matches[0];
+ const offset=romeOffset.formatToParts(new Date(event.at)).find(part=>part.type==='timeZoneName').value.replace('GMT','')||'Z';
+ const next=new Date(d.date+'T'+d.after+':00'+offset);
+ if(!Number.isFinite(next.getTime())||localPortalDay(next)!==d.date||romeHourMinute.format(next)!==d.after)throw Error('Orario non valido per il fuso di Roma.');
+ if(next>new Date())throw Error('La rettifica non può indicare un orario futuro.');
+ if((punches[index-1]&&next<=new Date(punches[index-1].at))||(punches[index+1]&&next>=new Date(punches[index+1].at)))throw Error('La rettifica altera l’ordine delle timbrature.');
+ return {punchKey:event.type+'|'+event.originalAt,correctedAt:next.toISOString()};
+}
+function presencePage(){
+ const punches=correctedPunches(peopleStore.punches,readSuite()),state=presenceStatus(punches);
+ const today=localPortalDay(new Date());
+ const displayTime=new Intl.DateTimeFormat('it-IT',{timeZone:'Europe/Rome',dateStyle:'short',timeStyle:'medium'});
+ const netMs=punches.reduce((sum,row,index)=>{
+  if(row.type!=='out'&&row.type!=='pause')return sum;
+  const previous=punches[index-1];
+  if(!previous)return sum;
+  const start=new Date(previous.at),end=new Date(row.at);
+  if(localPortalDay(end)!==today)return sum;
+  return sum+Math.max(0,end-start);
+ },0);
+ const minutes=Math.floor(netMs/60000);
+ return peopleWorkspace('Presenze','Registra entrata, pausa e uscita nella demo locale.','',`<section class="panel portal-detail"><div class="section-line"><h2>Timbratura</h2>${portalBadge(state,state==='In servizio'?'green':'')}</div>
+ <p>${portalDate(today)} · Fuso orario di Roma</p><div class="portal-actions">${presenceTransitions[state].map(([type,title])=>`<button class="outline" type="button" data-punch="${type}">${title}</button>`).join('')}</div></section>
+ <section class="panel portal-reviews"><div class="section-line"><h2>Registro presenze</h2>${portalBadge(`${Math.floor(minutes/60)} h ${minutes%60} min chiusi oggi`)}</div>
+ ${punches.length?`<ul class="portal-history">${punches.slice().reverse().map(row=>`<li><strong>${presenceLabels[row.type]}</strong> · ${displayTime.format(new Date(row.at))}${row.originalAt!==row.at?' · Rettifica approvata':''}</li>`).join('')}</ul>`:portalEmpty('Nessuna timbratura registrata.')}
+ <p class="portal-muted">Le timbrature sono salvate nel browser. Per imputare ore a cliente e commessa, apri il <a class="portal-inline-link" href="#timesheet">Timesheet</a>.</p></section>`);
+}
+const portalSpaces=[
+ {id:'roma-atlas',name:'Sala Atlas',place:'Roma',capacity:6,equipment:'Schermo e videocamera'},
+ {id:'roma-aurora',name:'Scrivania Aurora',place:'Roma',capacity:1,equipment:'Monitor e docking station'},
+ {id:'milano-darsena',name:'Sala Darsena',place:'Milano',capacity:8,equipment:'Schermo e lavagna'},
+ {id:'milano-isola',name:'Scrivania Isola',place:'Milano',capacity:1,equipment:'Monitor e docking station'}
+];
+function spaces(id){
+ const booking=peopleStore.bookings.find(row=>row.id===id);
+ if(booking){
+  const room=portalSpaces.find(row=>row.id===booking.space);
+  return `${portalBack('servizi/spazi','Torna alle prenotazioni')}<section class="panel portal-detail"><div class="section-line"><h2>${room.name}</h2>${portalBadge(booking.cancelled?'Annullata':'Prenotata',booking.cancelled?'':'green')}</div>
+  <p>${room.place} · ${portalDate(booking.date)} · ${booking.start}–${booking.end}</p><p>${room.equipment}</p>
+  ${booking.cancelled?'':`<button class="outline" data-booking-cancel="${booking.id}">Annulla prenotazione</button>`}</section>`;
+ }
+ return `<section class="panel portal-detail"><div class="section-line"><h2>Sale e scrivanie</h2><button type="button" class="primary" data-booking-create>Prenota spazio</button></div>
+ ${portalRows(portalSpaces.map(room=>`<div class="action-row"><span class="row-content"><strong>${room.name}</strong><small>${room.place} · ${room.equipment}</small></span>${portalBadge(room.capacity===1?'1 posto':room.capacity+' posti')}</div>`))}
+ </section><section class="panel portal-reviews"><h2>Le mie prenotazioni</h2>${peopleStore.bookings.length?portalRows(peopleStore.bookings.slice().reverse().map(row=>{
+  const room=portalSpaces.find(item=>item.id===row.space);
+  return actionRow('calendar','',room.name,portalDate(row.date)+' · '+row.start+'–'+row.end,portalBadge(row.cancelled?'Annullata':'Prenotata',row.cancelled?'':'green'),'servizi/spazi/'+row.id);
+ })):portalEmpty('Nessuna prenotazione.')}</section>`;
+}
+function showBookingForm(){
+ const today=localPortalDay(new Date());
+ const options=portalSpaces.map(room=>`<option value="${room.id}">${room.place} · ${room.name}</option>`).join('');
+ showPeopleForm('Prenota spazio',`<label>Spazio<select name="space" required><option value="">Scegli sala o scrivania</option>${options}</select></label>
+ <label>Data<input type="date" name="date" required min="${today}"></label>
+ <div class="portal-form-pair"><label>Dalle<input name="start" type="time" required></label><label>Alle<input name="end" type="time" required></label></div>`,'Conferma prenotazione',form=>{
+  const {space,date,start,end}=Object.fromEntries(form),id=crypto.randomUUID();
+  return savePeopleAndOpen(next=>{
+   if(date<localPortalDay(new Date())||end<=start)throw Error('Scegli un orario finale successivo all’inizio e una data valida.');
+   if(next.bookings.some(row=>!row.cancelled&&row.date===date&&start<row.end&&row.start<end))throw Error('Hai già una prenotazione che si sovrappone a questa fascia.');
+   next.bookings.push({id,space,date,start,end,cancelled:false});
+   return 'Prenotazione salvata nel portale demo.';
+  },'servizi/spazi/'+id);
+ });
+}
+document.addEventListener('click',event=>{
+ const punch=event.target.closest('[data-punch]')?.dataset.punch;
+ const booking=event.target.closest('[data-booking-cancel]')?.dataset.bookingCancel;
+ try {
+  if(punch)refreshPeople(savePunch(punch));
+  if(event.target.closest('[data-booking-create]'))showBookingForm();
+  if(booking)showPeopleForm('Annulla prenotazione','<p class="portal-muted">Lo spazio tornerà disponibile nella demo.</p>','Conferma annullamento',()=>savePeopleAndOpen(next=>{
+   const row=next.bookings.find(item=>item.id===booking);
+   if(!row||row.cancelled)throw Error('La prenotazione è già annullata.');
+   row.cancelled=true;
+   return 'Prenotazione annullata.';
+  }));
+ }catch(error){peopleAnnounce(error.message);}
+});
+peoplePages.presenze=presencePage;

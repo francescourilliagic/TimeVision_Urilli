@@ -77,3 +77,7 @@
 .mobile-account{display:none}
 @media(max-width:899px){.mobile-account{display:flex;align-items:center;gap:8px;min-height:44px;font-size:12px;padding:0}.desktop-web .web-sidebar .web-account{display:none}}
 @media(max-width:560px){#web-topbar .breadcrumb>span,#web-topbar .breadcrumb>strong{display:none}.topbar-actions{gap:6px}.mobile-account .avatar{width:30px;height:30px}.mobile-account>span:last-child{max-width:90px;text-align:left;line-height:1.3}}
+
+.web-people-link {display:flex;align-items:center;gap:10px;min-height:46px;padding:12px 8px;border-radius:9px;font-size:calc(12px * var(--ui-scale,1));font-weight:500;color:inherit;text-decoration:none}
+.web-people-link:hover {background:var(--tv-raised,rgba(128,128,128,.12))}
+.web-people-link:focus-visible {outline:2px solid currentColor;outline-offset:2px}

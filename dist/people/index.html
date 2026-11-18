@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="it"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TimeVision · AGIC</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="portal.css"><link rel="stylesheet" href="suite/suite.css"></head>
+<body>
+<aside class="sidebar" aria-label="Menu principale">
+ <a class="brand" href="../index.html#stats" aria-label="Torna alla Home TimeVision"><img src="../logo.png" alt="AGIC"><span>TimeVision<span class="brand-sub">Il nostro spazio di lavoro</span></span></a>
+ <nav id="nav"></nav>
+ <div class="sidebar-bottom"><button data-page="supporto"><span data-icon="help"></span>Supporto</button><div class="identity"><span class="avatar">FU</span><div><strong>Francesco Urilli</strong><small>AGIC · Consulente</small></div></div></div>
+</aside>
+<div class="workspace"><header class="topbar"><span class="workspace-name">Persone e moduli</span><div class="top-actions"><span class="demo">Anteprima · Dati di test</span><label class="role-label" for="role">Vista</label><select id="role"><option value="employee">Dipendente</option><option value="manager">Responsabile</option></select><button id="notifications" class="icon-button" aria-label="Notifiche"><span data-icon="bell"></span><i></i></button></div></header><main id="main"></main><footer>Made by AGIC <span>Anteprima dell’interfaccia · Nessun invio ai sistemi aziendali</span></footer></div>
+<dialog id="notice"><div class="dialog-head"><h2>Notifiche</h2><button id="close-notice" class="icon-button" aria-label="Chiudi"><span data-icon="close"></span></button></div><div class="notice-item"><span class="icon-tile green" data-icon="check"></span><div><strong>Permesso approvato</strong><p>20 novembre · 2 ore. Visibile anche nel Timesheet.</p><small>Dati dimostrativi</small></div></div><div class="notice-item"><span class="icon-tile pink" data-icon="briefcase"></span><div><strong>Commessa abilitata</strong><p>Generative Bionics · Implementazione BC</p><small>Dati dimostrativi</small></div></div></dialog>
+<div id="people-feedback" role="status" aria-live="polite"></div>
+<dialog id="people-dialog" aria-labelledby="people-dialog-title">
+ <div class="dialog-head"><h2 id="people-dialog-title">Modifica</h2><button class="icon-button" type="button" data-people-cancel aria-label="Chiudi"><span data-icon="close"></span></button></div>
+ <form id="people-form"><div class="portal-form-fields"></div><p class="portal-error" role="alert"></p>
+ <div class="portal-actions"><button class="outline" type="button" data-people-cancel>Annulla</button><button class="primary" type="submit">Salva</button></div></form>
+</dialog>
+<dialog id="suite-dialog" aria-labelledby="suite-dialog-title">
+ <div class="dialog-head"><h2 id="suite-dialog-title">Pratica</h2><button class="icon-button" type="button" data-suite-close aria-label="Chiudi"><span data-icon="close"></span></button></div>
+ <form><div class="portal-form-fields"></div><p class="portal-error" role="alert"></p>
+ <div class="portal-actions"><button class="outline" type="button" data-suite-close>Annulla</button><button class="primary" type="submit">Salva</button></div></form>
+</dialog>
+<script src="../core/timevision-data.js"></script><script src="timevision-bridge.js"></script><script src="app.js"></script><script src="people-data.js"></script><script src="people.js"></script><script src="operations.js"></script><script src="chargeability.js"></script><script src="suite/catalog.js"></script><script src="suite/core.js"></script><script src="suite/people-flows.js"></script><script src="suite/finance-flows.js"></script><script src="suite/admin-flows.js"></script><script src="suite/special.js"></script><script src="suite/fixtures.js"></script><script src="suite/ui.js"></script><script src="integration.js"></script></body></html>

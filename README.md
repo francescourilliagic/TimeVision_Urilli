@@ -47,3 +47,11 @@ Calendario condiviso nei campi data: pannello AGIC ancorato al campo, griglie pe
 Riepiloghi Timesheet: fondo tabella persistente con totale ore, chargeable e unchargeable secondo regola esplicita dell’utente (esterni / AGIC e assenze approvate). Celle vuote e griglia alleggerite; icona ricevuta nelle date con spese e nelle attività con collegamento esplicito. Il dettaglio laterale filtra il singolo giorno, mostra bozze/registrate e consente modifica/ritorno, proteggendo ore non salvate. Moduli e dati restano gestiti dal motore originale.
 
 Aggiornamento: griglia giornaliera ripristinata, celle senza ore vuote; tre righe di riepilogo giornaliero. Ricevute per commessa e giorno, comprese commesse con sole spese e bozze con task incompleto. La classificazione resta quella confermata dall’utente.
+
+## Persone, moduli e chargeability
+
+La voce **Persone e moduli** del menu apre l’estensione Factorial V2 in `dist/people/`, nello stesso progetto. Il catalogo mostra le aree disponibili al contesto selezionato. Timesheet, spese, assenze, commesse e preferenze continuano ad aprirsi nelle schermate originali. Le approvazioni demo effettuate dal portale leggono e aggiornano gli stessi dati TimeVision nel browser, quando le due pagine sono servite dallo stesso indirizzo.
+
+Il grafico della Home usa le ore del Timesheet e adotta le stesse regole del riepilogo giornaliero. Le ore su clienti esterni sono chargeable. Ore AGIC e assenze approvate sono unchargeable. Le righe legacy già coperte da un’assenza approvata vengono conteggiate una sola volta. Il target dimostrativo resta 85%.
+
+Per verificare l’integrazione tra le pagine, eseguire `node tests/people-integration.cjs` con Node, Playwright e Chrome installati. Il test apre un server temporaneo su loopback. La [mappa di copertura](COPERTURA-FACTORIAL.md) distingue i flussi dimostrativi dai requisiti ancora aperti.
