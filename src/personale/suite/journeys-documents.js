@@ -74,7 +74,7 @@ function hireChecklist(row,state=readSuite()){
     (!taskReady(snapshot,task)?' · In attesa dei prerequisiti':'')+'</p>'+
     (task.id==='policy'?'<a class="outline" href="people/documenti/regolamento-esempio.pdf" target="_blank" rel="noopener">Apri regolamento</a>':'')+
     (task.evidence?'<p>'+portalEscape(task.evidence)+'</p>':'')+
-    (action?specialButton(action,'hire-task',row.id+'|'+task.id+'|'+row.revision):'');
+    (action?specialButton(action,'hire-task',row.id+'|'+task.id+'|'+row.revision,'primary'):'');
   }));
 }
 const hireModule=suiteWorkflows.get('ingressi');

@@ -143,7 +143,7 @@ function training(id){
  <div class="portal-org">${course.lessons.map(([id,title,description])=>{
   const complete=peopleStore.lessons[course.id]?.includes(id);
   return `<details ${!complete&&course.lessons.find(([key])=>!peopleStore.lessons[course.id]?.includes(key))?.[0]===id?'open':''}><summary>${title} ${complete?portalBadge('Completato','green'):''}</summary><div class="portal-lesson"><p>${description}</p>
-  ${complete?'':portalButton('lesson','Completa modulo',course.id+'|'+id)}</div></details>`;
+  ${complete?'':portalButton('lesson','Completa modulo',course.id+'|'+id,'primary')}</div></details>`;
  }).join('')}</div></section>`;
 }
 function goalValue(goal){return peopleStore.goals[goal.id]?.at(-1)?.value??goal.initial;}
@@ -162,7 +162,7 @@ function meetings(id){
  const meeting=peopleStore.meetings.find(row=>row.id===id);
  if(meeting)return `${portalBack('crescita/incontri','Torna agli incontri')}<section class="panel portal-detail"><div class="section-line"><h2>1:1 con ${portalPerson(meeting.person).name}</h2>${portalBadge(meeting.closed?'Concluso':'Pianificato',meeting.closed?'green':'')}</div>
  <p>${portalDate(meeting.date)} · ${meeting.time}</p><h3>Punti da discutere</h3><p class="portal-preserve">${portalEscape(meeting.agenda)}</p>
- ${meeting.closed?'':portalButton('meeting-close','Concludi incontro',meeting.id)}</section>`;
+ ${meeting.closed?'':portalButton('meeting-close','Concludi incontro',meeting.id,'primary')}</section>`;
  return `<section class="panel"><div class="section-line"><h2>I miei incontri</h2>${portalButton('meeting-form','Prepara 1:1','','primary')}</div>
  ${peopleStore.meetings.length?portalRows(peopleStore.meetings.slice().sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).map(row=>actionRow('users','','1:1 con '+portalPerson(row.person).name,`${portalDate(row.date)} · ${row.time}`,portalBadge(row.closed?'Concluso':'Pianificato'),'crescita/incontri/'+row.id))):portalEmpty('Nessun incontro pianificato.')}</section>`;
 }

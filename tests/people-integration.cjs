@@ -52,6 +52,16 @@ const server=http.createServer(async (request,response)=>{
   await roleButton.click();
   await page.getByRole('listbox').getByRole('option',{name:'Responsabile',exact:true}).click();
   await page.getByRole('heading',{name:'Il mio team',exact:true}).waitFor();
+  await page.selectOption('#role','prehire');
+  const completeStep=page.getByRole('button',{name:'Completa passo',exact:true}).first();
+  await completeStep.waitFor();
+  assert.match(await completeStep.evaluate(el=>getComputedStyle(el).backgroundImage),/linear-gradient/);
+  await completeStep.click();
+  const confirmStep=page.locator('#suite-dialog [type=submit]');
+  assert.match(await confirmStep.evaluate(el=>getComputedStyle(el).backgroundImage),/linear-gradient/);
+  await page.locator('#suite-dialog').getByRole('button',{name:'Annulla',exact:true}).click();
+  await page.selectOption('#role','manager');
+
   await roleButton.click();
   await page.keyboard.press('Escape');
   assert.equal(await roleButton.getAttribute('aria-expanded'),'false');

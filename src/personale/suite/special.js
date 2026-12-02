@@ -68,7 +68,7 @@ defineScreen('preboarding','13','Il tuo preboarding',['prehire'],()=>{
  return specialPanel('Ingresso demo · 1 dicembre 2026',`<p>Referente People Operations. Le attività del preboarding riguardano il primo giorno di lavoro.</p>
  ${portalProgress(progress.length,demoPrehireTasks.length,'Avanzamento preboarding')}${suiteList(demoPrehireTasks.map((task,index)=>`<strong>${task}</strong>
  ${index===2?'<a class="portal-inline-link" href="people/documenti/regolamento-esempio.pdf" target="_blank" rel="noopener">Apri facsimile</a>':''}
- ${progress.includes(index)?portalBadge('Completata','green'):specialButton('Completa','prehire-task',String(index))}`))}`);
+ ${progress.includes(index)?portalBadge('Completata','green'):specialButton('Completa','prehire-task',String(index),'primary')}`))}`);
 });
 suiteCommand('prehire-task',id=>{
  const index=Number(id);
@@ -91,7 +91,7 @@ function openRuns(id){
    ${suiteList(visibleTasks.map(task=>{
     const done=row.data.done.includes(task.id),ready=task.needs.every(need=>row.data.done.includes(need));
     return `<strong>${portalEscape(task.title)}</strong> ${portalBadge(done?'Completata':ready?'Da fare':'In attesa prerequisiti',done?'green':'')}
-    ${!done&&ready&&task.role===role?specialButton('Completa attività','run-task',row.id+'|'+task.id):''}`;
+    ${!done&&ready&&task.role===role?specialButton('Completa attività','run-task',row.id+'|'+task.id,'primary'):''}`;
    }))}`);
  }
  return specialPanel('Istanze del workflow',suiteList(visible.map(row=>recordLink('esecuzioni',row,row.data.title+' · '+row.status))),
