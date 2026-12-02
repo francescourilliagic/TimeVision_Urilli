@@ -205,8 +205,8 @@ function orgPublicPerson(raw){
 }
 function orgChartNode(person,current,reports){
  const selected=person.id===current.id;
- return `<a class="tv-org-node" href="#persone/organigramma/${portalEscape(person.id)}" ${selected?'aria-current="true"':''}>
-  ${portalAvatar(person)}<span class="tv-org-node-name"><strong>${portalEscape(person.name)}</strong><small>${portalEscape(person.job)}</small></span>
+ return `<a class="tv-org-node ${unitClass(person.team)}" href="#persone/organigramma/${portalEscape(person.id)}" ${selected?'aria-current="true"':''}>
+  ${portalAvatar(person)}<span class="tv-org-node-name"><strong>${portalEscape(person.name)}</strong><small>${portalEscape(person.job)}</small><small class="tv-org-unit">${portalEscape(person.team)} · ${portalEscape(person.level||'Consultant')}</small></span>
   ${reports?'<span class="tv-org-count" aria-label="'+reports+' riporti diretti">'+reports+'</span>':''}</a>`;
 }
 function orgPublicChart(id){
@@ -214,6 +214,14 @@ function orgPublicChart(id){
  const date=orgDateMemory.get('chart')||orgAsOf();
  const roster=orgRoster(date,orgVersions(readSuite()));
  const people=new Map(roster.map(person=>[person.id,person]));
+ if(!id){
+  const executives=roster.filter(p=>['ceo','cto','cfo'].includes(p.id));
+  const top='<div class="tv-company-top tv-bu-corporate"><h3>Direzione aziendale</h3><div class="tv-company-root">'+executives.filter(p=>p.id==='ceo').map(p=>orgChartNode(p,{id:''},roster.filter(r=>r.manager===p.id).length)).join('')+'</div><div class="tv-company-executives">'+executives.filter(p=>p.id!=='ceo').map(p=>orgChartNode(p,{id:''},roster.filter(r=>r.manager===p.id).length)).join('')+'</div></div>';
+  const shared=roster.filter(p=>!businessUnits.some(([unit])=>unit===p.team)&&!executives.includes(p));
+  const support=shared.length?'<section class="tv-company-support"><h3>Funzioni aziendali condivise</h3><div class="tv-company-executives">'+shared.map(p=>orgChartNode(p,{id:''},roster.filter(r=>r.manager===p.id).length)).join('')+'</div></section>':'';
+  const tools='<div class="tv-org-toolbar">'+orgAsOfInput('chart',date)+'<label>Vai a una persona<select data-org-person><option value="">Seleziona un collega</option>'+roster.map(p=>'<option value="'+portalEscape(p.id)+'">'+portalEscape(p.name)+'</option>').join('')+'</select></label></div>';
+  return specialPanel('Organigramma per business unit',tools+'<p class="portal-muted">Livelli dall’alto verso il basso. Apri una persona per esplorare responsabile e riporti diretti.</p><div class="tv-company-chart">'+top+companyUnitLanes(roster)+support+'</div>',role==='hr'?suiteLink('struttura','Gestisci assegnazioni'):'');
+ }
  const current=people.get(id)||people.get(people.get('francesco')?.manager)||people.get('francesco')||roster[0];
  if(!current)return specialPanel('Organigramma',portalEmpty('Nessuna persona alla data selezionata.'));
  const reports=person=>roster.filter(item=>item.manager===person.id);
@@ -234,7 +242,7 @@ function orgPublicChart(id){
   ${children.length?`<div class="tv-org-branch"><h3>Riporti diretti <span>${children.length}</span></h3><div class="tv-org-children">${children.map(node).join('')}</div></div>`:
    '<p class="tv-org-leaf">Nessun riporto diretto</p>'}
  </div>`;
- return specialPanel('Organigramma',tools+tree,role==='hr'?suiteLink('struttura','Gestisci assegnazioni'):'');
+ return specialPanel('Organigramma',portalBack('persone/organigramma','Torna alla struttura aziendale')+tools+tree,role==='hr'?suiteLink('struttura','Gestisci assegnazioni'):'');
 }
 document.addEventListener('change',event=>{
  if(event.target.matches('[data-org-person]'))location.hash='persone/organigramma/'+encodeURIComponent(event.target.value);

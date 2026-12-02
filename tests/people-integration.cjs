@@ -190,11 +190,7 @@ const server=http.createServer(async (request,response)=>{
   await page.getByRole('link',{name:'Cerca funzioni',exact:true}).click();
   await page.selectOption('#role','hr');
   await page.evaluate(()=>location.hash='moduli/albero-professionale');
-  for(const name of ['Business Central','Consulente Business Central','Consultant']){
-   await page.locator('.tv-profession-tree .tv-org-children').getByRole('button',{name:new RegExp(name)}).first().click();
-   if(name==='Business Central')await page.locator('.tv-profession-tree .tv-org-children').getByRole('button',{name:/Finance e Operations/}).click();
-  }
-  await page.getByRole('link',{name:'Apri profilo professionale'}).click();
+  await page.locator('.tv-bu-bc').getByRole('link',{name:/Consulente Business Central/}).first().click();
   await page.getByRole('heading',{name:'Aspettative e provenienza'}).waitFor();
   await page.getByRole('link',{name:'Torna all’albero',exact:true}).click();
   await page.getByRole('link',{name:'Cerca funzioni',exact:true}).click();

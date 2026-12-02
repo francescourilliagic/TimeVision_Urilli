@@ -91,3 +91,10 @@ I campi data condividono un popover da 336 px, contenuto nella finestra e ancora
 
 ## Lettura del Timesheet
 La matrice privilegia le ore presenti: celle vuote senza trattini, simbolo aggiunta al passaggio/focus, separatori verticali ridotti, bordi orizzontali leggeri e intestazioni dei clienti. Le date riservano uno spazio uniforme all’indicatore delle spese, evitando disallineamenti. Note mancanti e ricevute collegate condividono una fascia di indicatori sotto il numero. Il fondo della matrice riporta per ciascun giorno totale ore, chargeable e unchargeable. Le ricevute compaiono nella cella della commessa e aprono le spese della stessa commessa e data. L’elenco laterale delle spese segue il giorno selezionato e conserva il contesto del Timesheet.
+
+
+## Business unit negli alberi
+
+I colori delle unità classificano l'organizzazione; il magenta AGIC conserva il ruolo di accento per azioni e selezioni. Business Central: testo #235cb2 e superficie #eef4ff; CRM: #146b60 / #ebf7f3; Power BI: #92500d / #fff4e8; Low Code: #7546a4 / #f5effb. Nel tema scuro i testi diventano rispettivamente #a8c9ff, #96d8c8, #edc18c e #d4b8f5, su superfici scure dedicate. Nome dell'unità e livello accompagnano il colore.
+
+Gli alberi usano corsie per unità, richiudibili da tastiera, con livelli in ordine discendente. Le quattro corsie si dispongono su due colonne sotto 1500px e su una sotto 600px. Il contesto del responsabile esplicita unità, referente e numero di collaboratori.

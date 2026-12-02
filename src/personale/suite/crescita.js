@@ -177,7 +177,7 @@ function skillOverview(person,state){
  return specialPanel('Competenze di '+portalEscape(person.name),active)+specialPanel('Evidenze e valutazioni',history,role==='employee'?suiteLink('evidenze','Proponi evidenza'):'');
 }
 defineScreen('matrice-competenze','18','Matrice competenze',['manager','hr'],id=>{
- const state=readSuite(),allowed=portalPeople.filter(person=>role==='hr'||person.manager==='giulia');
+ const state=readSuite(),allowed=role==='hr'?portalPeople:managedPeople();
  if(id){
   const person=allowed.find(item=>item.id===id);
   return person?portalBack('moduli/matrice-competenze','Torna alla matrice')+skillOverview(person,state):suiteNoAccess();

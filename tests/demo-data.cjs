@@ -64,8 +64,7 @@ const server=http.createServer(async (request,response)=>{
   await page.getByText('Valutazione media',{exact:true}).waitFor();
   await page.getByText('8 / 10',{exact:true}).waitFor();
   await page.evaluate(()=>location.hash='moduli/albero-professionale');
-  for(const label of ['Business Central','Finance e Operations','Consulente Business Central'])await page.locator('.tv-profession-tree .tv-org-children button').filter({has:page.locator('strong',{hasText:label})}).first().click();
-  assert.deepEqual(await page.locator('.tv-profession-tree .tv-org-children strong').allTextContents(),['Junior','Experienced Analyst','Consultant','Team Leader','Manager','Partner','Senior Partner']);
+  assert.deepEqual(await page.locator('.tv-bu-lane').first().locator('.tv-bu-level h4').allTextContents(),['Senior Partner','Partner','Manager','Team Leader','Consultant','Experienced Analyst','Junior']);
   if(process.env.DEMO_SCREEN_DIR){
    for(const [actor,route,name] of [['employee','persone/organigramma','organigramma'],['project','area/crescita/formazione','formazione'],['hr','moduli/organico','organico']]){
     await page.selectOption('#role',actor);await page.evaluate(hash=>location.hash=hash,route);

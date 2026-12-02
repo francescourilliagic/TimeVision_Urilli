@@ -68,28 +68,9 @@ function professionTree(id){
   return portalBack('moduli/albero-professionale','Torna all’albero')+specialPanel(portalEscape(p.title+' · '+p.level),orgFields([['Famiglia',p.family],['Funzione',p.function||p.family],['Ruolo',p.title],['Livello',p.level],['Versione dal',portalDate(p.date)],['Competenze del profilo',p.expectation]]))+
    specialPanel('Aspettative e provenienza',professionRulesTable(p,day,state)+orgLinks([['#moduli/regole-professionali','Apri registro regole']]));
  }
- const valid=entries.some(row=>professionMatch(professionSelection,professionPath(row.data)));
- if(!valid)professionSelection=[];
- const selected=professionSelection;
- const depth=selected.length;
- const subset=entries.filter(row=>professionMatch(selected,professionPath(row.data)));
- const groups=new Map();
- if(depth<4)for(const row of subset){
-  const value=professionPath(row.data)[depth];
-  if(!groups.has(value))groups.set(value,[]);
-  groups.get(value).push(row);
- }
- const node=(path,label,caption,current=false)=>`<button type="button" class="tv-org-node" data-profession-path="${portalEscape(JSON.stringify(path))}" ${current?'aria-current="true"':''}><span class="tv-org-node-name"><small>${portalEscape(caption)}</small><strong>${portalEscape(label)}</strong></span></button>`;
- const ancestors=selected.map((value,index)=>node(selected.slice(0,index+1),value,professionDepth[index],index===depth-1));
- const root=node([],'Percorsi professionali','Struttura professionale',depth===0);
- const levelOrder=['Junior','Experienced Analyst','Consultant','Team Leader','Manager','Partner','Senior Partner'];
- const orderedGroups=[...groups].sort(([a],[b])=>depth===3?(levelOrder.includes(a)?levelOrder.indexOf(a):99)-(levelOrder.includes(b)?levelOrder.indexOf(b):99):a.localeCompare(b,'it'));
- const children=orderedGroups.map(([value,rows])=>node([...selected,value],value,professionDepth[depth]+' · '+rows.length+' '+(rows.length===1?'posizione':'posizioni')));
- const leaf=depth===4?subset[0]:null;
- const tree=`<div class="tv-org-tree tv-profession-tree"><div class="tv-org-ancestors">${depth?root+ancestors.slice(0,-1).join(''):''}</div><div class="tv-org-current">${depth?ancestors.at(-1):root}</div>
- ${children.length?'<div class="tv-org-branch"><h3>'+professionDepth[depth]+'</h3><div class="tv-org-children">'+children.join('')+'</div></div>':''}
- ${leaf?'<div class="portal-actions tv-profession-actions"><a class="primary" href="#moduli/albero-professionale/'+portalEscape(leaf.id)+'">Apri profilo professionale</a></div>':''}</div>`;
- return specialPanel('Famiglie, funzioni, ruoli e livelli',orgAsOfInput('professioni',day)+(entries.length?tree:portalEmpty('Nessuna posizione attiva alla data selezionata.')));
+ const corporate=entries.filter(row=>row.data.family==='Direzione');
+ const top=corporate.length?'<div class="tv-company-top tv-bu-corporate"><h3>Direzione aziendale</h3><div class="tv-company-root">'+corporate.filter(row=>row.data.title==='CEO').map(row=>'<a class="tv-org-node" href="#moduli/albero-professionale/'+portalEscape(row.id)+'"><span class="tv-org-node-name"><strong>CEO</strong><small>Senior Partner</small></span></a>').join('')+'</div><div class="tv-company-executives">'+corporate.filter(row=>row.data.title!=='CEO').map(row=>'<a class="tv-org-node" href="#moduli/albero-professionale/'+portalEscape(row.id)+'"><span class="tv-org-node-name"><strong>'+portalEscape(row.data.title)+'</strong><small>'+portalEscape(row.data.level)+'</small></span></a>').join('')+'</div></div>':'';
+ return specialPanel('Struttura professionale per business unit','<div class="tv-org-toolbar">'+orgAsOfInput('professioni',day)+'</div><p class="portal-muted">Dall’alto verso il basso: responsabilità aziendali e livelli professionali. Apri un ruolo per consultarne competenze e aspettative.</p><div class="tv-company-chart">'+top+companyUnitLanes(entries,true)+'</div>');
 
 }
 defineScreen('albero-professionale','03','Albero professionale',['hr','manager','recruiter','director'],professionTree);

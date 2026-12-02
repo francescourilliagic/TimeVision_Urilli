@@ -8,11 +8,11 @@ function heading(title,sub='',extra=''){
 }
 function actionRow(i,color,title,sub,end,href){return `<a class="action-row" href="#${href}"><span class="icon-tile ${color}">${icon(i)}</span><span class="row-content"><strong>${title}</strong><small>${sub}</small></span><span class="row-tail">${end}${icon('chevron')}</span></a>`}
 function reviewList(){
- const rows=TimeVision.reviewRequests().filter(row=>filter==='all'||row.status==='In approvazione');
+ const rows=TimeVision.reviewRequests().filter(row=>managerBusinessUnit==='Business Central'&&(filter==='all'||row.status==='In approvazione'));
  return `<section class="panel portal-reviews"><h2>Richieste dal portale</h2>${rows.length?portalRows(rows.map(row=>actionRow('checklist','',portalEscape(row.type),portalEscape(row.summary),portalBadge(row.status,row.status==='In approvazione'?'amber':''),'approvazioni/'+row.kind+'/'+row.id))):portalEmpty('Nessuna richiesta in questa vista.')}</section>`;
 }
 function reviewDetail(kind,id){
- const row=TimeVision.reviewRequests().find(item=>item.kind===kind&&item.id===id);
+ const row=managerBusinessUnit==='Business Central'?TimeVision.reviewRequests().find(item=>item.kind===kind&&item.id===id):null;
  return `${heading('Dettaglio richiesta','Vista Responsabile · dati locali')}${portalBack('approvazioni','Torna alle approvazioni')}${row?`<section class="panel portal-detail">
  <div class="section-line"><h2>${portalEscape(row.type)}</h2>${portalBadge(row.status,row.status==='In approvazione'?'amber':'')}</div>
  <p>Francesco Urilli · ${portalEscape(row.summary)}</p>${row.note?`<p class="portal-preserve">${portalEscape(row.note)}</p>`:''}
@@ -27,7 +27,7 @@ document.addEventListener('click',event=>{
  const kind=section,id=detail,approve=decision==='approve';
  showPeopleForm(approve?'Conferma approvazione':'Motiva il rifiuto',approve?'<p class="portal-muted">La decisione aggiorna la richiesta nei dati locali del portale.</p>':'<label>Motivo<textarea name="reason" rows="4" required maxlength="500"></textarea></label>',
   approve?'Conferma approvazione':'Conferma rifiuto',async form=>{
-   if(role!=='manager')throw Error('Passa alla vista Responsabile.');
+   if(role!=='manager'||managerBusinessUnit!=='Business Central')throw Error('La richiesta appartiene a un’altra business unit.');
    const save=()=>TimeVision.decideReview(kind,id,approve,form.get('reason')||'');
    await (navigator.locks?.request('timevision-review',save)||Promise.resolve().then(save));
    return {message:approve?'Richiesta approvata.':'Richiesta respinta.'};

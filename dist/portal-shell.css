@@ -222,3 +222,36 @@
 
 .tv-profession-actions{justify-content:center;margin-top:18px}
 .tv-profession-tree button.tv-org-node{font:inherit;cursor:pointer;justify-content:center;text-align:center}
+/* Business unit is encoded by a stable palette and an explicit text label. */
+.tv-bu-bc{--bu-color:#235cb2;--bu-soft:#eef4ff}
+.tv-bu-crm{--bu-color:#146b60;--bu-soft:#ebf7f3}
+.tv-bu-bi{--bu-color:#92500d;--bu-soft:#fff4e8}
+.tv-bu-lc{--bu-color:#7546a4;--bu-soft:#f5effb}
+.tv-bu-corporate{--bu-color:#535566;--bu-soft:var(--surface-secondary)}
+.tv-business-scope{display:flex;gap:24px;align-items:center;padding:14px 18px;margin-bottom:20px;background:var(--bu-soft);border:1px solid var(--line);border-radius:12px}
+.tv-business-scope label{display:grid;gap:5px;font-weight:600;min-width:220px;color:var(--text-primary)}
+.tv-business-scope>div{display:grid;gap:4px}.tv-business-scope>div>span{color:var(--muted);font-size:14px}
+.tv-company-chart{margin-top:24px}.tv-company-top{text-align:center;margin-bottom:28px}.tv-company-top h3,.tv-company-support h3{margin:0 0 14px}
+.tv-company-executives{display:flex;justify-content:center;flex-wrap:wrap;gap:12px}
+.tv-bu-lanes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;align-items:start}
+.tv-bu-lane{min-width:0}.tv-bu-lane>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;list-style:none;margin:0;padding:14px 10px;text-align:center;border-radius:10px;background:var(--bu-soft);color:var(--bu-color);font-size:16px}
+.tv-bu-levels{position:relative;display:grid;gap:24px;padding-top:24px}
+.tv-bu-levels::before{content:"";position:absolute;top:0;bottom:30px;left:50%;width:1px;background:var(--line)}
+.tv-bu-level{position:relative;display:grid;justify-items:stretch;gap:8px;min-width:0}
+.tv-bu-level h4{position:relative;margin:0 auto 2px;padding:3px 8px;background:var(--surface);color:var(--bu-color);font-size:14px;font-weight:650;text-align:center}
+.desktop-web .tv-hr .tv-bu-lane .tv-org-node{width:100%;min-width:0;border-color:var(--line);background:var(--surface)}
+.desktop-web .tv-hr .tv-org-node[class*="tv-bu-"]{border-color:color-mix(in srgb,var(--bu-color) 45%,var(--line));background:var(--bu-soft)}
+.desktop-web .tv-hr .tv-bu-lane .tv-org-node:hover,.desktop-web .tv-hr .tv-org-node[class*="tv-bu-"]:hover{border-color:var(--bu-color);background:var(--bu-soft)}
+.tv-org-unit{color:var(--bu-color)!important}.tv-org-node-name strong,.tv-org-node-name small{overflow-wrap:anywhere}
+.tv-company-support{margin-top:32px;text-align:center;padding-top:24px;border-top:1px solid var(--line)}
+.dark-mode .tv-bu-bc{--bu-color:#a8c9ff;--bu-soft:#202f45}.dark-mode .tv-bu-crm{--bu-color:#96d8c8;--bu-soft:#203a35}.dark-mode .tv-bu-bi{--bu-color:#edc18c;--bu-soft:#3c3022}.dark-mode .tv-bu-lc{--bu-color:#d4b8f5;--bu-soft:#34283f}
+@media(max-width:1500px){.tv-bu-lanes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.tv-bu-lanes{grid-template-columns:1fr}.tv-business-scope{align-items:stretch;flex-direction:column;gap:12px}.tv-business-scope label{min-width:0}}
+
+.tv-company-root{position:relative;display:flex;justify-content:center;margin-bottom:24px}.tv-company-root::after{content:"";position:absolute;top:100%;left:50%;height:24px;width:1px;background:var(--line)}
+
+.tv-bu-lane>summary h3{margin:0;font:inherit}.tv-bu-lane>summary::-webkit-details-marker{display:none}.tv-bu-lane>summary svg{width:18px;height:18px;flex:none}.tv-bu-lane[open]>summary svg{transform:rotate(90deg)}
+
+.tv-bu-lane>summary{font-weight:650}.tv-bu-level{min-height:calc(var(--level-nodes,1)*94px + 24px);align-content:start}@media(max-width:600px){.tv-bu-level{min-height:0}}
+
+.dark-mode .tv-bu-corporate{--bu-color:#c5c6d2;--bu-soft:var(--surface-secondary)}

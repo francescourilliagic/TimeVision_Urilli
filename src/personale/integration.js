@@ -39,7 +39,7 @@ function title(path){
 }
 function roleHome(){
  if(role!=='manager')return workspaceHome();
- const requests=TimeVision.reviewRequests().filter(row=>row.status==='In approvazione');
+ const requests=TimeVision.reviewRequests().filter(row=>managerBusinessUnit==='Business Central'&&row.status==='In approvazione');
  return heading('Il mio team')+specialPanel('Richieste in attesa',requests.length?
   portalRows(requests.map(row=>actionRow('checklist','',portalEscape(row.type),portalEscape(row.summary),flowBadge(row.status),'approvazioni/'+row.kind+'/'+row.id))):
   portalEmpty('Tutte le richieste del team sono state gestite.'));
@@ -102,7 +102,7 @@ function content(path){
   const template=document.createElement('template');template.innerHTML=body;
   template.content.querySelector('nav.portal-tabs')?.remove();body=template.innerHTML;
  }
- return '<div class="tv-hr" id="main" data-workspace-route="'+portalEscape(path)+'">'+(permits(path)?contextualTabs(path):'')+(body||suiteNoAccess())+'</div>';
+ return '<div class="tv-hr" id="main" data-workspace-route="'+portalEscape(path)+'">'+businessUnitScope()+(permits(path)?contextualTabs(path):'')+(body||suiteNoAccess())+'</div>';
 }
 function render(){
  const host=document.querySelector('#main.tv-hr');

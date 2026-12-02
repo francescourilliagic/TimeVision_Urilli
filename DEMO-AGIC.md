@@ -4,7 +4,7 @@ Dati fittizi per presentazione e verifica funzionale. La persona della sessione 
 
 ## Organizzazione
 
-30 profili nelle sedi di Milano, Roma e Bologna. Service line Business Central, CRM, Power BI e Low Code; livelli Junior, Experienced Analyst, Consultant, Team Leader, Manager, Partner e Senior Partner. Direzione con CEO, CTO e CFO; funzioni People, IT, Finance, Procurement e Facilities. Il catalogo precedente resta nello storico.
+33 profili nelle sedi di Milano, Roma e Bologna. Service line Business Central, CRM, Power BI e Low Code; livelli Junior, Experienced Analyst, Consultant, Team Leader, Manager, Partner e Senior Partner. Direzione con CEO, CTO e CFO; funzioni People, IT, Finance, Procurement e Facilities. Il catalogo precedente resta nello storico.
 
 ## Percorsi da presentare
 
@@ -39,3 +39,14 @@ Da marzo a novembre ogni giorno lavorativo è coperto da 8 ore, includendo le as
 La chargeability mensile varia da circa 83% a 92%, con una media annua di circa 87,28%. Il consuntivo esclude i giorni futuri, comprese le ferie già approvate per fine dicembre. Le registrazioni generate e ancora intatte possono essere riclassificate tra ore cliente e ore interne; le attività inserite o modificate dall'utente conservano ore, cliente e note già compilate.
 
 Verifiche dedicate: `tests/timesheet-history.cjs` controlla copertura giornaliera, percentuali, annotazioni, spese, persistenza e ripristino; `tests/timesheet-history-ui.cjs` verifica i totali delle 18 quindicine e il grafico in Chrome.
+
+
+## Perimetri dei responsabili e gerarchie
+
+La vista Responsabile esplicita la business unit della sessione demo: Business Central, CRM, Power BI o Low Code. Il perimetro comprende i collaboratori diretti e i team sotto i team leader della stessa unità. Liste, dettagli, selettori e azioni operative condividono la stessa regola; HR conserva la consultazione trasversale.
+
+Le richieste di formazione indicano il collaboratore e possono essere proposte dal responsabile per il proprio team. Obiettivi, valutazioni, competenze, attestati e report del responsabile seguono la business unit selezionata. I record demo precedenti ricevono il riferimento al collaboratore e alla business unit mediante una migrazione versionata.
+
+Organigramma e struttura professionale presentano corsie apribili per business unit: blu Business Central, verde CRM, ambra Power BI e viola Low Code. Le etichette riportano sempre anche il nome dell'unità. La gerarchia professionale scende da Senior Partner a Partner, Manager, Team Leader, Consultant, Experienced Analyst e Junior. Le persone dell'organigramma aprono la gerarchia dei riporti effettivi. Le funzioni aziendali condivise restano distinte dalle unità operative.
+
+`tests/business-units.cjs` verifica i quattro perimetri, le richieste di formazione, il blocco di dettagli e azioni fuori perimetro, la vista HR, la gerarchia, apertura/chiusura delle corsie, contrasto nel tema scuro e layout da 390 a 1600 pixel.

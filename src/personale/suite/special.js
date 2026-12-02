@@ -40,7 +40,7 @@ defineScreen('attivita','04','Da fare e decisioni',staff,()=>{
   portalEmpty('Nessuna pratica richiede un’azione.'));
 });
 defineScreen('calendario-team','08','Disponibilità del team',['manager','hr','facilities'],()=>{
- const absences=TimeVision.snapshot().absences.filter(item=>item.status==='Approvata');
+ const absences=TimeVision.snapshot().absences.filter(item=>item.status==='Approvata'&&(role!=='manager'||managerBusinessUnit==='Business Central'));
  return specialPanel('Intervalli approvati',suiteTable('Disponibilità',['Persona','Dal','Al','Disponibilità'],absences.map(item=>[
   'Francesco Urilli',portalDate(item.from),portalDate(item.to||item.from),'Assente'
  ])));
@@ -178,6 +178,7 @@ const reportAccess={
  charge:['employee'],team:['manager'],people:['hr'],finance:['finance','director']
 };
 function reportAllowed(row,actor=role){
+ if(actor==='manager'&&row.data.dataset==='team'&&(row.data.businessUnit||'Business Central')!==managerBusinessUnit)return false;
  return (row.owner===actor||row.data.recipient===actor)&&reportAccess[row.data.dataset]?.includes(actor);
 }
 function reportData(row,state){
@@ -188,8 +189,8 @@ function reportData(row,state){
   return {metric:'Ore classificate',result:hoursLabel(month.classified),extra:month.percent===null?'Nessuna percentuale disponibile':percentLabel(month.percent),source:'Timesheet locale'};
  }
  if(dataset==='team'){
-  const team=portalPeople.filter(person=>person.manager==='giulia');
-  return {metric:'Riporti diretti',result:team.length,extra:'Business Central · '+[...new Set(team.map(person=>person.location))].join(', '),source:'Organigramma AGIC demo'};
+  const team=managedPeople();
+  return {metric:'Riporti diretti',result:team.length,extra:managerBusinessUnit+' · '+[...new Set(team.map(person=>person.location))].join(', '),source:'Organigramma AGIC demo'};
  }
  if(dataset==='people'){
   const journeys=ownRecords('ingressi',state).filter(item=>item.data.date?.startsWith(period));
