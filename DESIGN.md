@@ -98,3 +98,9 @@ La matrice privilegia le ore presenti: celle vuote senza trattini, simbolo aggiu
 I colori delle unità classificano l'organizzazione; il magenta AGIC conserva il ruolo di accento per azioni e selezioni. Business Central: testo #235cb2 e superficie #eef4ff; CRM: #146b60 / #ebf7f3; Power BI: #92500d / #fff4e8; Low Code: #7546a4 / #f5effb. Nel tema scuro i testi diventano rispettivamente #a8c9ff, #96d8c8, #edc18c e #d4b8f5, su superfici scure dedicate. Nome dell'unità e livello accompagnano il colore.
 
 Gli alberi usano corsie per unità, richiudibili da tastiera, con livelli in ordine discendente. Le quattro corsie si dispongono su due colonne sotto 1500px e su una sotto 600px. Il contesto del responsabile esplicita unità, referente e numero di collaboratori.
+
+## Motion web
+
+Interazioni ispirate ai pattern di Kokonut UI, adattate ai componenti nativi del portale senza aggiungere React o dipendenze di runtime. I dettagli laterali entrano in 220 ms e il contesto dell'elenco si adatta con trasformazioni FLIP; la chiusura del contesto dura 180 ms. La linea magenta delle schede scorre in 180 ms. Menu e calendari si aprono in 150 ms, i dialoghi in 180 ms; i rami delle business unit si aprono in 180 ms e si richiudono in 110 ms. Nessuna animazione continua o di caricamento delle tabelle.
+
+Le trasformazioni e l'opacità sono eseguite tramite Web Animations API e CSS. Le preferenze di movimento ridotto del sistema e dell'app eliminano gli spostamenti, mantenendo visibili stati e controlli. Le conferme di salvataggio dipendono da scritture riuscite; una modifica non ancora confermata mostra “Da salvare”.

@@ -1,0 +1,17 @@
+/* Short web interaction feedback. The resting state never depends on animation. */
+.portal-tabs[data-tv-motion-tabs]{position:relative}
+.portal-tabs[data-tv-motion-tabs] a[aria-current=page]{border-bottom-color:transparent!important}
+.tv-motion-indicator{position:absolute;left:0;top:0;height:2px;background:var(--pink,#d90070);transform-origin:left center;pointer-events:none}
+#tv-save-status{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;font-weight:550;color:var(--muted);font-variant-numeric:tabular-nums}
+#tv-save-status[data-state=saved]{color:#166747}#tv-save-status[data-state=error]{color:#ad2929}
+.dark-mode #tv-save-status[data-state=saved]{color:#9fdbb6}.dark-mode #tv-save-status[data-state=error]{color:#ffb4b4}
+.tv-calendar-popover:popover-open{animation:tv-web-popover 150ms cubic-bezier(.22,1,.36,1);transform-origin:center top}
+.desktop-web dialog[open]{animation:tv-web-dialog 180ms cubic-bezier(.22,1,.36,1)}
+@keyframes tv-web-popover{from{opacity:0;transform:translateY(-4px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes tv-web-dialog{from{opacity:0;transform:translateY(6px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(prefers-reduced-motion:reduce){.tv-calendar-popover:popover-open,.desktop-web dialog[open]{animation:none}}
+@media(max-width:700px){#tv-save-status{max-width:110px;overflow:hidden;text-overflow:ellipsis;font-size:12px}}
+
+.portal-tabs[data-tv-motion-tabs] button[aria-pressed=true]{border-bottom-color:transparent!important}
+
+.reduce-motion .tv-calendar-popover:popover-open,.reduce-motion.desktop-web dialog[open]{animation:none!important}

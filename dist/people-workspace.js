@@ -250,9 +250,11 @@ function setPeopleState(next,message){
  try {
   localStorage.setItem(peopleKey,JSON.stringify({...next,version:1}));
  } catch {
+  window.dispatchEvent?.(new Event('timevision:save-error'));
   throw Error('Il browser non ha salvato la modifica. Verifica lo spazio disponibile e riprova.');
  }
  peopleStore=next;
+ window.dispatchEvent?.(new Event('timevision:saved'));
  return message;
 }
 function updatePeopleState(mutate){
@@ -1250,7 +1252,9 @@ function appendRecord(state,table,record){
 function suiteCommit(mutator){
  const run=async()=>{
   const state=readSuite(),out=await mutator(state);
-  localStorage.setItem(suiteStorageKey,JSON.stringify(state));
+  try{localStorage.setItem(suiteStorageKey,JSON.stringify(state));}
+  catch(error){window.dispatchEvent?.(new Event('timevision:save-error'));throw error;}
+  window.dispatchEvent?.(new Event('timevision:saved'));
   return out;
  };
  return navigator.locks?.request('timevision-factorial-demo',run)||Promise.resolve().then(run);

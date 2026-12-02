@@ -47,7 +47,9 @@ function appendRecord(state,table,record){
 function suiteCommit(mutator){
  const run=async()=>{
   const state=readSuite(),out=await mutator(state);
-  localStorage.setItem(suiteStorageKey,JSON.stringify(state));
+  try{localStorage.setItem(suiteStorageKey,JSON.stringify(state));}
+  catch(error){window.dispatchEvent?.(new Event('timevision:save-error'));throw error;}
+  window.dispatchEvent?.(new Event('timevision:saved'));
   return out;
  };
  return navigator.locks?.request('timevision-factorial-demo',run)||Promise.resolve().then(run);

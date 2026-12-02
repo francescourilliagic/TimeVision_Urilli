@@ -58,7 +58,7 @@ const server=http.createServer(async (request,response)=>{
   assert.deepEqual(levels,['Senior Partner','Partner','Manager','Team Leader','Consultant','Experienced Analyst','Junior']);
   const colors=await page.locator('.tv-bu-lane>summary').evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el).color));assert.equal(new Set(colors).size,4);
   await page.locator('.tv-company-chart').screenshot({path:'/tmp/timevision-business-unit-careers.png'});
-  await page.locator('.tv-bu-lane summary').first().click();assert.equal(await page.locator('.tv-bu-lane').first().getAttribute('open'),null);await page.locator('.tv-bu-lane summary').first().click();
+  await page.locator('.tv-bu-lane summary').first().click();await page.waitForFunction(()=>!document.querySelector('.tv-bu-lane').open);await page.locator('.tv-bu-lane summary').first().click();
   await page.evaluate(()=>location.hash='persone/organigramma');await page.locator('.tv-bu-lane').first().waitFor();
   await page.locator('.tv-company-chart').screenshot({path:'/tmp/timevision-business-unit-org.png'});
   await page.locator('.tv-bu-bc a[href="#persone/organigramma/giulia"]').click();

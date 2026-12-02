@@ -50,3 +50,9 @@ Le richieste di formazione indicano il collaboratore e possono essere proposte d
 Organigramma e struttura professionale presentano corsie apribili per business unit: blu Business Central, verde CRM, ambra Power BI e viola Low Code. Le etichette riportano sempre anche il nome dell'unità. La gerarchia professionale scende da Senior Partner a Partner, Manager, Team Leader, Consultant, Experienced Analyst e Junior. Le persone dell'organigramma aprono la gerarchia dei riporti effettivi. Le funzioni aziendali condivise restano distinte dalle unità operative.
 
 `tests/business-units.cjs` verifica i quattro perimetri, le richieste di formazione, il blocco di dettagli e azioni fuori perimetro, la vista HR, la gerarchia, apertura/chiusura delle corsie, contrasto nel tema scuro e layout da 390 a 1600 pixel.
+
+## Interazioni web
+
+Dettagli laterali, indicatore delle schede, menu, calendari, dialoghi e rami degli alberi hanno transizioni brevi coerenti con il layout TimeVision. L'indicatore in testata distingue modifiche da salvare, salvataggi riusciti ed errori di scrittura. Il comportamento non introduce un salvataggio automatico dove il modulo richiede conferma.
+
+`tests/web-motion.cjs` verifica navigazione, pannelli, schede, calendario, rami, salvataggio effettivo, conservazione dei dati dopo un errore, assenza di cicli di animazione e movimento ridotto del sistema e dell'applicazione.

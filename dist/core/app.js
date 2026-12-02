@@ -36,7 +36,7 @@ paths.bed='M3 20V5m18 15V9M3 16h18M3 9h7v7m0-7h8a3 3 0 0 1 3 3v4M6 7h1';
 paths.parking='M5 3h14v18H5V3zm5 14V7h3a3 3 0 0 1 0 6h-3';
 const icon = name => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]||paths.info}"/></svg>`;
 const badge = s => `<span class="badge ${['Approvata','Attiva','Registrata'].includes(s)?'green':s==='Respinta'?'red':s==='In approvazione'?'amber':''}">${esc(s)}</span>`;
-function persist(next) { try { localStorage.setItem(KEY,JSON.stringify(next));storageAvailable=true; } catch { storageAvailable=false;throw Error('Spazio del browser insufficiente: riduci gli allegati o rimuovi dati di test. I dati precedenti sono conservati.'); } db=next;window.dispatchEvent(new Event('timevision:sync')); }
+function persist(next) { try { localStorage.setItem(KEY,JSON.stringify(next));storageAvailable=true; } catch { storageAvailable=false;window.dispatchEvent(new Event('timevision:save-error'));throw Error('Spazio del browser insufficiente: riduci gli allegati o rimuovi dati di test. I dati precedenti sono conservati.'); } db=next;window.dispatchEvent(new Event('timevision:saved'));window.dispatchEvent(new Event('timevision:sync')); }
 function toast(message){$('#toast').textContent=translateUI(message);$('#toast').classList.add('visible');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').classList.remove('visible'),3500);}
 paths.bell='M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4';
 paths.home='m3 10 9-7 9 7v11h-6v-7H9v7H3V10';

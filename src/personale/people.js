@@ -30,9 +30,11 @@ function setPeopleState(next,message){
  try {
   localStorage.setItem(peopleKey,JSON.stringify({...next,version:1}));
  } catch {
+  window.dispatchEvent?.(new Event('timevision:save-error'));
   throw Error('Il browser non ha salvato la modifica. Verifica lo spazio disponibile e riprova.');
  }
  peopleStore=next;
+ window.dispatchEvent?.(new Event('timevision:saved'));
  return message;
 }
 function updatePeopleState(mutate){
