@@ -12,7 +12,6 @@
 }
 .portal-sr-only {position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap}
 .workspace {font-variant-numeric:tabular-nums}
-.workspace > main:not(.module-main) .primary, #people-dialog .primary {background:var(--portal-interactive); color:var(--portal-interactive-ink)}
 .brand-sub,.badge,.nav-count,.date-box small,footer,.notice-item small {font-size:11px}
 .employee-dashboard {grid-template-columns:minmax(0,1fr) minmax(300px,35%)}
 .employee-dashboard .action-row .icon-tile {background:transparent; color:var(--muted)}

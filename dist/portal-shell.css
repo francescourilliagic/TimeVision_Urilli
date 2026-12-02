@@ -159,3 +159,12 @@
 .desktop-web .tv-hr .table-wrap tbody tr:has(a[href],button:not(:disabled)):is(:hover,:focus-within,:has([aria-current="page"])) > :is(th,td){
  background:var(--soft);
 }
+
+.desktop-web .tv-hr dialog .dialog-head .icon-button{
+ width:38px;height:38px;flex:none;color:var(--text-primary);
+}
+.desktop-web .tv-hr dialog .dialog-head .icon-button:hover,
+.desktop-web .tv-hr dialog .portal-actions .outline:hover{background:var(--surface-secondary)}
+.desktop-web .tv-hr dialog .dialog-head .icon-button svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round}
+.desktop-web .tv-hr dialog form>.portal-actions{justify-content:flex-end;gap:8px;margin-top:16px}
+.desktop-web .tv-hr dialog .portal-actions :is(.outline,.primary){min-height:38px;padding:8px 14px;font-size:13px;font-weight:600}

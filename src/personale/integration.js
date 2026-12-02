@@ -207,4 +207,6 @@ document.addEventListener('click',event=>{
  if(button){filter=button.dataset.tvReviewFilter;render();}
 });
 filter='pending';
+// The two dialogs live outside the content replaced by the router.
+hydrate();
 window.TimeVisionHR={content,sidebar,controls,homeTasks,actor:()=>role,changeActor,nativeAllowed,permits,title,areaDestination,contextualTabs,handles:key=>Object.hasOwn(basePages,key)};

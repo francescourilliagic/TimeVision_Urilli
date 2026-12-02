@@ -35,9 +35,17 @@ const server=http.createServer(async (request,response)=>{
   assert.equal(await roleButton.getAttribute('aria-expanded'),'false');
   await roleButton.click();
   await page.getByRole('listbox').getByRole('option',{name:'Dipendente',exact:true}).click();
+  await page.evaluate(()=>location.hash='crescita/incontri');
+  await page.getByRole('button',{name:'Prepara 1:1',exact:true}).click();
+  const meeting=page.locator('#people-dialog');
+  assert.equal(await meeting.getByRole('button',{name:'Chiudi',exact:true}).locator('svg path').count(),1);
+  assert.match(await meeting.locator('[type=submit]').evaluate(el=>getComputedStyle(el).backgroundImage),/linear-gradient/);
+  await meeting.getByRole('button',{name:'Chiudi',exact:true}).click();
+  assert.equal(await meeting.isVisible(),false);
   await page.evaluate(()=>location.hash='moduli/carte');
   await page.locator('[data-suite-create]').click();
   const cardForm=page.locator('#suite-dialog');
+  assert.equal(await cardForm.getByRole('button',{name:'Chiudi',exact:true}).locator('svg path').count(),1);
   await cardForm.locator('.tv-select-trigger').first().click();
   await page.getByRole('listbox').getByRole('option',{name:'Virtuale di progetto',exact:true}).click();
   await cardForm.locator('.tv-date-trigger:not(.tv-select-trigger)').click();
