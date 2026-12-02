@@ -196,3 +196,6 @@ filter='pending';
 // The two dialogs live outside the content replaced by the router.
 hydrate();
 window.TimeVisionHR={content,sidebar,controls,homeTasks,actor:()=>role,changeActor,nativeAllowed,permits,title,areaDestination,contextualTabs,handles:key=>Object.hasOwn(basePages,key)};
+
+const decisionMain=document.querySelector('#app');
+if(decisionMain)new MutationObserver(changes=>{if(changes.some(change=>[...change.addedNodes].some(node=>node.nodeType===1&&(node.matches?.('.decision-register')||node.querySelector?.('.decision-register')))))updateDecisionTable();}).observe(decisionMain,{childList:true,subtree:true});

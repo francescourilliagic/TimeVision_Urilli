@@ -2058,14 +2058,52 @@ defineScreen('rapporto','02','Rapporto di lavoro',['employee'],()=>{
  <p>Referente ${portalPerson(person.manager).name}. I dati del rapporto sono consultabili nel contesto personale.</p>
  <div class="portal-actions"><a class="outline" href="#documenti/personali/contract">Apri facsimile contratto</a>${suiteLink('rettifiche','Richiedi rettifica')}</div>`);
 });
-defineScreen('attivita','04','Da fare e decisioni',staff,()=>{
+const decisionFilters=new Map();
+function decisionDate(module,row){
+ const value=[row.data.deadline,row.data.due,row.data.notice,row.data.renewal,row.data.end,row.data.valid,...(['organico','ingressi','uscite','turni','performance','obiettivi-team'].includes(module.id)?[row.data.date]:[])].find(d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d));
+ return value||'';
+}
+function decisionQueue(){
  const state=readSuite();
- const queue=[...suiteWorkflows.values()].flatMap(module=>ownRecords(module.id,state).filter(row=>
-  row.status!=='Bozza'&&module.steps.some(action=>canAct(module,row,action))).map(row=>[module,row]));
- return specialPanel('Attività disponibili',queue.length?
-  suiteList(queue.map(([module,row])=>recordLink(module.id,row,module.title+' · '+flowTitle(module,row)))):
-  portalEmpty('Nessuna pratica richiede un’azione.'));
+ return [...suiteWorkflows.values()].flatMap(module=>ownRecords(module.id,state).filter(row=>
+  row.status!=='Bozza'&&module.steps.some(action=>canAct(module,row,action))).map(row=>({module,row})));
+}
+defineScreen('attivita','04','Da fare e decisioni',staff,()=>{
+ const queue=decisionQueue(),saved=decisionFilters.get(role)||{query:'',area:'',status:'',sort:'date',page:0,hidden:[]};
+ decisionFilters.set(role,saved);
+ const areas=[...new Map(queue.map(({module})=>[module.id,module.title])).entries()].sort((a,b)=>a[1].localeCompare(b[1],'it'));
+ const statuses=[...new Set(queue.map(({row})=>row.status))].sort((a,b)=>a.localeCompare(b,'it'));
+ const esc=portalEscape;
+ const option=(value,label,current)=>`<option value="${esc(value)}" ${current===value?'selected':''}>${esc(label)}</option>`;
+ return `<section class="panel decision-register" aria-label="Registro attività disponibili"><header class="decision-heading"><div><h2>Attività disponibili</h2><p>Pratiche che richiedono un passaggio da parte tua. Apri il dettaglio per valutare e decidere.</p></div><span class="decision-total">${queue.length} ${queue.length===1?'pratica':'pratiche'}</span></header>
+ <div class="decision-toolbar"><details class="decision-columns"><summary>Colonne</summary><div>${[['context','Persona / riferimento'],['date','Data operativa'],['amount','Importo']].map(([id,label])=>`<label><input type="checkbox" data-decision-column="${id}" ${saved.hidden.includes(id)?'':'checked'}>${label}</label>`).join('')}</div></details><button class="outline" id="decision-reset" type="button">Azzera filtri</button></div>
+ <div class="table-wrap decision-table-wrap" tabindex="0" aria-label="Attività disponibili"><table class="decision-table"><caption class="decision-sr-only">Attività disponibili per ${esc(suiteRoles[role])}</caption><thead><tr><th scope="col"><label class="decision-column-filter">Pratica<input id="decision-search" type="search" placeholder="Cerca pratica o persona…" value="${esc(saved.query)}"></label></th><th scope="col"><label class="decision-column-filter">Ambito<select id="decision-area"><option value="">Tutti gli ambiti</option>${areas.map(([id,label])=>option(id,label,saved.area)).join('')}</select></label></th><th scope="col" data-decision-col="context">Persona / riferimento</th><th scope="col"><label class="decision-column-filter">Stato<select id="decision-status"><option value="">Tutti gli stati</option>${statuses.map(v=>option(v,v,saved.status)).join('')}</select></label></th><th scope="col" data-decision-col="date" aria-sort="${saved.sort==='date'?'ascending':'none'}"><button type="button" data-decision-sort="date">Data operativa ${saved.sort==='date'?'↑':''}</button></th><th scope="col" data-decision-col="amount">Importo</th><th scope="col">Passaggio disponibile</th><th scope="col"><span class="decision-sr-only">Apri dettaglio</span></th></tr></thead><tbody>${queue.map(({module:m,row:r})=>{
+ const title=flowTitle(m,r),context=r.data.person?portalPerson(r.data.person)?.name||r.data.person:r.data.client||r.data.vacancy||r.data.document||r.data.reference||'—';
+ const date=decisionDate(m,r),amount=m.id==='acquisti'?r.data.quantity*r.data.price:['organico','software'].includes(m.id)?r.data.cost:r.data.amount??r.data.value??r.data.limit;
+ const actions=m.steps.filter(a=>canAct(m,r,a)),main=actions.find(a=>! /resp|rifiut|chiudi candidatura|bloc|ritir|revoc/i.test(a.label))||actions[0];
+ const href='#moduli/'+m.id+'/'+r.id;
+ return `<tr data-decision-row data-area="${esc(m.id)}" data-status="${esc(r.status)}" data-date="${esc(date||'9999')}" data-search="${esc([title,m.title,context,r.status,...actions.map(a=>a.label)].join(' '))}"><th scope="row"><a class="decision-record" data-record-open href="${esc(href)}">${esc(title)}</a></th><td>${esc(m.title)}</td><td data-decision-col="context">${esc(context)}</td><td>${flowBadge(r.status)}</td><td data-decision-col="date">${date?portalDate(date):'—'}</td><td class="decision-money" data-decision-col="amount">${typeof amount==='number'?cash(amount):'—'}${m.id==='organico'&&typeof amount==='number'?'<small>annuo previsto</small>':''}</td><td>${esc(main.label)}${actions.length>1?`<small>Altri ${actions.length-1} esiti nel dettaglio</small>`:''}</td><td><a class="outline decision-open" data-record-open href="${esc(href)}" aria-label="Apri ${esc(title)}">Apri ${icon('chevron')}</a></td></tr>`;
+ }).join('')}</tbody></table></div><p class="portal-empty" id="decision-empty" role="status" hidden>Nessuna attività corrisponde ai filtri. Prova a modificarli.</p><footer class="decision-footer"><span id="decision-count" role="status" aria-live="polite"></span><div><button class="outline" type="button" id="decision-prev">Precedenti</button><button class="outline" type="button" id="decision-next">Successive</button></div></footer></section>`;
 });
+function updateDecisionTable(resetPage=false){
+ const table=document.querySelector('.decision-table');if(!table)return;
+ const saved=decisionFilters.get(role);if(!saved)return;
+ if(resetPage)saved.page=0;
+ const rows=[...table.querySelectorAll('[data-decision-row]')];
+ const matches=rows.filter(r=>(!saved.area||r.dataset.area===saved.area)&&(!saved.status||r.dataset.status===saved.status)&&terms(saved.query).every(word=>terms(r.dataset.search).join(' ').includes(word)));
+ matches.sort((a,b)=>saved.sort==='date'?a.dataset.date.localeCompare(b.dataset.date):b.dataset.date.localeCompare(a.dataset.date));
+ saved.page=Math.min(saved.page,Math.max(0,Math.ceil(matches.length/10)-1));
+ rows.forEach(r=>r.hidden=true);matches.forEach((r,i)=>{table.tBodies[0].append(r);r.hidden=i<saved.page*10||i>=saved.page*10+10;});
+ table.querySelectorAll('[data-decision-col]').forEach(cell=>cell.hidden=saved.hidden.includes(cell.dataset.decisionCol));
+ document.querySelector('#decision-empty').hidden=matches.length>0;
+ document.querySelector('#decision-count').textContent=matches.length?`${saved.page*10+1}–${Math.min(matches.length,saved.page*10+10)} di ${matches.length} attività`:'0 attività';
+ document.querySelector('#decision-prev').disabled=saved.page===0;
+ document.querySelector('#decision-next').disabled=(saved.page+1)*10>=matches.length;
+ const sort=table.querySelector('[data-decision-sort]');sort.textContent='Data operativa '+(saved.sort==='date'?'↑':'↓');sort.parentElement.setAttribute('aria-sort',saved.sort==='date'?'ascending':'descending');
+}
+document.addEventListener('input',e=>{if(e.target.id==='decision-search'){decisionFilters.get(role).query=e.target.value;updateDecisionTable(true);}});
+document.addEventListener('change',e=>{const state=decisionFilters.get(role);if(!state)return;if(e.target.id==='decision-area'){state.area=e.target.value;updateDecisionTable(true);}if(e.target.id==='decision-status'){state.status=e.target.value;updateDecisionTable(true);}if(e.target.matches('[data-decision-column]')){state.hidden=e.target.checked?state.hidden.filter(id=>id!==e.target.dataset.decisionColumn):[...new Set([...state.hidden,e.target.dataset.decisionColumn])];updateDecisionTable();}});
+document.addEventListener('click',e=>{const state=decisionFilters.get(role);if(!state)return;if(e.target.closest('[data-decision-sort]')){state.sort=state.sort==='date'?'date-desc':'date';updateDecisionTable(true);}if(e.target.closest('#decision-prev')){state.page--;updateDecisionTable();}if(e.target.closest('#decision-next')){state.page++;updateDecisionTable();}if(e.target.closest('#decision-reset')){Object.assign(state,{query:'',area:'',status:'',page:0});document.querySelector('#decision-search').value='';document.querySelector('#decision-area').value='';document.querySelector('#decision-status').value='';updateDecisionTable();}});
 defineScreen('calendario-team','08','Disponibilità del team',['manager','hr','facilities'],()=>{
  const absences=TimeVision.snapshot().absences.filter(item=>item.status==='Approvata'&&(role!=='manager'||managerBusinessUnit==='Business Central'));
  return specialPanel('Intervalli approvati',suiteTable('Disponibilità',['Persona','Dal','Al','Disponibilità'],absences.map(item=>[
@@ -4368,5 +4406,8 @@ filter='pending';
 // The two dialogs live outside the content replaced by the router.
 hydrate();
 window.TimeVisionHR={content,sidebar,controls,homeTasks,actor:()=>role,changeActor,nativeAllowed,permits,title,areaDestination,contextualTabs,handles:key=>Object.hasOwn(basePages,key)};
+
+const decisionMain=document.querySelector('#app');
+if(decisionMain)new MutationObserver(changes=>{if(changes.some(change=>[...change.addedNodes].some(node=>node.nodeType===1&&(node.matches?.('.decision-register')||node.querySelector?.('.decision-register')))))updateDecisionTable();}).observe(decisionMain,{childList:true,subtree:true});
 
 })();
