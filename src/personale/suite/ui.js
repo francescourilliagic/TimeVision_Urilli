@@ -97,6 +97,7 @@ function filterWorkflowList(){
   if(!row.hidden)n++;
  }
  document.querySelector('#suite-list-empty').hidden=n>0;
+ document.querySelectorAll('[data-pipeline-stage]').forEach(column=>{const count=column.querySelectorAll('[data-pipeline-card]:not([hidden])').length;column.querySelector('.pipeline-count').textContent=count;column.querySelector('.pipeline-empty').hidden=count>0;});
 }
 function flowTitle(module,row){
  return module.describe?.(row)||row.data.title||row.data.name||module.item;
@@ -130,14 +131,18 @@ function flowList(module,records){
  const visible=row=>(!saved.status||saved.status===row.status)&&terms(saved.text).every(term=>terms(searchable(row)).join(' ').includes(term));
  const status=[...new Set(records.map(row=>row.status))];
  const create=module.create.includes(role)?suiteButton('Crea '+module.item,`data-suite-create="${module.id}"`,'primary'):'';
- const showCard=row=>`<article ${visible(row)?'':'hidden'} data-suite-row="${portalEscape(searchable(row))}" data-suite-status="${portalEscape(row.status)}">${recordLink(module.id,row,flowTitle(module,row))}<small>${portalEscape((module.display||[]).filter(name=>name!=='title').map(name=>{const item=flowFields(module).find(field=>field.id===name);return item?formatValue(row.data[name],item):'—';}).join(' · '))}</small></article>`;
+ const showCard=row=>{
+  const moves=module.steps.map((action,index)=>({action,index})).filter(({action})=>canAct(module,row,action)&&action.to!==row.status);
+  return `<article class="pipeline-card" draggable="${moves.length?'true':'false'}" data-pipeline-card="${portalEscape(row.id)}" data-pipeline-module="${module.id}" ${visible(row)?'':'hidden'} data-suite-row="${portalEscape(searchable(row))}" data-suite-status="${portalEscape(row.status)}"><div class="pipeline-card-top"><span class="pipeline-card-kind">${portalEscape(row.data.client||row.data.vacancy||module.item)}</span>${moves.length?`<span class="pipeline-grip" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="5" r="1.5"/><circle cx="16" cy="5" r="1.5"/><circle cx="8" cy="12" r="1.5"/><circle cx="16" cy="12" r="1.5"/><circle cx="8" cy="19" r="1.5"/><circle cx="16" cy="19" r="1.5"/></svg></span>`:''}</div>${recordLink(module.id,row,flowTitle(module,row))}<div class="pipeline-card-meta">${module.id==='vendite'?`<strong>${cash(row.data.value||0)}</strong>`:portalBadge(row.status)}${row.data.deadline||row.data.date?`<small>${portalDate(row.data.deadline||row.data.date)}</small>`:''}</div>${moves.length?`<details class="pipeline-moves"><summary>Sposta ${icon('chevron')}</summary><div>${moves.map(({action,index})=>`<button type="button" data-pipeline-move="${index}" data-pipeline-id="${portalEscape(row.id)}" data-pipeline-module="${module.id}">${portalEscape(action.to)}</button>`).join('')}</div></details>`:''}</article>`;
+ };
+
  const headers=(module.display||[]).filter(name=>name!=='title');
  const fieldList=headers.map(name=>flowFields(module).find(item=>item.id===name)||{id:name,label:name});
  const tools=records.length?`<div class="portal-filters suite-list-filters"><label>Cerca<input id="suite-list-search" type="search" placeholder="Cerca nei risultati" value="${portalEscape(saved.text)}"></label><label>Stato<select id="suite-list-status"><option value="">Tutti</option>${status.map(item=>`<option ${saved.status===item?'selected':''}>${portalEscape(item)}</option>`).join('')}</select></label></div>`:'';
  let contents='';
  if(module.layout==='pipeline'&&records.length){
   const stages=[...new Set([module.start,...module.steps.map(item=>item.to),...status])];
-  contents=`<div class="suite-pipeline" tabindex="0" aria-label="Pipeline">${stages.map(stage=>`<section><h3>${portalEscape(stage)}</h3>${records.filter(row=>row.status===stage).map(showCard).join('')}</section>`).join('')}</div>`;
+  contents=`<p class="pipeline-help">Trascina una card nella fase successiva oppure usa “Sposta”. Le fasi disponibili si evidenziano durante il trascinamento.</p><div class="suite-pipeline" tabindex="0" aria-label="Pipeline ${portalEscape(module.title)}">${stages.map(stage=>`<section data-pipeline-stage="${portalEscape(stage)}" data-pipeline-module="${module.id}" aria-label="${portalEscape(stage)}"><h3>${portalEscape(stage)} <span class="pipeline-count">${records.filter(row=>row.status===stage&&visible(row)).length}</span></h3>${records.filter(row=>row.status===stage).map(showCard).join('')}<p class="pipeline-empty" ${records.some(row=>row.status===stage&&visible(row))?'hidden':''}>Nessuna pratica</p></section>`).join('')}</div>`;
  }else{
   contents=records.length?`<div class="table-wrap" tabindex="0" aria-label="${portalEscape(module.title)}"><table><thead><tr><th scope="col">${portalEscape(module.item.charAt(0).toLocaleUpperCase('it')+module.item.slice(1))}</th>
   ${fieldList.map(item=>`<th scope="col">${portalEscape(item.label)}</th>`).join('')}<th scope="col">Stato</th></tr></thead><tbody>
@@ -304,3 +309,43 @@ function operationalDashboard(state,modules,queues){
  const ticketsPanel=role==='it'?`<section class="panel"><div class="section-line"><h2>Assistenza aperta · ${tickets.length}</h2><a class="text-link" href="#servizi/ticket">Apri coda</a></div>${tickets.slice(0,4).map(t=>actionRow('help','orange',portalEscape(t.title),portalEscape(t.category),flowBadge(t.status),'servizi/ticket/'+t.id)).join('')||portalEmpty('Nessun ticket aperto.')}</section>`:'';
  return heading(config.title,'Vista '+suiteRoles[role]+' · dati demo')+`<div class="role-dashboard"><section class="role-hero"><div><h2>${config.intro}</h2><p>${unique.length} pratiche con un passaggio disponibile per te.</p></div><a class="primary" href="#moduli/${config.primary[0]}">${config.primary[1]} ${icon('arrow')}</a></section><div class="role-metrics">${metric.map(x=>`<a href="#moduli/${x.id}"><span>${x.label}</span><strong>${x.value}</strong><small>Consulta il registro e gli stati</small></a>`).join('')}</div><div class="role-dashboard-grid"><div class="stack"><section class="panel"><div class="section-line"><h2>Le tue prossime azioni</h2><a class="text-link" href="#moduli/attivita">Tutte le attività</a></div><div class="rows">${rows||portalEmpty('Nessuna pratica richiede un tuo passaggio.')}</div></section>${ticketsPanel}${processPanel}${focus}</div><div class="stack"><section class="panel"><h2>Scadenze e date operative</h2><p class="portal-muted">Date trascorse e prossimi 30 giorni · pratiche aperte.</p>${deadlines.slice(0,5).map(({m,r,date})=>actionRow('calendar',date<today?'orange':'',portalEscape(flowTitle(m,r)),portalDate(date)+' · '+portalEscape(m.title),portalBadge(date<today?'Data trascorsa':'In calendario'),'moduli/'+m.id+'/'+r.id)).join('')||portalEmpty('Nessuna data operativa in questo periodo.')}</section><section class="panel"><h2>Accessi rapidi</h2><div class="role-shortcuts">${config.actions.filter(([id])=>canViewModule(findSuiteModule(id))).map(([id,label])=>`<a class="quick" href="#moduli/${id}">${label} ${icon('arrow')}</a>`).join('')}</div></section></div></div></div>`;
 }
+
+let pipelineDrag=null,pipelineSaving=false;
+function clearPipelineDrag(){
+ document.querySelectorAll('.is-drop-target,.is-drop-over,.is-dragging').forEach(el=>el.classList.remove('is-drop-target','is-drop-over','is-dragging'));pipelineDrag=null;
+}
+function pipelineMove(module,id,index,revision,actor){
+ if(pipelineSaving)return;
+ const row=ownRecords(module.id).find(r=>r.id===id),action=module.steps[index];
+ if(role!==actor||!row||row.revision!==revision||!action||!canAct(module,row,action)){peopleAnnounce('La pratica è cambiata o questa fase non è disponibile.');return;}
+ pipelineSaving=true;
+ if(action.fields?.length){
+  openSuiteDialog(action.label,action.fields.map(field=>inputMarkup(field)).join(''),'Conferma spostamento',form=>{
+   if(role!==actor)throw Error('La vista di lavoro è cambiata.');
+   return transitionFlowRecord(module,id,revision,action,form);
+  });
+  suiteDialog.addEventListener('close',()=>{pipelineSaving=false;},{once:true});
+ }else{
+  transitionFlowRecord(module,id,revision,action,new FormData()).then(result=>{render();peopleAnnounce(result.message);}).catch(error=>peopleAnnounce(error.message)).finally(()=>{pipelineSaving=false;});
+ }
+}
+document.addEventListener('dragstart',event=>{
+ const card=event.target.closest('[data-pipeline-card]');if(!card||card.draggable!==true||pipelineSaving){if(card)event.preventDefault();return;}
+ const module=findSuiteModule(card.dataset.pipelineModule),row=ownRecords(module.id).find(r=>r.id===card.dataset.pipelineCard);
+ if(!row||!canSeeRecord(module,row)){event.preventDefault();return;}
+ const moves=module.steps.map((action,index)=>({action,index})).filter(({action})=>canAct(module,row,action)&&action.to!==row.status);
+ if(!moves.length){event.preventDefault();return;}
+ pipelineDrag={module,id:row.id,revision:row.revision,actor:role,moves};
+ event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',row.id);card.classList.add('is-dragging');
+ document.querySelectorAll('[data-pipeline-stage]').forEach(column=>{if(column.dataset.pipelineModule===module.id&&moves.some(({action})=>action.to===column.dataset.pipelineStage))column.classList.add('is-drop-target');});
+});
+document.addEventListener('dragover',event=>{const column=event.target.closest('[data-pipeline-stage]');if(!pipelineDrag||!column?.classList.contains('is-drop-target'))return;event.preventDefault();event.dataTransfer.dropEffect='move';document.querySelectorAll('.is-drop-over').forEach(el=>el.classList.remove('is-drop-over'));column.classList.add('is-drop-over');});
+document.addEventListener('dragleave',event=>{const column=event.target.closest('[data-pipeline-stage]');if(column&&!column.contains(event.relatedTarget))column.classList.remove('is-drop-over');});
+document.addEventListener('dragend',clearPipelineDrag);
+document.addEventListener('drop',event=>{
+ const column=event.target.closest('[data-pipeline-stage]'),context=pipelineDrag;if(!context||!column)return;
+ event.preventDefault();const move=column.dataset.pipelineModule===context.module.id&&context.moves.find(({action})=>action.to===column.dataset.pipelineStage);
+ clearPipelineDrag();if(!move){peopleAnnounce('Sposta la pratica in una delle fasi evidenziate.');return;}
+ pipelineMove(context.module,context.id,move.index,context.revision,context.actor);
+});
+document.addEventListener('click',event=>{const button=event.target.closest('[data-pipeline-move]');if(!button)return;const module=findSuiteModule(button.dataset.pipelineModule),row=ownRecords(module.id).find(r=>r.id===button.dataset.pipelineId);if(row)pipelineMove(module,row.id,Number(button.dataset.pipelineMove),row.revision,role);});
