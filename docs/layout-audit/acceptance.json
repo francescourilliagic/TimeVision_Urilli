@@ -1,0 +1,315 @@
+{
+  "checks": [
+    {
+      "width": 390,
+      "actor": "employee",
+      "route": "permissions",
+      "openText": 0,
+      "rows": [
+        {
+          "controls": 1
+        },
+        {
+          "controls": 1
+        },
+        {
+          "controls": 1
+        }
+      ],
+      "search": 44
+    },
+    {
+      "width": 390,
+      "actor": "employee",
+      "route": "moduli/attivita",
+      "openText": 0,
+      "rows": [
+        {
+          "controls": 1
+        },
+        {
+          "controls": 1
+        },
+        {
+          "controls": 1
+        }
+      ],
+      "search": null
+    },
+    {
+      "width": 390,
+      "actor": "employee",
+      "route": "moduli/acquisti",
+      "openText": 0,
+      "rows": [
+        {
+          "controls": 1
+        }
+      ],
+      "search": null
+    },
+    {
+      "width": 390,
+      "actor": "director",
+      "route": "moduli/organico",
+      "openText": 0,
+      "rows": [
+        {
+          "controls": 1
+        },
+        {
+          "controls": 1
+        },
+        {
+          "controls": 1
+        }
+      ],
+      "search": null
+    },
+    {
+      "width": 390,
+      "actor": "hr",
+      "route": "moduli/assistente",
+      "openText": 0,
+      "rows": [],
+      "search": null
+    },
+    {
+      "width": 1024,
+      "actor": "employee",
+      "route": "permissions",
+      "openText": 0,
+      "rows": [
+        {
+          "controls": 1
+        },
+        {
+          "controls": 1
+        },
+        {
+          "controls": 1
+        }
+      ],
+      "search": 44
+    },
+    {
+      "width": 1024,
+      "actor": "employee",
+      "route": "moduli/attivita",
+      "openText": 0,
+      "rows": [
+        {
+          "controls": 1
+        },
+        {
+          "controls": 1
+        },
+        {
+          "controls": 1
+        }
+      ],
+      "search": null
+    },
+    {
+      "width": 1024,
+      "actor": "employee",
+      "route": "moduli/acquisti",
+      "openText": 0,
+      "rows": [
+        {
+          "controls": 1
+        }
+      ],
+      "search": null
+    },
+    {
+      "width": 1024,
+      "actor": "director",
+      "route": "moduli/organico",
+      "openText": 0,
+      "rows": [
+        {
+          "controls": 1
+        },
+        {
+          "controls": 1
+        },
+        {
+          "controls": 1
+        }
+      ],
+      "search": null
+    },
+    {
+      "width": 1024,
+      "actor": "hr",
+      "route": "moduli/assistente",
+      "openText": 0,
+      "rows": [],
+      "search": null
+    },
+    {
+      "width": 1440,
+      "actor": "employee",
+      "route": "permissions",
+      "openText": 0,
+      "rows": [
+        {
+          "controls": 1
+        },
+        {
+          "controls": 1
+        },
+        {
+          "controls": 1
+        }
+      ],
+      "search": 44
+    },
+    {
+      "width": 1440,
+      "actor": "employee",
+      "route": "moduli/attivita",
+      "openText": 0,
+      "rows": [
+        {
+          "controls": 1
+        },
+        {
+          "controls": 1
+        },
+        {
+          "controls": 1
+        }
+      ],
+      "search": null
+    },
+    {
+      "width": 1440,
+      "actor": "employee",
+      "route": "moduli/acquisti",
+      "openText": 0,
+      "rows": [
+        {
+          "controls": 1
+        }
+      ],
+      "search": null
+    },
+    {
+      "width": 1440,
+      "actor": "director",
+      "route": "moduli/organico",
+      "openText": 0,
+      "rows": [
+        {
+          "controls": 1
+        },
+        {
+          "controls": 1
+        },
+        {
+          "controls": 1
+        }
+      ],
+      "search": null
+    },
+    {
+      "width": 1440,
+      "actor": "hr",
+      "route": "moduli/assistente",
+      "openText": 0,
+      "rows": [],
+      "search": null
+    },
+    {
+      "width": 1600,
+      "actor": "employee",
+      "route": "permissions",
+      "openText": 0,
+      "rows": [
+        {
+          "controls": 1
+        },
+        {
+          "controls": 1
+        },
+        {
+          "controls": 1
+        }
+      ],
+      "search": 44
+    },
+    {
+      "width": 1600,
+      "actor": "employee",
+      "route": "moduli/attivita",
+      "openText": 0,
+      "rows": [
+        {
+          "controls": 1
+        },
+        {
+          "controls": 1
+        },
+        {
+          "controls": 1
+        }
+      ],
+      "search": null
+    },
+    {
+      "width": 1600,
+      "actor": "employee",
+      "route": "moduli/acquisti",
+      "openText": 0,
+      "rows": [
+        {
+          "controls": 1
+        }
+      ],
+      "search": null
+    },
+    {
+      "width": 1600,
+      "actor": "director",
+      "route": "moduli/organico",
+      "openText": 0,
+      "rows": [
+        {
+          "controls": 1
+        },
+        {
+          "controls": 1
+        },
+        {
+          "controls": 1
+        }
+      ],
+      "search": null
+    },
+    {
+      "width": 1600,
+      "actor": "hr",
+      "route": "moduli/assistente",
+      "openText": 0,
+      "rows": [],
+      "search": null
+    }
+  ],
+  "contrast": [
+    {
+      "dark": false,
+      "color": "rgb(96, 99, 110)",
+      "bg": "rgb(255, 255, 255)",
+      "ratio": 5.9875917062027515
+    },
+    {
+      "dark": true,
+      "color": "rgb(185, 186, 197)",
+      "bg": "rgb(20, 20, 23)",
+      "ratio": 9.53673754340492
+    }
+  ],
+  "errors": []
+}

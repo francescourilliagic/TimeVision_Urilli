@@ -12,3 +12,6 @@ parts = [f"// {name}\n" + (src / f"{name}.js").read_text() for name in scripts]
 (root / "dist/people-workspace.js").write_text("(() => {\n" + "\n".join(parts) + "\n})();\n")
 styles = [(src / name).read_text() for name in ("style.css", "portal.css", "suite/suite.css")]
 (root / "dist/people-workspace.css").write_text("@scope (.tv-hr) {\n" + "\n".join(styles) + "\n}\n")
+
+# Shared geometry also applies to the native TimeVision registers.
+(root / "dist/layout-system.css").write_text((src / "layout-system.css").read_text())

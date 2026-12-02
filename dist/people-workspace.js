@@ -2078,7 +2078,7 @@ defineScreen('attivita','04','Da fare e decisioni',staff,()=>{
  const date=decisionDate(m,r),amount=m.id==='acquisti'?r.data.quantity*r.data.price:['organico','software'].includes(m.id)?r.data.cost:r.data.amount??r.data.value??r.data.limit;
  const actions=m.steps.filter(a=>canAct(m,r,a)),main=actions.find(a=>! /resp|rifiut|chiudi candidatura|bloc|ritir|revoc/i.test(a.label))||actions[0];
  const href='#moduli/'+m.id+'/'+r.id;
- return `<tr data-decision-row data-area="${esc(m.id)}" data-status="${esc(r.status)}" data-date="${esc(date||'9999')}" data-search="${esc([title,m.title,context,r.status,...actions.map(a=>a.label)].join(' '))}"><th scope="row"><a class="decision-record" data-record-open href="${esc(href)}">${esc(title)}</a></th><td>${esc(m.title)}</td><td data-decision-col="context">${esc(context)}</td><td>${flowBadge(r.status)}</td><td data-decision-col="date">${date?portalDate(date):'—'}</td><td class="decision-money" data-decision-col="amount">${typeof amount==='number'?cash(amount):'—'}${m.id==='organico'&&typeof amount==='number'?'<small>annuo previsto</small>':''}</td><td>${esc(main.label)}${actions.length>1?`<small>Altri ${actions.length-1} esiti nel dettaglio</small>`:''}</td><td><a class="outline decision-open" data-record-open href="${esc(href)}" aria-label="Apri ${esc(title)}">Apri ${icon('chevron')}</a></td></tr>`;
+ return `<tr data-decision-row data-area="${esc(m.id)}" data-status="${esc(r.status)}" data-date="${esc(date||'9999')}" data-search="${esc([title,m.title,context,r.status,...actions.map(a=>a.label)].join(' '))}"><th scope="row"><a class="decision-record" data-record-open href="${esc(href)}">${esc(title)}</a></th><td>${esc(m.title)}</td><td data-decision-col="context">${esc(context)}</td><td>${flowBadge(r.status)}</td><td data-decision-col="date">${date?portalDate(date):'—'}</td><td class="decision-money" data-decision-col="amount">${typeof amount==='number'?cash(amount):'—'}${m.id==='organico'&&typeof amount==='number'?'<small>annuo previsto</small>':''}</td><td>${esc(main.label)}${actions.length>1?`<small>Altri ${actions.length-1} esiti nel dettaglio</small>`:''}</td><td><a class="outline decision-open" data-record-open href="${esc(href)}" aria-label="Apri ${esc(title)}">${icon('chevron')}</a></td></tr>`;
  }).join('')}</tbody></table></div><p class="portal-empty" id="decision-empty" role="status" hidden>Nessuna attività trovata. Prova con altre parole.</p><footer class="decision-footer"><span id="decision-count" role="status" aria-live="polite"></span><div><button class="outline" type="button" id="decision-prev">Precedenti</button><button class="outline" type="button" id="decision-next">Successive</button></div></footer></section>`;
 });
 function updateDecisionTable(resetPage=false){
@@ -3544,7 +3544,7 @@ function flowList(module,records){
 
  const headers=(module.display||[]).filter(name=>name!=='title');
  const fieldList=headers.map(name=>flowFields(module).find(item=>item.id===name)||{id:name,label:name});
- const tools=records.length?`<div class="portal-filters suite-list-filters"><label>Cerca<input id="suite-list-search" type="search" placeholder="Cerca nei risultati" value="${portalEscape(saved.text)}"></label><label>Stato<select id="suite-list-status"><option value="">Tutti</option>${status.map(item=>`<option ${saved.status===item?'selected':''}>${portalEscape(item)}</option>`).join('')}</select></label></div>`:'';
+ const tools=records.length?`<div class="portal-filters suite-list-filters"><label><span class="portal-sr-only">Cerca nelle pratiche</span><input id="suite-list-search" type="search" placeholder="Cerca nei risultati" value="${portalEscape(saved.text)}"></label><label><span class="portal-sr-only">Stato</span><select id="suite-list-status"><option value="">Tutti</option>${status.map(item=>`<option ${saved.status===item?'selected':''}>${portalEscape(item)}</option>`).join('')}</select></label></div>`:'';
  let contents='';
  if(module.layout==='pipeline'&&records.length){
   const stages=[...new Set([module.start,...module.steps.map(item=>item.to),...status])];
@@ -3555,7 +3555,7 @@ function flowList(module,records){
   ${records.map(row=>`<tr ${visible(row)?'':'hidden'} data-suite-row="${portalEscape(searchable(row))}" data-suite-status="${portalEscape(row.status)}"><th scope="row">${recordLink(module.id,row,flowTitle(module,row))}</th>
   ${fieldList.map(item=>`<td>${portalEscape(formatValue(row.data[item.id],item))}</td>`).join('')}<td>${flowBadge(row.status)}</td></tr>`).join('')}</tbody></table></div>`:portalEmpty('Nessuna pratica registrata.');
  }
- return (module.summary?.(records)||'')+specialPanel(module.layout==='pipeline'?'Pipeline':module.title,tools+contents+`<p class="portal-empty" id="suite-list-empty" ${records.length&&!records.some(visible)?'':'hidden'}>Nessuna pratica corrisponde ai filtri.</p>`,create);
+ return (module.summary?.(records)||'')+specialPanel(module.layout==='pipeline'?'Pipeline':module.title,contents+`<p class="portal-empty" id="suite-list-empty" ${records.length&&!records.some(visible)?'':'hidden'}>Nessuna pratica corrisponde ai filtri.</p>`,`<div class="tv-register-controls">${tools}${create}</div>`);
 }
 const procurementViews=[
  ['richieste','Richieste',row=>!row.data.order],
@@ -3613,7 +3613,7 @@ document.addEventListener('click',event=>{
  if(!canViewModule(module))return;
  if(command){suiteSpecialCommands.get(command)?.(id);return;}
  if(suiteCreate&&module.create?.includes(role)){
-  openSuiteDialog('Crea '+module.item,module.fields.filter(item=>module.id!=='carte'||role!=='employee'||item.id!=='person').map(item=>inputMarkup(item)).join(''),'Salva pratica',form=>createFlowRecord(module,form));
+  openSuiteDialog('Crea '+module.item,module.fields.filter(item=>module.id!=='carte'||role!=='employee'||item.id!=='person').map(item=>inputMarkup(module.id==='carte'&&role==='finance'&&item.id==='person'?{...item,optional:false}:item)).join(''),'Salva pratica',form=>createFlowRecord(module,form));
   return;
  }
  if(suiteEdit!==undefined){

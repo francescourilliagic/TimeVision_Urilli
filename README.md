@@ -86,3 +86,6 @@ Verifica Chrome: apertura e chiusura da Da fare in dieci ruoli, tabella e selezi
 ## Pipeline trascinabile
 Le card di opportunità e candidature usano angoli da 16px, contesto, titolo e riepilogo leggibile. Il trascinamento evidenzia soltanto le destinazioni autorizzate dalle transizioni esistenti: lo spostamento salva stato e cronologia tramite lo stesso motore delle azioni. Se sono richiesti importo, validità, motivazione o altri dati, si apre il modulo e lo stato cambia solo dopo conferma; annullare conserva lo stato iniziale. Il menu Sposta offre le stesse destinazioni per tastiera e touch. Direzione conserva la sola lettura delle opportunità.
 Verifica Chrome: trascinamento reale Nuova → Qualificata e Qualificata → Proposta, annullamento senza modifiche, dati del preventivo, persistenza dopo ricarica, menu Sposta verso Vinta, cronologia senza duplicati, permessi Direzione, layout a 390px senza overflow della pagina e nessun errore JavaScript.
+
+## Coerenza del layout
+Il rapporto [AUDIT-LAYOUT.md](AUDIT-LAYOUT.md) raccoglie inventario per ruolo, campi, misure prima/dopo, correzioni e limiti. Le regole comuni sono in `src/personale/layout-system.css`; `scripts/build-people.py` genera il foglio condiviso anche per i registri nativi.

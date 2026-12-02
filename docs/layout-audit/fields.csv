@@ -1,0 +1,718 @@
+ruolo,modulo,titolo,campo,etichetta,tipo,obbligatorio_schema,min,max,numero_opzioni
+employee,rettifiche,Rettifiche dei dati personali,title,Campo,select,True,,,3
+employee,rettifiche,Rettifiche dei dati personali,value,Valore proposto,text,True,,,
+employee,rettifiche,Rettifiche dei dati personali,date,Data di decorrenza,date,True,,,
+employee,rettifiche,Rettifiche dei dati personali,reason,Motivo,textarea,True,,,
+employee,rettifiche,Rettifiche dei dati personali,decisionNote,Motivo del rifiuto,textarea,True,,,
+employee,rettifiche-presenza,Rettifiche di presenza,title,Tipo di rettifica,select,True,,,4
+employee,rettifiche-presenza,Rettifiche di presenza,date,Data di decorrenza,date,True,,,
+employee,rettifiche-presenza,Rettifiche di presenza,before,Ora registrata,time,True,,,
+employee,rettifiche-presenza,Rettifiche di presenza,after,Ora proposta,time,True,,,
+employee,rettifiche-presenza,Rettifiche di presenza,reason,Motivo,textarea,True,,,
+employee,turni,Turni e copertura,title,Nome turno,text,True,,,
+employee,turni,Turni e copertura,person,Persona,select,True,,,33
+employee,turni,Turni e copertura,date,Data di decorrenza,date,True,,,
+employee,turni,Turni e copertura,from,Inizio,time,True,,,
+employee,turni,Turni e copertura,to,Fine,time,True,,,
+employee,turni,Turni e copertura,site,Sede,select,True,,,3
+employee,turni,Turni e copertura,reason,Motivo,textarea,True,,,
+employee,cambi-turno,Richieste di cambio turno,title,Turno pubblicato,select,True,,,2
+employee,cambi-turno,Richieste di cambio turno,date,Data di decorrenza,date,True,,,
+employee,cambi-turno,Richieste di cambio turno,from,Inizio proposto,time,True,,,
+employee,cambi-turno,Richieste di cambio turno,to,Fine proposta,time,True,,,
+employee,cambi-turno,Richieste di cambio turno,reason,Motivo,textarea,True,,,
+employee,variazioni-assenze,Variazioni di assenze approvate,title,Assenza approvata,select,True,,,3
+employee,variazioni-assenze,Variazioni di assenze approvate,change,Variazione,select,True,,,2
+employee,variazioni-assenze,Variazioni di assenze approvate,from,Nuovo inizio,date,False,,,
+employee,variazioni-assenze,Variazioni di assenze approvate,to,Nuova fine,date,False,,,
+employee,variazioni-assenze,Variazioni di assenze approvate,reason,Motivo,textarea,True,,,
+employee,ingressi,Ingressi e preboarding,title,Persona di esempio,text,True,,,
+employee,ingressi,Ingressi e preboarding,date,Data di decorrenza,date,True,,,
+employee,ingressi,Ingressi e preboarding,tutor,Tutor,person,True,,,33
+employee,ingressi,Ingressi e preboarding,note,Nota,textarea,False,,,
+employee,ingressi,Ingressi e preboarding,template,Modello,select,True,,,2
+employee,ingressi,Ingressi e preboarding,subject,Destinatario nel portale,select,True,,,3
+employee,firme,Documenti e richieste di firma,title,Documento,select,True,,,3
+employee,firme,Documenti e richieste di firma,due,Scadenza,date,True,,,
+employee,firme,Documenti e richieste di firma,signer,Primo firmatario,select,True,,,3
+employee,firme,Documenti e richieste di firma,second,Secondo firmatario,select,False,,,3
+employee,firme,Documenti e richieste di firma,reason,Motivo,textarea,True,,,
+employee,evidenze,Evidenze di competenza,title,Competenza,select,True,,,2
+employee,evidenze,Evidenze di competenza,date,Data di decorrenza,date,True,,,
+employee,evidenze,Evidenze di competenza,evidence,Evidenza dimostrativa,textarea,True,,,
+employee,evidenze,Evidenze di competenza,score,Livello osservato (scala 1–5),number,True,1,5,
+employee,evidenze,Evidenze di competenza,assessment,Valutazione,textarea,True,,,
+employee,evidenze,Evidenze di competenza,reason,Motivo,textarea,True,,,
+employee,richieste-formazione,Richieste e iscrizioni formazione,title,Corso,select,True,,,7
+employee,richieste-formazione,Richieste e iscrizioni formazione,person,Collaboratore,select,True,,,1
+employee,richieste-formazione,Richieste e iscrizioni formazione,date,Data di decorrenza,date,True,,,
+employee,richieste-formazione,Richieste e iscrizioni formazione,fee,Costo simulato,money,True,0,,
+employee,richieste-formazione,Richieste e iscrizioni formazione,motivation,Motivazione,textarea,True,,,
+employee,richieste-formazione,Richieste e iscrizioni formazione,reason,Motivo,textarea,True,,,
+employee,performance,Cicli di valutazione,title,Ciclo demo,text,True,,,
+employee,performance,Cicli di valutazione,from,Inizio,date,True,,,
+employee,performance,Cicli di valutazione,due,Scadenza,date,True,,,
+employee,performance,Cicli di valutazione,reviewer,Valutatore,select,True,,,33
+employee,performance,Cicli di valutazione,question,Domanda,textarea,True,,,
+employee,performance,Cicli di valutazione,answer,Autovalutazione demo,textarea,True,,,
+employee,performance,Cicli di valutazione,score,Valutazione da 1 a 5,number,True,1,5,
+employee,feedback,Feedback e colloqui,title,Tema,text,True,,,
+employee,feedback,Feedback e colloqui,person,Persona,select,True,,,33
+employee,feedback,Feedback e colloqui,visibility,Visibilità,select,True,,,1
+employee,feedback,Feedback e colloqui,feedback,Feedback dimostrativo,textarea,True,,,
+employee,bacheca,Bacheca e comunicazioni,title,Titolo,text,True,,,
+employee,bacheca,Bacheca e comunicazioni,audience,Destinatari,select,True,,,2
+employee,bacheca,Bacheca e comunicazioni,date,Data di decorrenza,date,True,,,
+employee,bacheca,Bacheca e comunicazioni,text,Comunicazione di esempio,textarea,True,,,
+employee,kudos,Kudos e riconoscimenti,title,Motivo del ringraziamento,text,True,,,
+employee,kudos,Kudos e riconoscimenti,person,Persona,person,True,,,33
+employee,kudos,Kudos e riconoscimenti,visibility,Visibilità,select,True,,,2
+employee,kudos,Kudos e riconoscimenti,message,Messaggio dimostrativo,textarea,True,,,
+employee,revisioni-spese,Revisione spese e rimborsi,expense,Spesa registrata,select,True,,,24
+employee,revisioni-spese,Revisione spese e rimborsi,method,Modalità,select,True,,,2
+employee,revisioni-spese,Revisione spese e rimborsi,note,Nota,textarea,False,,,
+employee,revisioni-spese,Revisione spese e rimborsi,reason,Motivo,textarea,True,,,
+employee,carte,Carte aziendali,person,Titolare della carta,person,False,,,33
+employee,carte,Carte aziendali,title,Tipo carta demo,select,True,,,2
+employee,carte,Carte aziendali,limit,Limite richiesto,money,True,0.01,100000000,
+employee,carte,Carte aziendali,due,Validità fino al,date,True,,,
+employee,carte,Carte aziendali,motivation,Motivo,textarea,True,,,
+employee,carte,Carte aziendali,reason,Motivo,textarea,True,,,
+employee,benefit,Benefit e adesioni,title,Servizio demo,select,True,,,3
+employee,benefit,Benefit e adesioni,date,Data di decorrenza,date,True,,,
+employee,benefit,Benefit e adesioni,note,Nota,textarea,False,,,
+employee,benefit,Benefit e adesioni,reason,Motivo,textarea,True,,,
+employee,acquisti,"Richieste, ordini e ricezioni",title,Articolo o servizio,text,True,,,
+employee,acquisti,"Richieste, ordini e ricezioni",supplier,Fornitore di esempio,select,True,,,3
+employee,acquisti,"Richieste, ordini e ricezioni",quantity,Quantità,number,True,1,100000,
+employee,acquisti,"Richieste, ordini e ricezioni",price,Prezzo unitario EUR,money,True,0.01,100000000,
+employee,acquisti,"Richieste, ordini e ricezioni",motivation,Esigenza,textarea,True,,,
+employee,acquisti,"Richieste, ordini e ricezioni",reason,Motivo,textarea,True,,,
+employee,acquisti,"Richieste, ordini e ricezioni",received,Quantità ricevuta,number,True,1,100000,
+employee,acquisti,"Richieste, ordini e ricezioni",deliveryRef,Riferimento consegna,text,True,,,
+employee,acquisti,"Richieste, ordini e ricezioni",date,Data di decorrenza,date,True,,,
+employee,applicazioni,Applicazioni e richieste accesso,title,Applicazione e profilo,select,True,,,3
+employee,applicazioni,Applicazioni e richieste accesso,due,Valido fino al,date,True,,,
+employee,applicazioni,Applicazioni e richieste accesso,motivation,Motivazione,textarea,True,,,
+employee,applicazioni,Applicazioni e richieste accesso,reason,Motivo,textarea,True,,,
+employee,applicazioni,Applicazioni e richieste accesso,result,Esito simulato,select,True,,,2
+manager,posizioni,Catalogo posizioni e livelli,title,Posizione,text,True,,,
+manager,posizioni,Catalogo posizioni e livelli,family,Famiglia professionale,text,True,,,
+manager,posizioni,Catalogo posizioni e livelli,function,Funzione professionale,text,False,,,
+manager,posizioni,Catalogo posizioni e livelli,level,Livello,text,True,,,
+manager,posizioni,Catalogo posizioni e livelli,date,Data di decorrenza,date,True,,,
+manager,posizioni,Catalogo posizioni e livelli,expectation,Competenze attese,textarea,True,,,
+manager,deleghe,Deleghe operative,title,Perimetro,select,True,,,3
+manager,deleghe,Deleghe operative,person,Persona,select,True,,,6
+manager,deleghe,Deleghe operative,from,Dal,date,True,,,
+manager,deleghe,Deleghe operative,to,Al,date,True,,,
+manager,rettifiche-presenza,Rettifiche di presenza,title,Tipo di rettifica,select,True,,,4
+manager,rettifiche-presenza,Rettifiche di presenza,date,Data di decorrenza,date,True,,,
+manager,rettifiche-presenza,Rettifiche di presenza,before,Ora registrata,time,True,,,
+manager,rettifiche-presenza,Rettifiche di presenza,after,Ora proposta,time,True,,,
+manager,rettifiche-presenza,Rettifiche di presenza,reason,Motivo,textarea,True,,,
+manager,turni,Turni e copertura,title,Nome turno,text,True,,,
+manager,turni,Turni e copertura,person,Persona,select,True,,,6
+manager,turni,Turni e copertura,date,Data di decorrenza,date,True,,,
+manager,turni,Turni e copertura,from,Inizio,time,True,,,
+manager,turni,Turni e copertura,to,Fine,time,True,,,
+manager,turni,Turni e copertura,site,Sede,select,True,,,3
+manager,turni,Turni e copertura,reason,Motivo,textarea,True,,,
+manager,cambi-turno,Richieste di cambio turno,title,Turno pubblicato,select,True,,,2
+manager,cambi-turno,Richieste di cambio turno,date,Data di decorrenza,date,True,,,
+manager,cambi-turno,Richieste di cambio turno,from,Inizio proposto,time,True,,,
+manager,cambi-turno,Richieste di cambio turno,to,Fine proposta,time,True,,,
+manager,cambi-turno,Richieste di cambio turno,reason,Motivo,textarea,True,,,
+manager,variazioni-assenze,Variazioni di assenze approvate,title,Assenza approvata,select,True,,,3
+manager,variazioni-assenze,Variazioni di assenze approvate,change,Variazione,select,True,,,2
+manager,variazioni-assenze,Variazioni di assenze approvate,from,Nuovo inizio,date,False,,,
+manager,variazioni-assenze,Variazioni di assenze approvate,to,Nuova fine,date,False,,,
+manager,variazioni-assenze,Variazioni di assenze approvate,reason,Motivo,textarea,True,,,
+manager,assegnazioni,Assegnazioni di commessa,title,Commessa,select,True,,,3
+manager,assegnazioni,Assegnazioni di commessa,person,Persona,select,True,,,6
+manager,assegnazioni,Assegnazioni di commessa,scope,Ruolo,select,True,,,3
+manager,assegnazioni,Assegnazioni di commessa,from,Valida dal,date,True,,,
+manager,assegnazioni,Assegnazioni di commessa,to,Valida al,date,True,,,
+manager,assegnazioni,Assegnazioni di commessa,reason,Motivo,textarea,True,,,
+manager,firme,Documenti e richieste di firma,title,Documento,select,True,,,3
+manager,firme,Documenti e richieste di firma,due,Scadenza,date,True,,,
+manager,firme,Documenti e richieste di firma,signer,Primo firmatario,select,True,,,3
+manager,firme,Documenti e richieste di firma,second,Secondo firmatario,select,False,,,3
+manager,firme,Documenti e richieste di firma,reason,Motivo,textarea,True,,,
+manager,evidenze,Evidenze di competenza,title,Competenza,select,True,,,2
+manager,evidenze,Evidenze di competenza,date,Data di decorrenza,date,True,,,
+manager,evidenze,Evidenze di competenza,evidence,Evidenza dimostrativa,textarea,True,,,
+manager,evidenze,Evidenze di competenza,score,Livello osservato (scala 1–5),number,True,1,5,
+manager,evidenze,Evidenze di competenza,assessment,Valutazione,textarea,True,,,
+manager,evidenze,Evidenze di competenza,reason,Motivo,textarea,True,,,
+manager,richieste-formazione,Richieste e iscrizioni formazione,title,Corso,select,True,,,7
+manager,richieste-formazione,Richieste e iscrizioni formazione,person,Collaboratore,select,True,,,6
+manager,richieste-formazione,Richieste e iscrizioni formazione,date,Data di decorrenza,date,True,,,
+manager,richieste-formazione,Richieste e iscrizioni formazione,fee,Costo simulato,money,True,0,,
+manager,richieste-formazione,Richieste e iscrizioni formazione,motivation,Motivazione,textarea,True,,,
+manager,richieste-formazione,Richieste e iscrizioni formazione,reason,Motivo,textarea,True,,,
+manager,performance,Cicli di valutazione,title,Ciclo demo,text,True,,,
+manager,performance,Cicli di valutazione,from,Inizio,date,True,,,
+manager,performance,Cicli di valutazione,due,Scadenza,date,True,,,
+manager,performance,Cicli di valutazione,reviewer,Valutatore,select,True,,,6
+manager,performance,Cicli di valutazione,question,Domanda,textarea,True,,,
+manager,performance,Cicli di valutazione,answer,Autovalutazione demo,textarea,True,,,
+manager,performance,Cicli di valutazione,score,Valutazione da 1 a 5,number,True,1,5,
+manager,obiettivi-team,Obiettivi di team,title,Obiettivo,text,True,,,
+manager,obiettivi-team,Obiettivi di team,initial,Valore di partenza,number,True,,,
+manager,obiettivi-team,Obiettivi di team,target,Target,number,True,,,
+manager,obiettivi-team,Obiettivi di team,date,Data di decorrenza,date,True,,,
+manager,obiettivi-team,Obiettivi di team,measure,Valore rilevato,number,True,,,
+manager,feedback,Feedback e colloqui,title,Tema,text,True,,,
+manager,feedback,Feedback e colloqui,person,Persona,select,True,,,6
+manager,feedback,Feedback e colloqui,visibility,Visibilità,select,True,,,1
+manager,feedback,Feedback e colloqui,feedback,Feedback dimostrativo,textarea,True,,,
+manager,bacheca,Bacheca e comunicazioni,title,Titolo,text,True,,,
+manager,bacheca,Bacheca e comunicazioni,audience,Destinatari,select,True,,,2
+manager,bacheca,Bacheca e comunicazioni,date,Data di decorrenza,date,True,,,
+manager,bacheca,Bacheca e comunicazioni,text,Comunicazione di esempio,textarea,True,,,
+manager,kudos,Kudos e riconoscimenti,title,Motivo del ringraziamento,text,True,,,
+manager,kudos,Kudos e riconoscimenti,person,Persona,person,True,,,33
+manager,kudos,Kudos e riconoscimenti,visibility,Visibilità,select,True,,,2
+manager,kudos,Kudos e riconoscimenti,message,Messaggio dimostrativo,textarea,True,,,
+manager,organico,Pianificazione organico,title,Posizione,text,True,,,
+manager,organico,Pianificazione organico,scenario,Scenario,select,True,,,2
+manager,organico,Pianificazione organico,date,Data di decorrenza,date,True,,,
+manager,organico,Pianificazione organico,fte,Quota contrattuale,number,True,0.01,1,
+manager,organico,Pianificazione organico,cost,Costo previsto annuo EUR,money,True,0.01,100000000,
+manager,organico,Pianificazione organico,reason,Motivo,textarea,True,,,
+manager,acquisti,"Richieste, ordini e ricezioni",title,Articolo o servizio,text,True,,,
+manager,acquisti,"Richieste, ordini e ricezioni",supplier,Fornitore di esempio,select,True,,,3
+manager,acquisti,"Richieste, ordini e ricezioni",quantity,Quantità,number,True,1,100000,
+manager,acquisti,"Richieste, ordini e ricezioni",price,Prezzo unitario EUR,money,True,0.01,100000000,
+manager,acquisti,"Richieste, ordini e ricezioni",motivation,Esigenza,textarea,True,,,
+manager,acquisti,"Richieste, ordini e ricezioni",reason,Motivo,textarea,True,,,
+manager,acquisti,"Richieste, ordini e ricezioni",received,Quantità ricevuta,number,True,1,100000,
+manager,acquisti,"Richieste, ordini e ricezioni",deliveryRef,Riferimento consegna,text,True,,,
+manager,acquisti,"Richieste, ordini e ricezioni",date,Data di decorrenza,date,True,,,
+manager,revisioni,Revisioni salariali e promozioni,title,Motivazione,select,True,,,3
+manager,revisioni,Revisioni salariali e promozioni,person,Persona,select,True,,,6
+manager,revisioni,Revisioni salariali e promozioni,cycle,Ciclo aperto,select,True,,,1
+manager,revisioni,Revisioni salariali e promozioni,amount,Variazione annua simulata EUR,money,True,0.01,100000000,
+manager,revisioni,Revisioni salariali e promozioni,date,Data di decorrenza,date,True,,,
+manager,revisioni,Revisioni salariali e promozioni,motivation,Motivazione dimostrativa,textarea,True,,,
+manager,revisioni,Revisioni salariali e promozioni,reason,Motivo,textarea,True,,,
+manager,applicazioni,Applicazioni e richieste accesso,title,Applicazione e profilo,select,True,,,3
+manager,applicazioni,Applicazioni e richieste accesso,due,Valido fino al,date,True,,,
+manager,applicazioni,Applicazioni e richieste accesso,motivation,Motivazione,textarea,True,,,
+manager,applicazioni,Applicazioni e richieste accesso,reason,Motivo,textarea,True,,,
+manager,applicazioni,Applicazioni e richieste accesso,result,Esito simulato,select,True,,,2
+manager,regole-professionali,Regole e aspettative professionali,title,Nome regola,text,True,,,
+manager,regole-professionali,Regole e aspettative professionali,position,Posizione di riferimento,select,True,,,31
+manager,regole-professionali,Regole e aspettative professionali,depth,Applica a,select,True,,,4
+manager,regole-professionali,Regole e aspettative professionali,topic,Ambito,select,True,,,3
+manager,regole-professionali,Regole e aspettative professionali,value,Aspettativa,textarea,True,,,
+manager,regole-professionali,Regole e aspettative professionali,date,Data di decorrenza,date,True,,,
+manager,catalogo-competenze,Catalogo delle competenze,title,Competenza,text,True,,,
+manager,catalogo-competenze,Catalogo delle competenze,job,Ruolo professionale,select,True,,,33
+manager,catalogo-competenze,Catalogo delle competenze,level,Livello atteso,number,True,1,5,
+manager,catalogo-competenze,Catalogo delle competenze,date,Data di decorrenza,date,True,,,
+manager,catalogo-competenze,Catalogo delle competenze,description,Comportamento atteso,textarea,True,,,
+prehire,ingressi,Ingressi e preboarding,title,Persona di esempio,text,True,,,
+prehire,ingressi,Ingressi e preboarding,date,Data di decorrenza,date,True,,,
+prehire,ingressi,Ingressi e preboarding,tutor,Tutor,person,True,,,33
+prehire,ingressi,Ingressi e preboarding,note,Nota,textarea,False,,,
+prehire,ingressi,Ingressi e preboarding,template,Modello,select,True,,,2
+prehire,ingressi,Ingressi e preboarding,subject,Destinatario nel portale,select,True,,,3
+tutor,ingressi,Ingressi e preboarding,title,Persona di esempio,text,True,,,
+tutor,ingressi,Ingressi e preboarding,date,Data di decorrenza,date,True,,,
+tutor,ingressi,Ingressi e preboarding,tutor,Tutor,person,True,,,33
+tutor,ingressi,Ingressi e preboarding,note,Nota,textarea,False,,,
+tutor,ingressi,Ingressi e preboarding,template,Modello,select,True,,,2
+tutor,ingressi,Ingressi e preboarding,subject,Destinatario nel portale,select,True,,,3
+tutor,bacheca,Bacheca e comunicazioni,title,Titolo,text,True,,,
+tutor,bacheca,Bacheca e comunicazioni,audience,Destinatari,select,True,,,2
+tutor,bacheca,Bacheca e comunicazioni,date,Data di decorrenza,date,True,,,
+tutor,bacheca,Bacheca e comunicazioni,text,Comunicazione di esempio,textarea,True,,,
+tutor,kudos,Kudos e riconoscimenti,title,Motivo del ringraziamento,text,True,,,
+tutor,kudos,Kudos e riconoscimenti,person,Persona,person,True,,,33
+tutor,kudos,Kudos e riconoscimenti,visibility,Visibilità,select,True,,,2
+tutor,kudos,Kudos e riconoscimenti,message,Messaggio dimostrativo,textarea,True,,,
+project,assegnazioni,Assegnazioni di commessa,title,Commessa,select,True,,,3
+project,assegnazioni,Assegnazioni di commessa,person,Persona,select,True,,,33
+project,assegnazioni,Assegnazioni di commessa,scope,Ruolo,select,True,,,3
+project,assegnazioni,Assegnazioni di commessa,from,Valida dal,date,True,,,
+project,assegnazioni,Assegnazioni di commessa,to,Valida al,date,True,,,
+project,assegnazioni,Assegnazioni di commessa,reason,Motivo,textarea,True,,,
+project,bacheca,Bacheca e comunicazioni,title,Titolo,text,True,,,
+project,bacheca,Bacheca e comunicazioni,audience,Destinatari,select,True,,,2
+project,bacheca,Bacheca e comunicazioni,date,Data di decorrenza,date,True,,,
+project,bacheca,Bacheca e comunicazioni,text,Comunicazione di esempio,textarea,True,,,
+project,kudos,Kudos e riconoscimenti,title,Motivo del ringraziamento,text,True,,,
+project,kudos,Kudos e riconoscimenti,person,Persona,person,True,,,33
+project,kudos,Kudos e riconoscimenti,visibility,Visibilità,select,True,,,2
+project,kudos,Kudos e riconoscimenti,message,Messaggio dimostrativo,textarea,True,,,
+project,vendite,Opportunità e preventivi,title,Opportunità,text,True,,,
+project,vendite,Opportunità e preventivi,client,Cliente,select,True,,,2
+project,vendite,Opportunità e preventivi,value,Valore previsto EUR,money,True,0.01,100000000,
+project,vendite,Opportunità e preventivi,date,Data di decorrenza,date,True,,,
+project,vendite,Opportunità e preventivi,offer,Importo offerta EUR,money,True,0.01,100000000,
+project,vendite,Opportunità e preventivi,valid,Valido fino al,date,True,,,
+project,vendite,Opportunità e preventivi,reason,Motivo,textarea,True,,,
+recruiter,posizioni,Catalogo posizioni e livelli,title,Posizione,text,True,,,
+recruiter,posizioni,Catalogo posizioni e livelli,family,Famiglia professionale,text,True,,,
+recruiter,posizioni,Catalogo posizioni e livelli,function,Funzione professionale,text,False,,,
+recruiter,posizioni,Catalogo posizioni e livelli,level,Livello,text,True,,,
+recruiter,posizioni,Catalogo posizioni e livelli,date,Data di decorrenza,date,True,,,
+recruiter,posizioni,Catalogo posizioni e livelli,expectation,Competenze attese,textarea,True,,,
+recruiter,recruiting,Pipeline candidati,title,Nome candidato fittizio,text,True,,,
+recruiter,recruiting,Pipeline candidati,vacancy,Posizione,text,True,,,
+recruiter,recruiting,Pipeline candidati,source,Origine,select,True,,,3
+recruiter,recruiting,Pipeline candidati,opening,Riferimento organico,select,False,,,3
+recruiter,recruiting,Pipeline candidati,deadline,Scadenza proposta,date,True,,,
+recruiter,recruiting,Pipeline candidati,date,Data di decorrenza,date,True,,,
+recruiter,recruiting,Pipeline candidati,tutor,Tutor,person,True,,,33
+recruiter,recruiting,Pipeline candidati,reason,Motivo,textarea,True,,,
+recruiter,bacheca,Bacheca e comunicazioni,title,Titolo,text,True,,,
+recruiter,bacheca,Bacheca e comunicazioni,audience,Destinatari,select,True,,,2
+recruiter,bacheca,Bacheca e comunicazioni,date,Data di decorrenza,date,True,,,
+recruiter,bacheca,Bacheca e comunicazioni,text,Comunicazione di esempio,textarea,True,,,
+recruiter,kudos,Kudos e riconoscimenti,title,Motivo del ringraziamento,text,True,,,
+recruiter,kudos,Kudos e riconoscimenti,person,Persona,person,True,,,33
+recruiter,kudos,Kudos e riconoscimenti,visibility,Visibilità,select,True,,,2
+recruiter,kudos,Kudos e riconoscimenti,message,Messaggio dimostrativo,textarea,True,,,
+recruiter,organico,Pianificazione organico,title,Posizione,text,True,,,
+recruiter,organico,Pianificazione organico,scenario,Scenario,select,True,,,2
+recruiter,organico,Pianificazione organico,date,Data di decorrenza,date,True,,,
+recruiter,organico,Pianificazione organico,fte,Quota contrattuale,number,True,0.01,1,
+recruiter,organico,Pianificazione organico,cost,Costo previsto annuo EUR,money,True,0.01,100000000,
+recruiter,organico,Pianificazione organico,reason,Motivo,textarea,True,,,
+recruiter,regole-professionali,Regole e aspettative professionali,title,Nome regola,text,True,,,
+recruiter,regole-professionali,Regole e aspettative professionali,position,Posizione di riferimento,select,True,,,31
+recruiter,regole-professionali,Regole e aspettative professionali,depth,Applica a,select,True,,,4
+recruiter,regole-professionali,Regole e aspettative professionali,topic,Ambito,select,True,,,3
+recruiter,regole-professionali,Regole e aspettative professionali,value,Aspettativa,textarea,True,,,
+recruiter,regole-professionali,Regole e aspettative professionali,date,Data di decorrenza,date,True,,,
+hr,rettifiche,Rettifiche dei dati personali,title,Campo,select,True,,,3
+hr,rettifiche,Rettifiche dei dati personali,value,Valore proposto,text,True,,,
+hr,rettifiche,Rettifiche dei dati personali,date,Data di decorrenza,date,True,,,
+hr,rettifiche,Rettifiche dei dati personali,reason,Motivo,textarea,True,,,
+hr,rettifiche,Rettifiche dei dati personali,decisionNote,Motivo del rifiuto,textarea,True,,,
+hr,posizioni,Catalogo posizioni e livelli,title,Posizione,text,True,,,
+hr,posizioni,Catalogo posizioni e livelli,family,Famiglia professionale,text,True,,,
+hr,posizioni,Catalogo posizioni e livelli,function,Funzione professionale,text,False,,,
+hr,posizioni,Catalogo posizioni e livelli,level,Livello,text,True,,,
+hr,posizioni,Catalogo posizioni e livelli,date,Data di decorrenza,date,True,,,
+hr,posizioni,Catalogo posizioni e livelli,expectation,Competenze attese,textarea,True,,,
+hr,deleghe,Deleghe operative,title,Perimetro,select,True,,,3
+hr,deleghe,Deleghe operative,person,Persona,select,True,,,33
+hr,deleghe,Deleghe operative,from,Dal,date,True,,,
+hr,deleghe,Deleghe operative,to,Al,date,True,,,
+hr,rettifiche-presenza,Rettifiche di presenza,title,Tipo di rettifica,select,True,,,4
+hr,rettifiche-presenza,Rettifiche di presenza,date,Data di decorrenza,date,True,,,
+hr,rettifiche-presenza,Rettifiche di presenza,before,Ora registrata,time,True,,,
+hr,rettifiche-presenza,Rettifiche di presenza,after,Ora proposta,time,True,,,
+hr,rettifiche-presenza,Rettifiche di presenza,reason,Motivo,textarea,True,,,
+hr,turni,Turni e copertura,title,Nome turno,text,True,,,
+hr,turni,Turni e copertura,person,Persona,select,True,,,33
+hr,turni,Turni e copertura,date,Data di decorrenza,date,True,,,
+hr,turni,Turni e copertura,from,Inizio,time,True,,,
+hr,turni,Turni e copertura,to,Fine,time,True,,,
+hr,turni,Turni e copertura,site,Sede,select,True,,,3
+hr,turni,Turni e copertura,reason,Motivo,textarea,True,,,
+hr,cambi-turno,Richieste di cambio turno,title,Turno pubblicato,select,True,,,2
+hr,cambi-turno,Richieste di cambio turno,date,Data di decorrenza,date,True,,,
+hr,cambi-turno,Richieste di cambio turno,from,Inizio proposto,time,True,,,
+hr,cambi-turno,Richieste di cambio turno,to,Fine proposta,time,True,,,
+hr,cambi-turno,Richieste di cambio turno,reason,Motivo,textarea,True,,,
+hr,variazioni-assenze,Variazioni di assenze approvate,title,Assenza approvata,select,True,,,3
+hr,variazioni-assenze,Variazioni di assenze approvate,change,Variazione,select,True,,,2
+hr,variazioni-assenze,Variazioni di assenze approvate,from,Nuovo inizio,date,False,,,
+hr,variazioni-assenze,Variazioni di assenze approvate,to,Nuova fine,date,False,,,
+hr,variazioni-assenze,Variazioni di assenze approvate,reason,Motivo,textarea,True,,,
+hr,ingressi,Ingressi e preboarding,title,Persona di esempio,text,True,,,
+hr,ingressi,Ingressi e preboarding,date,Data di decorrenza,date,True,,,
+hr,ingressi,Ingressi e preboarding,tutor,Tutor,person,True,,,33
+hr,ingressi,Ingressi e preboarding,note,Nota,textarea,False,,,
+hr,ingressi,Ingressi e preboarding,template,Modello,select,True,,,2
+hr,ingressi,Ingressi e preboarding,subject,Destinatario nel portale,select,True,,,3
+hr,uscite,Uscite e cambi di ruolo,title,Tipo,select,True,,,2
+hr,uscite,Uscite e cambi di ruolo,person,Persona,person,True,,,33
+hr,uscite,Uscite e cambi di ruolo,date,Data di decorrenza,date,True,,,
+hr,uscite,Uscite e cambi di ruolo,handover,Attività di passaggio HR,textarea,True,,,
+hr,uscite,Uscite e cambi di ruolo,result,Esito controllo,select,True,,,2
+hr,uscite,Uscite e cambi di ruolo,reference,Riferimento del caso demo,text,True,,,
+hr,recruiting,Pipeline candidati,title,Nome candidato fittizio,text,True,,,
+hr,recruiting,Pipeline candidati,vacancy,Posizione,text,True,,,
+hr,recruiting,Pipeline candidati,source,Origine,select,True,,,3
+hr,recruiting,Pipeline candidati,opening,Riferimento organico,select,False,,,3
+hr,recruiting,Pipeline candidati,deadline,Scadenza proposta,date,True,,,
+hr,recruiting,Pipeline candidati,date,Data di decorrenza,date,True,,,
+hr,recruiting,Pipeline candidati,tutor,Tutor,person,True,,,33
+hr,recruiting,Pipeline candidati,reason,Motivo,textarea,True,,,
+hr,firme,Documenti e richieste di firma,title,Documento,select,True,,,3
+hr,firme,Documenti e richieste di firma,due,Scadenza,date,True,,,
+hr,firme,Documenti e richieste di firma,signer,Primo firmatario,select,True,,,3
+hr,firme,Documenti e richieste di firma,second,Secondo firmatario,select,False,,,3
+hr,firme,Documenti e richieste di firma,reason,Motivo,textarea,True,,,
+hr,evidenze,Evidenze di competenza,title,Competenza,select,True,,,2
+hr,evidenze,Evidenze di competenza,date,Data di decorrenza,date,True,,,
+hr,evidenze,Evidenze di competenza,evidence,Evidenza dimostrativa,textarea,True,,,
+hr,evidenze,Evidenze di competenza,score,Livello osservato (scala 1–5),number,True,1,5,
+hr,evidenze,Evidenze di competenza,assessment,Valutazione,textarea,True,,,
+hr,evidenze,Evidenze di competenza,reason,Motivo,textarea,True,,,
+hr,richieste-formazione,Richieste e iscrizioni formazione,title,Corso,select,True,,,7
+hr,richieste-formazione,Richieste e iscrizioni formazione,person,Collaboratore,select,True,,,33
+hr,richieste-formazione,Richieste e iscrizioni formazione,date,Data di decorrenza,date,True,,,
+hr,richieste-formazione,Richieste e iscrizioni formazione,fee,Costo simulato,money,True,0,,
+hr,richieste-formazione,Richieste e iscrizioni formazione,motivation,Motivazione,textarea,True,,,
+hr,richieste-formazione,Richieste e iscrizioni formazione,reason,Motivo,textarea,True,,,
+hr,performance,Cicli di valutazione,title,Ciclo demo,text,True,,,
+hr,performance,Cicli di valutazione,from,Inizio,date,True,,,
+hr,performance,Cicli di valutazione,due,Scadenza,date,True,,,
+hr,performance,Cicli di valutazione,reviewer,Valutatore,select,True,,,33
+hr,performance,Cicli di valutazione,question,Domanda,textarea,True,,,
+hr,performance,Cicli di valutazione,answer,Autovalutazione demo,textarea,True,,,
+hr,performance,Cicli di valutazione,score,Valutazione da 1 a 5,number,True,1,5,
+hr,obiettivi-team,Obiettivi di team,title,Obiettivo,text,True,,,
+hr,obiettivi-team,Obiettivi di team,initial,Valore di partenza,number,True,,,
+hr,obiettivi-team,Obiettivi di team,target,Target,number,True,,,
+hr,obiettivi-team,Obiettivi di team,date,Data di decorrenza,date,True,,,
+hr,obiettivi-team,Obiettivi di team,measure,Valore rilevato,number,True,,,
+hr,bacheca,Bacheca e comunicazioni,title,Titolo,text,True,,,
+hr,bacheca,Bacheca e comunicazioni,audience,Destinatari,select,True,,,2
+hr,bacheca,Bacheca e comunicazioni,date,Data di decorrenza,date,True,,,
+hr,bacheca,Bacheca e comunicazioni,text,Comunicazione di esempio,textarea,True,,,
+hr,kudos,Kudos e riconoscimenti,title,Motivo del ringraziamento,text,True,,,
+hr,kudos,Kudos e riconoscimenti,person,Persona,person,True,,,33
+hr,kudos,Kudos e riconoscimenti,visibility,Visibilità,select,True,,,2
+hr,kudos,Kudos e riconoscimenti,message,Messaggio dimostrativo,textarea,True,,,
+hr,variabili,Variabili per le paghe,title,Voce dimostrativa,select,True,,,2
+hr,variabili,Variabili per le paghe,person,Persona,person,True,,,33
+hr,variabili,Variabili per le paghe,period,Periodo di competenza,select,True,,,4
+hr,variabili,Variabili per le paghe,amount,Importo EUR,money,True,0.01,100000000,
+hr,variabili,Variabili per le paghe,note,Nota,textarea,False,,,
+hr,variabili,Variabili per le paghe,result,Esito,select,True,,,2
+hr,benefit,Benefit e adesioni,title,Servizio demo,select,True,,,3
+hr,benefit,Benefit e adesioni,date,Data di decorrenza,date,True,,,
+hr,benefit,Benefit e adesioni,note,Nota,textarea,False,,,
+hr,benefit,Benefit e adesioni,reason,Motivo,textarea,True,,,
+hr,organico,Pianificazione organico,title,Posizione,text,True,,,
+hr,organico,Pianificazione organico,scenario,Scenario,select,True,,,2
+hr,organico,Pianificazione organico,date,Data di decorrenza,date,True,,,
+hr,organico,Pianificazione organico,fte,Quota contrattuale,number,True,0.01,1,
+hr,organico,Pianificazione organico,cost,Costo previsto annuo EUR,money,True,0.01,100000000,
+hr,organico,Pianificazione organico,reason,Motivo,textarea,True,,,
+hr,incentivi,Incentivi e compensazione variabile,title,Piano di esempio,text,True,,,
+hr,incentivi,Incentivi e compensazione variabile,period,Periodo di competenza,select,True,,,4
+hr,incentivi,Incentivi e compensazione variabile,base,Base variabile EUR,money,True,0.01,100000000,
+hr,incentivi,Incentivi e compensazione variabile,weightA,Peso obiettivo A (%),number,True,0,100,
+hr,incentivi,Incentivi e compensazione variabile,weightB,Peso obiettivo B (%),number,True,0,100,
+hr,incentivi,Incentivi e compensazione variabile,payoutA,Tasso payout A (%),number,True,0,100,
+hr,incentivi,Incentivi e compensazione variabile,payoutB,Tasso payout B (%),number,True,0,100,
+hr,cicli-retributivi,Cicli retributivi,title,Nome ciclo demo,text,True,,,
+hr,cicli-retributivi,Cicli retributivi,period,Periodo di competenza,select,True,,,4
+hr,cicli-retributivi,Cicli retributivi,deadline,Termine raccolta,date,True,,,
+hr,cicli-retributivi,Cicli retributivi,confirm,Conferma importi e decorrenze,select,True,,,1
+hr,revisioni,Revisioni salariali e promozioni,title,Motivazione,select,True,,,3
+hr,revisioni,Revisioni salariali e promozioni,person,Persona,select,True,,,33
+hr,revisioni,Revisioni salariali e promozioni,cycle,Ciclo aperto,select,True,,,1
+hr,revisioni,Revisioni salariali e promozioni,amount,Variazione annua simulata EUR,money,True,0.01,100000000,
+hr,revisioni,Revisioni salariali e promozioni,date,Data di decorrenza,date,True,,,
+hr,revisioni,Revisioni salariali e promozioni,motivation,Motivazione dimostrativa,textarea,True,,,
+hr,revisioni,Revisioni salariali e promozioni,reason,Motivo,textarea,True,,,
+hr,redazione,Redazione e versioni procedure,title,Titolo,text,True,,,
+hr,redazione,Redazione e versioni procedure,version,Versione,text,True,,,
+hr,redazione,Redazione e versioni procedure,date,Data di decorrenza,date,True,,,
+hr,redazione,Redazione e versioni procedure,audience,Destinatari,select,True,,,3
+hr,redazione,Redazione e versioni procedure,text,Testo procedura demo,textarea,True,,,
+hr,redazione,Redazione e versioni procedure,reason,Motivo,textarea,True,,,
+hr,workflow,Workflow e versioni,title,Nome processo demo,text,True,,,
+hr,workflow,Workflow e versioni,version,Versione,text,True,,,
+hr,workflow,Workflow e versioni,tasks,Attività (codice | titolo | contesto | prerequisiti separati da virgola),textarea,True,,,
+hr,configurabili,Campi e configurazioni personalizzate,title,Etichetta campo,text,True,,,
+hr,configurabili,Campi e configurazioni personalizzate,key,Chiave stabile,text,True,,,
+hr,configurabili,Campi e configurazioni personalizzate,type,Tipo,select,True,,,3
+hr,configurabili,Campi e configurazioni personalizzate,version,Versione,text,True,,,
+hr,configurabili,Campi e configurazioni personalizzate,purpose,Finalità demo,textarea,True,,,
+hr,configurabili,Campi e configurazioni personalizzate,reason,Motivo,textarea,True,,,
+hr,struttura,Assegnazioni organizzative,person,Persona,person,True,,,33
+hr,struttura,Assegnazioni organizzative,date,Data di decorrenza,date,True,,,
+hr,struttura,Assegnazioni organizzative,team,Nuovo team,select,False,,,10
+hr,struttura,Assegnazioni organizzative,manager,Nuovo responsabile,select,False,,,34
+hr,struttura,Assegnazioni organizzative,site,Nuova sede,select,False,,,3
+hr,struttura,Assegnazioni organizzative,position,Nuova posizione,select,False,,,31
+hr,struttura,Assegnazioni organizzative,reason,Motivo,textarea,True,,,
+hr,regole-professionali,Regole e aspettative professionali,title,Nome regola,text,True,,,
+hr,regole-professionali,Regole e aspettative professionali,position,Posizione di riferimento,select,True,,,31
+hr,regole-professionali,Regole e aspettative professionali,depth,Applica a,select,True,,,4
+hr,regole-professionali,Regole e aspettative professionali,topic,Ambito,select,True,,,3
+hr,regole-professionali,Regole e aspettative professionali,value,Aspettativa,textarea,True,,,
+hr,regole-professionali,Regole e aspettative professionali,date,Data di decorrenza,date,True,,,
+hr,catalogo-competenze,Catalogo delle competenze,title,Competenza,text,True,,,
+hr,catalogo-competenze,Catalogo delle competenze,job,Ruolo professionale,select,True,,,33
+hr,catalogo-competenze,Catalogo delle competenze,level,Livello atteso,number,True,1,5,
+hr,catalogo-competenze,Catalogo delle competenze,date,Data di decorrenza,date,True,,,
+hr,catalogo-competenze,Catalogo delle competenze,description,Comportamento atteso,textarea,True,,,
+finance,assegnazioni,Assegnazioni di commessa,title,Commessa,select,True,,,3
+finance,assegnazioni,Assegnazioni di commessa,person,Persona,select,True,,,33
+finance,assegnazioni,Assegnazioni di commessa,scope,Ruolo,select,True,,,3
+finance,assegnazioni,Assegnazioni di commessa,from,Valida dal,date,True,,,
+finance,assegnazioni,Assegnazioni di commessa,to,Valida al,date,True,,,
+finance,assegnazioni,Assegnazioni di commessa,reason,Motivo,textarea,True,,,
+finance,bacheca,Bacheca e comunicazioni,title,Titolo,text,True,,,
+finance,bacheca,Bacheca e comunicazioni,audience,Destinatari,select,True,,,2
+finance,bacheca,Bacheca e comunicazioni,date,Data di decorrenza,date,True,,,
+finance,bacheca,Bacheca e comunicazioni,text,Comunicazione di esempio,textarea,True,,,
+finance,kudos,Kudos e riconoscimenti,title,Motivo del ringraziamento,text,True,,,
+finance,kudos,Kudos e riconoscimenti,person,Persona,person,True,,,33
+finance,kudos,Kudos e riconoscimenti,visibility,Visibilità,select,True,,,2
+finance,kudos,Kudos e riconoscimenti,message,Messaggio dimostrativo,textarea,True,,,
+finance,revisioni-spese,Revisione spese e rimborsi,expense,Spesa registrata,select,True,,,24
+finance,revisioni-spese,Revisione spese e rimborsi,method,Modalità,select,True,,,2
+finance,revisioni-spese,Revisione spese e rimborsi,note,Nota,textarea,False,,,
+finance,revisioni-spese,Revisione spese e rimborsi,reason,Motivo,textarea,True,,,
+finance,carte,Carte aziendali,person,Titolare della carta,person,False,,,33
+finance,carte,Carte aziendali,title,Tipo carta demo,select,True,,,2
+finance,carte,Carte aziendali,limit,Limite richiesto,money,True,0.01,100000000,
+finance,carte,Carte aziendali,due,Validità fino al,date,True,,,
+finance,carte,Carte aziendali,motivation,Motivo,textarea,True,,,
+finance,carte,Carte aziendali,reason,Motivo,textarea,True,,,
+finance,transazioni,Transazioni e giustificativi,title,Riferimento movimento fittizio,text,True,,,
+finance,transazioni,Transazioni e giustificativi,card,Carta di esempio,select,True,,,2
+finance,transazioni,Transazioni e giustificativi,amount,Importo EUR,money,True,0.01,100000000,
+finance,transazioni,Transazioni e giustificativi,date,Data di decorrenza,date,True,,,
+finance,transazioni,Transazioni e giustificativi,expense,Spesa registrata,select,True,,,24
+finance,variabili,Variabili per le paghe,title,Voce dimostrativa,select,True,,,2
+finance,variabili,Variabili per le paghe,person,Persona,person,True,,,33
+finance,variabili,Variabili per le paghe,period,Periodo di competenza,select,True,,,4
+finance,variabili,Variabili per le paghe,amount,Importo EUR,money,True,0.01,100000000,
+finance,variabili,Variabili per le paghe,note,Nota,textarea,False,,,
+finance,variabili,Variabili per le paghe,result,Esito,select,True,,,2
+finance,organico,Pianificazione organico,title,Posizione,text,True,,,
+finance,organico,Pianificazione organico,scenario,Scenario,select,True,,,2
+finance,organico,Pianificazione organico,date,Data di decorrenza,date,True,,,
+finance,organico,Pianificazione organico,fte,Quota contrattuale,number,True,0.01,1,
+finance,organico,Pianificazione organico,cost,Costo previsto annuo EUR,money,True,0.01,100000000,
+finance,organico,Pianificazione organico,reason,Motivo,textarea,True,,,
+finance,acquisti,"Richieste, ordini e ricezioni",title,Articolo o servizio,text,True,,,
+finance,acquisti,"Richieste, ordini e ricezioni",supplier,Fornitore di esempio,select,True,,,3
+finance,acquisti,"Richieste, ordini e ricezioni",quantity,Quantità,number,True,1,100000,
+finance,acquisti,"Richieste, ordini e ricezioni",price,Prezzo unitario EUR,money,True,0.01,100000000,
+finance,acquisti,"Richieste, ordini e ricezioni",motivation,Esigenza,textarea,True,,,
+finance,acquisti,"Richieste, ordini e ricezioni",reason,Motivo,textarea,True,,,
+finance,acquisti,"Richieste, ordini e ricezioni",received,Quantità ricevuta,number,True,1,100000,
+finance,acquisti,"Richieste, ordini e ricezioni",deliveryRef,Riferimento consegna,text,True,,,
+finance,acquisti,"Richieste, ordini e ricezioni",date,Data di decorrenza,date,True,,,
+finance,vendite,Opportunità e preventivi,title,Opportunità,text,True,,,
+finance,vendite,Opportunità e preventivi,client,Cliente,select,True,,,2
+finance,vendite,Opportunità e preventivi,value,Valore previsto EUR,money,True,0.01,100000000,
+finance,vendite,Opportunità e preventivi,date,Data di decorrenza,date,True,,,
+finance,vendite,Opportunità e preventivi,offer,Importo offerta EUR,money,True,0.01,100000000,
+finance,vendite,Opportunità e preventivi,valid,Valido fino al,date,True,,,
+finance,vendite,Opportunità e preventivi,reason,Motivo,textarea,True,,,
+finance,tesoreria,Tesoreria e richieste pagamento,title,Beneficiario fittizio,text,True,,,
+finance,tesoreria,Tesoreria e richieste pagamento,account,Conto demo,select,True,,,2
+finance,tesoreria,Tesoreria e richieste pagamento,amount,Importo EUR,money,True,0.01,100000000,
+finance,tesoreria,Tesoreria e richieste pagamento,document,Riferimento documento demo,text,True,,,
+finance,tesoreria,Tesoreria e richieste pagamento,result,Risposta simulatore,select,True,,,2
+finance,incentivi,Incentivi e compensazione variabile,title,Piano di esempio,text,True,,,
+finance,incentivi,Incentivi e compensazione variabile,period,Periodo di competenza,select,True,,,4
+finance,incentivi,Incentivi e compensazione variabile,base,Base variabile EUR,money,True,0.01,100000000,
+finance,incentivi,Incentivi e compensazione variabile,weightA,Peso obiettivo A (%),number,True,0,100,
+finance,incentivi,Incentivi e compensazione variabile,weightB,Peso obiettivo B (%),number,True,0,100,
+finance,incentivi,Incentivi e compensazione variabile,payoutA,Tasso payout A (%),number,True,0,100,
+finance,incentivi,Incentivi e compensazione variabile,payoutB,Tasso payout B (%),number,True,0,100,
+finance,costi,Pianificazione finanziaria e chiusure,title,Voce di costo,text,True,,,
+finance,costi,Pianificazione finanziaria e chiusure,period,Periodo di competenza,select,True,,,4
+finance,costi,Pianificazione finanziaria e chiusure,kind,Tipo,select,True,,,2
+finance,costi,Pianificazione finanziaria e chiusure,source,Fonte di esempio,select,True,,,3
+finance,costi,Pianificazione finanziaria e chiusure,amount,Importo EUR,money,True,0.01,100000000,
+finance,costi,Pianificazione finanziaria e chiusure,reference,Riferimento fonte demo,text,True,,,
+finance,costi,Pianificazione finanziaria e chiusure,date,Data di decorrenza,date,True,,,
+finance,software,"Software, licenze e rinnovi",title,Applicazione di esempio,text,True,,,
+finance,software,"Software, licenze e rinnovi",notice,Termine di preavviso,date,True,,,
+finance,software,"Software, licenze e rinnovi",renewal,Data di rinnovo,date,True,,,
+finance,software,"Software, licenze e rinnovi",seats,Posti inclusi,number,True,1,500,
+finance,software,"Software, licenze e rinnovi",cost,Costo annuo EUR,money,True,0.01,100000000,
+finance,software,"Software, licenze e rinnovi",person,Persona,person,True,,,33
+finance,software,"Software, licenze e rinnovi",reason,Motivo,textarea,True,,,
+procurement,bacheca,Bacheca e comunicazioni,title,Titolo,text,True,,,
+procurement,bacheca,Bacheca e comunicazioni,audience,Destinatari,select,True,,,2
+procurement,bacheca,Bacheca e comunicazioni,date,Data di decorrenza,date,True,,,
+procurement,bacheca,Bacheca e comunicazioni,text,Comunicazione di esempio,textarea,True,,,
+procurement,kudos,Kudos e riconoscimenti,title,Motivo del ringraziamento,text,True,,,
+procurement,kudos,Kudos e riconoscimenti,person,Persona,person,True,,,33
+procurement,kudos,Kudos e riconoscimenti,visibility,Visibilità,select,True,,,2
+procurement,kudos,Kudos e riconoscimenti,message,Messaggio dimostrativo,textarea,True,,,
+procurement,acquisti,"Richieste, ordini e ricezioni",title,Articolo o servizio,text,True,,,
+procurement,acquisti,"Richieste, ordini e ricezioni",supplier,Fornitore di esempio,select,True,,,3
+procurement,acquisti,"Richieste, ordini e ricezioni",quantity,Quantità,number,True,1,100000,
+procurement,acquisti,"Richieste, ordini e ricezioni",price,Prezzo unitario EUR,money,True,0.01,100000000,
+procurement,acquisti,"Richieste, ordini e ricezioni",motivation,Esigenza,textarea,True,,,
+procurement,acquisti,"Richieste, ordini e ricezioni",reason,Motivo,textarea,True,,,
+procurement,acquisti,"Richieste, ordini e ricezioni",received,Quantità ricevuta,number,True,1,100000,
+procurement,acquisti,"Richieste, ordini e ricezioni",deliveryRef,Riferimento consegna,text,True,,,
+procurement,acquisti,"Richieste, ordini e ricezioni",date,Data di decorrenza,date,True,,,
+it,ingressi,Ingressi e preboarding,title,Persona di esempio,text,True,,,
+it,ingressi,Ingressi e preboarding,date,Data di decorrenza,date,True,,,
+it,ingressi,Ingressi e preboarding,tutor,Tutor,person,True,,,33
+it,ingressi,Ingressi e preboarding,note,Nota,textarea,False,,,
+it,ingressi,Ingressi e preboarding,template,Modello,select,True,,,2
+it,ingressi,Ingressi e preboarding,subject,Destinatario nel portale,select,True,,,3
+it,uscite,Uscite e cambi di ruolo,title,Tipo,select,True,,,2
+it,uscite,Uscite e cambi di ruolo,person,Persona,person,True,,,33
+it,uscite,Uscite e cambi di ruolo,date,Data di decorrenza,date,True,,,
+it,uscite,Uscite e cambi di ruolo,handover,Attività di passaggio HR,textarea,True,,,
+it,uscite,Uscite e cambi di ruolo,result,Esito controllo,select,True,,,2
+it,uscite,Uscite e cambi di ruolo,reference,Riferimento del caso demo,text,True,,,
+it,bacheca,Bacheca e comunicazioni,title,Titolo,text,True,,,
+it,bacheca,Bacheca e comunicazioni,audience,Destinatari,select,True,,,2
+it,bacheca,Bacheca e comunicazioni,date,Data di decorrenza,date,True,,,
+it,bacheca,Bacheca e comunicazioni,text,Comunicazione di esempio,textarea,True,,,
+it,kudos,Kudos e riconoscimenti,title,Motivo del ringraziamento,text,True,,,
+it,kudos,Kudos e riconoscimenti,person,Persona,person,True,,,33
+it,kudos,Kudos e riconoscimenti,visibility,Visibilità,select,True,,,2
+it,kudos,Kudos e riconoscimenti,message,Messaggio dimostrativo,textarea,True,,,
+it,inventario,Inventario e assegnazioni IT,title,Nome bene,text,True,,,
+it,inventario,Inventario e assegnazioni IT,serial,Codice inventario demo,text,True,,,
+it,inventario,Inventario e assegnazioni IT,category,Categoria,select,True,,,5
+it,inventario,Inventario e assegnazioni IT,person,Persona,person,True,,,33
+it,inventario,Inventario e assegnazioni IT,date,Data di decorrenza,date,True,,,
+it,inventario,Inventario e assegnazioni IT,condition,Esito rientro,select,True,,,2
+it,applicazioni,Applicazioni e richieste accesso,title,Applicazione e profilo,select,True,,,3
+it,applicazioni,Applicazioni e richieste accesso,due,Valido fino al,date,True,,,
+it,applicazioni,Applicazioni e richieste accesso,motivation,Motivazione,textarea,True,,,
+it,applicazioni,Applicazioni e richieste accesso,reason,Motivo,textarea,True,,,
+it,applicazioni,Applicazioni e richieste accesso,result,Esito simulato,select,True,,,2
+it,redazione,Redazione e versioni procedure,title,Titolo,text,True,,,
+it,redazione,Redazione e versioni procedure,version,Versione,text,True,,,
+it,redazione,Redazione e versioni procedure,date,Data di decorrenza,date,True,,,
+it,redazione,Redazione e versioni procedure,audience,Destinatari,select,True,,,3
+it,redazione,Redazione e versioni procedure,text,Testo procedura demo,textarea,True,,,
+it,redazione,Redazione e versioni procedure,reason,Motivo,textarea,True,,,
+it,workflow,Workflow e versioni,title,Nome processo demo,text,True,,,
+it,workflow,Workflow e versioni,version,Versione,text,True,,,
+it,workflow,Workflow e versioni,tasks,Attività (codice | titolo | contesto | prerequisiti separati da virgola),textarea,True,,,
+it,software,"Software, licenze e rinnovi",title,Applicazione di esempio,text,True,,,
+it,software,"Software, licenze e rinnovi",notice,Termine di preavviso,date,True,,,
+it,software,"Software, licenze e rinnovi",renewal,Data di rinnovo,date,True,,,
+it,software,"Software, licenze e rinnovi",seats,Posti inclusi,number,True,1,500,
+it,software,"Software, licenze e rinnovi",cost,Costo annuo EUR,money,True,0.01,100000000,
+it,software,"Software, licenze e rinnovi",person,Persona,person,True,,,33
+it,software,"Software, licenze e rinnovi",reason,Motivo,textarea,True,,,
+facilities,turni,Turni e copertura,title,Nome turno,text,True,,,
+facilities,turni,Turni e copertura,person,Persona,select,True,,,33
+facilities,turni,Turni e copertura,date,Data di decorrenza,date,True,,,
+facilities,turni,Turni e copertura,from,Inizio,time,True,,,
+facilities,turni,Turni e copertura,to,Fine,time,True,,,
+facilities,turni,Turni e copertura,site,Sede,select,True,,,3
+facilities,turni,Turni e copertura,reason,Motivo,textarea,True,,,
+facilities,bacheca,Bacheca e comunicazioni,title,Titolo,text,True,,,
+facilities,bacheca,Bacheca e comunicazioni,audience,Destinatari,select,True,,,2
+facilities,bacheca,Bacheca e comunicazioni,date,Data di decorrenza,date,True,,,
+facilities,bacheca,Bacheca e comunicazioni,text,Comunicazione di esempio,textarea,True,,,
+facilities,kudos,Kudos e riconoscimenti,title,Motivo del ringraziamento,text,True,,,
+facilities,kudos,Kudos e riconoscimenti,person,Persona,person,True,,,33
+facilities,kudos,Kudos e riconoscimenti,visibility,Visibilità,select,True,,,2
+facilities,kudos,Kudos e riconoscimenti,message,Messaggio dimostrativo,textarea,True,,,
+director,posizioni,Catalogo posizioni e livelli,title,Posizione,text,True,,,
+director,posizioni,Catalogo posizioni e livelli,family,Famiglia professionale,text,True,,,
+director,posizioni,Catalogo posizioni e livelli,function,Funzione professionale,text,False,,,
+director,posizioni,Catalogo posizioni e livelli,level,Livello,text,True,,,
+director,posizioni,Catalogo posizioni e livelli,date,Data di decorrenza,date,True,,,
+director,posizioni,Catalogo posizioni e livelli,expectation,Competenze attese,textarea,True,,,
+director,obiettivi-team,Obiettivi di team,title,Obiettivo,text,True,,,
+director,obiettivi-team,Obiettivi di team,initial,Valore di partenza,number,True,,,
+director,obiettivi-team,Obiettivi di team,target,Target,number,True,,,
+director,obiettivi-team,Obiettivi di team,date,Data di decorrenza,date,True,,,
+director,obiettivi-team,Obiettivi di team,measure,Valore rilevato,number,True,,,
+director,bacheca,Bacheca e comunicazioni,title,Titolo,text,True,,,
+director,bacheca,Bacheca e comunicazioni,audience,Destinatari,select,True,,,2
+director,bacheca,Bacheca e comunicazioni,date,Data di decorrenza,date,True,,,
+director,bacheca,Bacheca e comunicazioni,text,Comunicazione di esempio,textarea,True,,,
+director,kudos,Kudos e riconoscimenti,title,Motivo del ringraziamento,text,True,,,
+director,kudos,Kudos e riconoscimenti,person,Persona,person,True,,,33
+director,kudos,Kudos e riconoscimenti,visibility,Visibilità,select,True,,,2
+director,kudos,Kudos e riconoscimenti,message,Messaggio dimostrativo,textarea,True,,,
+director,organico,Pianificazione organico,title,Posizione,text,True,,,
+director,organico,Pianificazione organico,scenario,Scenario,select,True,,,2
+director,organico,Pianificazione organico,date,Data di decorrenza,date,True,,,
+director,organico,Pianificazione organico,fte,Quota contrattuale,number,True,0.01,1,
+director,organico,Pianificazione organico,cost,Costo previsto annuo EUR,money,True,0.01,100000000,
+director,organico,Pianificazione organico,reason,Motivo,textarea,True,,,
+director,vendite,Opportunità e preventivi,title,Opportunità,text,True,,,
+director,vendite,Opportunità e preventivi,client,Cliente,select,True,,,2
+director,vendite,Opportunità e preventivi,value,Valore previsto EUR,money,True,0.01,100000000,
+director,vendite,Opportunità e preventivi,date,Data di decorrenza,date,True,,,
+director,vendite,Opportunità e preventivi,offer,Importo offerta EUR,money,True,0.01,100000000,
+director,vendite,Opportunità e preventivi,valid,Valido fino al,date,True,,,
+director,vendite,Opportunità e preventivi,reason,Motivo,textarea,True,,,
+director,tesoreria,Tesoreria e richieste pagamento,title,Beneficiario fittizio,text,True,,,
+director,tesoreria,Tesoreria e richieste pagamento,account,Conto demo,select,True,,,2
+director,tesoreria,Tesoreria e richieste pagamento,amount,Importo EUR,money,True,0.01,100000000,
+director,tesoreria,Tesoreria e richieste pagamento,document,Riferimento documento demo,text,True,,,
+director,tesoreria,Tesoreria e richieste pagamento,result,Risposta simulatore,select,True,,,2
+director,cicli-retributivi,Cicli retributivi,title,Nome ciclo demo,text,True,,,
+director,cicli-retributivi,Cicli retributivi,period,Periodo di competenza,select,True,,,4
+director,cicli-retributivi,Cicli retributivi,deadline,Termine raccolta,date,True,,,
+director,cicli-retributivi,Cicli retributivi,confirm,Conferma importi e decorrenze,select,True,,,1
+director,revisioni,Revisioni salariali e promozioni,title,Motivazione,select,True,,,3
+director,revisioni,Revisioni salariali e promozioni,person,Persona,select,True,,,33
+director,revisioni,Revisioni salariali e promozioni,cycle,Ciclo aperto,select,True,,,1
+director,revisioni,Revisioni salariali e promozioni,amount,Variazione annua simulata EUR,money,True,0.01,100000000,
+director,revisioni,Revisioni salariali e promozioni,date,Data di decorrenza,date,True,,,
+director,revisioni,Revisioni salariali e promozioni,motivation,Motivazione dimostrativa,textarea,True,,,
+director,revisioni,Revisioni salariali e promozioni,reason,Motivo,textarea,True,,,
+director,costi,Pianificazione finanziaria e chiusure,title,Voce di costo,text,True,,,
+director,costi,Pianificazione finanziaria e chiusure,period,Periodo di competenza,select,True,,,4
+director,costi,Pianificazione finanziaria e chiusure,kind,Tipo,select,True,,,2
+director,costi,Pianificazione finanziaria e chiusure,source,Fonte di esempio,select,True,,,3
+director,costi,Pianificazione finanziaria e chiusure,amount,Importo EUR,money,True,0.01,100000000,
+director,costi,Pianificazione finanziaria e chiusure,reference,Riferimento fonte demo,text,True,,,
+director,costi,Pianificazione finanziaria e chiusure,date,Data di decorrenza,date,True,,,
+director,regole-professionali,Regole e aspettative professionali,title,Nome regola,text,True,,,
+director,regole-professionali,Regole e aspettative professionali,position,Posizione di riferimento,select,True,,,31
+director,regole-professionali,Regole e aspettative professionali,depth,Applica a,select,True,,,4
+director,regole-professionali,Regole e aspettative professionali,topic,Ambito,select,True,,,3
+director,regole-professionali,Regole e aspettative professionali,value,Aspettativa,textarea,True,,,
+director,regole-professionali,Regole e aspettative professionali,date,Data di decorrenza,date,True,,,
+admin,deleghe,Deleghe operative,title,Perimetro,select,True,,,3
+admin,deleghe,Deleghe operative,person,Persona,select,True,,,33
+admin,deleghe,Deleghe operative,from,Dal,date,True,,,
+admin,deleghe,Deleghe operative,to,Al,date,True,,,
+admin,bacheca,Bacheca e comunicazioni,title,Titolo,text,True,,,
+admin,bacheca,Bacheca e comunicazioni,audience,Destinatari,select,True,,,2
+admin,bacheca,Bacheca e comunicazioni,date,Data di decorrenza,date,True,,,
+admin,bacheca,Bacheca e comunicazioni,text,Comunicazione di esempio,textarea,True,,,
+admin,kudos,Kudos e riconoscimenti,title,Motivo del ringraziamento,text,True,,,
+admin,kudos,Kudos e riconoscimenti,person,Persona,person,True,,,33
+admin,kudos,Kudos e riconoscimenti,visibility,Visibilità,select,True,,,2
+admin,kudos,Kudos e riconoscimenti,message,Messaggio dimostrativo,textarea,True,,,
+admin,redazione,Redazione e versioni procedure,title,Titolo,text,True,,,
+admin,redazione,Redazione e versioni procedure,version,Versione,text,True,,,
+admin,redazione,Redazione e versioni procedure,date,Data di decorrenza,date,True,,,
+admin,redazione,Redazione e versioni procedure,audience,Destinatari,select,True,,,3
+admin,redazione,Redazione e versioni procedure,text,Testo procedura demo,textarea,True,,,
+admin,redazione,Redazione e versioni procedure,reason,Motivo,textarea,True,,,
+admin,workflow,Workflow e versioni,title,Nome processo demo,text,True,,,
+admin,workflow,Workflow e versioni,version,Versione,text,True,,,
+admin,workflow,Workflow e versioni,tasks,Attività (codice | titolo | contesto | prerequisiti separati da virgola),textarea,True,,,
+admin,permessi,Permessi e simulazione,title,Motivo della concessione,text,True,,,
+admin,permessi,Permessi e simulazione,role,Contesto,select,True,,,13
+admin,permessi,Permessi e simulazione,resource,Risorsa,select,True,,,63
+admin,permessi,Permessi e simulazione,scope,Ambito,select,True,,,2
+admin,permessi,Permessi e simulazione,action,Azione,select,True,,,2
+admin,permessi,Permessi e simulazione,end,Scadenza,date,True,,,
+admin,permessi,Permessi e simulazione,reason,Motivo,textarea,True,,,
+admin,piattaforma,Piattaforma e servizi SaaS,title,Entità di esempio,text,True,,,
+admin,piattaforma,Piattaforma e servizi SaaS,service,Servizio,select,True,,,3
+admin,piattaforma,Piattaforma e servizi SaaS,locale,Lingua interfaccia proposta,select,True,,,3
+admin,piattaforma,Piattaforma e servizi SaaS,contact,Riferimento amministrativo demo,text,True,,,
+admin,escalation,Escalation al fornitore,title,Oggetto demo,text,True,,,
+admin,escalation,Escalation al fornitore,provider,Fornitore di esempio,select,True,,,3
+admin,escalation,Escalation al fornitore,scope,Riepilogo tecnico dimostrativo,textarea,True,,,
+admin,configurabili,Campi e configurazioni personalizzate,title,Etichetta campo,text,True,,,
+admin,configurabili,Campi e configurazioni personalizzate,key,Chiave stabile,text,True,,,
+admin,configurabili,Campi e configurazioni personalizzate,type,Tipo,select,True,,,3
+admin,configurabili,Campi e configurazioni personalizzate,version,Versione,text,True,,,
+admin,configurabili,Campi e configurazioni personalizzate,purpose,Finalità demo,textarea,True,,,
+admin,configurabili,Campi e configurazioni personalizzate,reason,Motivo,textarea,True,,,
+admin,migrazione-campi,Migrazione di campi personalizzati,schema,Schema pubblicato,select,True,,,1
+admin,migrazione-campi,Migrazione di campi personalizzati,newType,Nuovo tipo,select,True,,,3
+admin,migrazione-campi,Migrazione di campi personalizzati,version,Nuova versione,text,True,,,

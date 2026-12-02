@@ -68,7 +68,8 @@ if(!root)throw Error('Indicare l’indirizzo del server di test');
   await colliding.locator('[type=submit]').click();
   await colliding.waitFor({state:'hidden'});
   const bookings=await page.evaluate(()=>JSON.parse(localStorage.getItem('timevision-people-demo-v1')).bookings);
-  assert.equal(bookings.length,2);assert.equal(new Set(bookings.map(b=>b.owner)).size,2);
+  const created=bookings.filter(b=>b.date==='2027-11-16');
+  assert.equal(created.length,2);assert.equal(new Set(created.map(b=>b.owner)).size,2);
   assert.deepEqual(errors,[]);
   console.log('OK · ricevuta sostituita, correzione sulla stessa pratica, carta esclusa dal rimborso, prenotazioni simultanee con ruoli diversi.');
  }finally{await browser.close();}

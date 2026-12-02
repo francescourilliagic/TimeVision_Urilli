@@ -1,0 +1,93 @@
+/* TimeVision Operate: common geometry, separate from domain-specific layouts. */
+.desktop-web{
+ --tv-gap:20px;--tv-pad:24px;--tv-pad-block:20px;
+ --tv-control:44px;--tv-control-radius:10px;--tv-panel-radius:14px;
+ --tv-row-block:14px;--tv-row-inline:16px;--tv-row-height:64px;
+ --tv-field-gap:8px;--tv-field-group-gap:16px;
+}
+.desktop-web .tv-hr :is(.suite-content,.people-content){display:grid;gap:var(--tv-gap);min-width:0}
+.desktop-web .tv-hr :is(.suite-detail-grid,.role-dashboard,.project-dashboard,.report-dashboard,.role-dashboard .stack,.role-dashboard-grid){gap:var(--tv-gap)}
+.desktop-web .tv-hr .intro,.desktop-web .web-heading{margin-bottom:24px}
+.desktop-web .tv-hr .intro h1{font-size:calc(28px * var(--ui-scale,1));line-height:1.2}
+.desktop-web .tv-hr .intro p{font-size:calc(14px * var(--ui-scale,1));line-height:1.5;margin-top:8px;max-width:85ch}
+.desktop-web .tv-hr .panel{--tv-panel-inline-padding:var(--tv-pad);--tv-panel-block-padding:var(--tv-pad-block);padding:var(--tv-panel-block-padding) var(--tv-panel-inline-padding);border-radius:var(--tv-panel-radius)}
+.desktop-web .tv-hr .panel h2,.desktop-web .web-table-panel h2{font-size:calc(18px * var(--ui-scale,1));line-height:1.4;margin-top:0}
+.desktop-web .tv-hr .section-line{gap:16px;margin-bottom:16px;flex-wrap:wrap}
+.desktop-web .tv-hr .panel>.section-line:last-child{margin-bottom:0}
+.desktop-web .tv-hr .portal-filters,.desktop-web .tv-hr .suite-list-filters{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:0 0 20px}
+.desktop-web .tv-hr .portal-filters label{display:grid;gap:var(--tv-field-gap);font-size:calc(12px * var(--ui-scale,1));line-height:1.4;color:var(--muted);font-weight:500;min-width:0}
+.desktop-web .tv-hr .portal-filters label:first-child{flex:1 1 220px;max-width:480px}
+.desktop-web .tv-hr .portal-filters input{width:100%;min-width:0}
+/* Every regular register uses the same cells; the timesheet matrix keeps its own geometry. */
+.desktop-web :is(.desktop-record-table,.tv-hr table:not(.web-timesheet-table)) :is(th,td){padding:var(--tv-row-block) var(--tv-row-inline)!important;font-size:calc(13px * var(--ui-scale,1));line-height:1.5;vertical-align:middle;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.desktop-web :is(.desktop-record-table,.tv-hr table:not(.web-timesheet-table)) thead th{padding-block:12px!important;font-size:calc(12px * var(--ui-scale,1));font-weight:600;line-height:1.4;background:var(--surface-secondary);color:var(--muted)}
+.desktop-web :is(.desktop-record-table,.tv-hr table:not(.web-timesheet-table)) tbody tr{height:var(--tv-row-height)}
+.desktop-web .desktop-record-name{min-height:32px}
+.desktop-web .tv-hr .tv-record-table-std th:first-child,.desktop-web .tv-hr .tv-record-table-std td:first-child{padding-inline-start:var(--tv-row-inline)!important}
+.desktop-web :is(.desktop-record-table,.tv-hr table) :is(td,th).tv-numeric{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.desktop-web .tv-hr .suite-record-fields dd,.desktop-web .tv-hr .portal-fields dd{font-variant-numeric:tabular-nums}
+.desktop-web .tv-hr [data-record-open]{text-decoration:none;color:inherit}
+.desktop-web .tv-hr [data-record-open]:hover{text-decoration:underline;color:var(--pink)}
+.desktop-web .tv-hr .tv-record-table-std .tv-record-action-cell,.desktop-web .desktop-record-table tr>:last-child{width:52px!important;padding:8px!important;text-align:center}
+.desktop-web .tv-record-table-std .tv-record-open,.desktop-web .desktop-open,.desktop-web .decision-open.tv-record-open{display:inline-grid!important;place-items:center;min-width:36px;width:36px;min-height:36px;height:36px;padding:8px!important;border:0!important;border-radius:8px;background:transparent;color:var(--muted);text-decoration:none;box-shadow:none}
+.desktop-web .tv-record-open svg,.desktop-web .desktop-open svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.desktop-web .tv-record-open:hover,.desktop-web .desktop-open:hover{background:var(--soft);color:var(--pink)}
+.desktop-web .tv-record-row:focus-visible{outline:2px solid var(--pink);outline-offset:-2px}
+/* Forms share label, control and group spacing; protected native workflows retain their logic. */
+.desktop-web .tv-hr .portal-form-fields{gap:var(--tv-field-group-gap);margin-top:16px}
+.desktop-web .tv-hr .portal-form-fields label{display:grid;gap:var(--tv-field-gap);font-size:calc(13px * var(--ui-scale,1));line-height:1.5;font-weight:500;min-width:0}
+.desktop-web .tv-hr :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea,.tv-date-trigger),.desktop-web .desktop-inspector :is(.field input,.field textarea,.picker-trigger){font-family:inherit;font-size:calc(14px * var(--ui-scale,1));line-height:1.5;border-radius:var(--tv-control-radius);padding:10px 12px;box-sizing:border-box}
+.desktop-web .tv-hr :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,.tv-date-trigger),.desktop-web .desktop-inspector :is(.field input,.picker-trigger){min-height:var(--tv-control)}
+.desktop-web .tv-hr :is(input,textarea){caret-color:var(--pink)}
+.desktop-web .tv-hr .portal-form-fields textarea{min-height:100px;resize:vertical}
+.desktop-web .tv-hr .portal-form-pair{gap:16px}
+.desktop-web .tv-hr dialog{width:min(530px,calc(100vw - 24px));max-width:530px;padding:24px;border-radius:16px}
+.desktop-web .tv-hr dialog .portal-actions{gap:12px;margin-top:20px}
+.desktop-web .tv-hr :is(.primary,.outline){min-height:40px;padding:10px 14px;border-radius:var(--tv-control-radius);font-size:calc(13px * var(--ui-scale,1));line-height:1.4}
+.desktop-web .tv-hr .icon-button{width:36px;height:36px;display:inline-grid;place-items:center}
+.desktop-web .tv-hr .badge{font-size:calc(11px * var(--ui-scale,1));line-height:1.4;padding:4px 8px;border-radius:7px;white-space:normal}
+.desktop-web .tv-hr .portal-empty{font-size:calc(13px * var(--ui-scale,1));line-height:1.6;margin:20px 0;color:var(--muted)}
+/* Drawers match the native document pane at each breakpoint. */
+.desktop-web .tv-operational-inspector{top:var(--desktop-bar,64px);height:calc(100dvh - var(--desktop-bar,64px));width:var(--desktop-pane,420px);max-width:100%;padding:24px;border-radius:0;box-shadow:none}
+.desktop-web .tv-inspector-header{top:-24px;margin-bottom:20px;padding:0 0 16px;min-height:44px}
+.desktop-web .tv-operational-inspector .panel{padding:0;border:0;border-radius:0;box-shadow:none;background:transparent}
+.desktop-web .tv-operational-inspector .suite-record-fields>div{grid-template-columns:minmax(110px,1fr) minmax(0,1.6fr);gap:16px;padding:12px 0}
+.desktop-web .tv-operational-inspector .suite-record-fields dt,.desktop-web .tv-operational-inspector .portal-fields dt{font-size:calc(12px * var(--ui-scale,1));line-height:1.5}
+.desktop-web .tv-operational-inspector .suite-record-fields dd,.desktop-web .tv-operational-inspector .portal-fields dd{font-size:calc(13px * var(--ui-scale,1));line-height:1.5}
+.desktop-web .tv-hr .decision-heading{padding:20px 16px;gap:16px;align-items:center}
+.desktop-web .tv-hr .decision-heading h2{font-size:calc(18px * var(--ui-scale,1))}
+.desktop-web .decision-table th:last-child{width:52px}
+.desktop-web .tv-hr .decision-footer{padding:16px;gap:12px;font-size:calc(12px * var(--ui-scale,1))}
+.desktop-web .decision-search-only input{width:300px;max-width:100%}
+.desktop-web .tv-hr .decision-heading-actions summary{min-height:36px;padding:8px 10px}
+.desktop-web .tv-hr .pipeline-card{border-radius:16px}
+@media(max-width:1023px){.desktop-web .tv-operational-inspector{width:min(100%,450px)}}
+@media(max-width:600px){
+ .desktop-web{--tv-pad:16px;--tv-pad-block:16px;--tv-gap:16px;--tv-row-inline:14px}
+ .desktop-web .tv-hr .intro{margin-bottom:20px}.desktop-web .tv-hr .intro h1{font-size:calc(24px * var(--ui-scale,1))}
+ .desktop-web .tv-hr .portal-filters label:first-child{max-width:none;flex-basis:100%}
+ .desktop-web .tv-hr dialog{padding:20px 16px}
+ .desktop-web .tv-hr :is(input:not([type=checkbox]):not([type=radio]),select,textarea,.tv-date-trigger){font-size:16px}
+ .desktop-web .tv-operational-inspector{padding:20px 16px}.desktop-web .tv-inspector-header{top:-20px}
+ .desktop-web .tv-hr .portal-form-pair{grid-template-columns:minmax(0,1fr)}
+ .desktop-web .tv-record-open,.desktop-web .desktop-open{min-height:40px;width:40px;height:40px}
+ .desktop-web .tv-hr .decision-heading{padding:16px 14px}
+}
+.desktop-web .tv-hr .tv-register-controls{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap;min-width:0;margin-left:auto}
+.desktop-web .tv-hr .tv-register-controls .suite-list-filters{margin:0;gap:12px;flex-wrap:nowrap}
+.desktop-web .tv-hr .tv-register-controls .suite-list-filters label{gap:0;flex:none}
+.desktop-web .tv-hr .tv-register-controls .suite-list-filters label:first-child{width:280px;max-width:100%}
+.desktop-web .tv-hr .tv-register-controls .suite-list-filters label:last-child{width:140px}
+.desktop-web .tv-hr .tv-register-controls .primary{white-space:nowrap}
+.desktop-web .tv-hr :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]):not([type=file]),select,.tv-date-trigger){font-size:calc(14px * var(--ui-scale,1))!important;line-height:1.35;height:calc(44px * var(--ui-scale,1));min-height:44px}
+.desktop-web .tv-hr .portal-form-fields textarea{font-size:calc(14px * var(--ui-scale,1))!important;line-height:1.5}
+@media(max-width:1023px){.desktop-web .tv-hr .tv-register-controls{justify-content:flex-start;margin-left:0;width:100%}}
+@media(max-width:600px){
+ .desktop-web .tv-hr .tv-register-controls .suite-list-filters{width:100%;flex-wrap:wrap}
+ .desktop-web .tv-hr .tv-register-controls .suite-list-filters label:first-child{flex:1 1 190px;width:auto}
+ .desktop-web .tv-hr .tv-register-controls .suite-list-filters label:last-child{flex:0 1 130px}
+ .desktop-web .tv-hr :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]):not([type=file]),select,.tv-date-trigger),.desktop-web .tv-hr .portal-form-fields textarea{font-size:16px!important}
+}
+.desktop-web #permission-search{min-height:44px;height:44px;border-radius:var(--tv-control-radius);padding:10px 12px;font-size:calc(14px * var(--ui-scale,1));line-height:1.35;box-sizing:border-box}
+.desktop-web .tv-hr #suite-knowledge input{border-radius:var(--tv-control-radius)}
+@media(max-width:600px){.desktop-web #permission-search{font-size:16px}}
