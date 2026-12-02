@@ -1,0 +1,10 @@
+{
+  "name": "save-status",
+  "registry": "https://kokonutui.com/r/save-status.json",
+  "documentation": "https://kokonutui.com/docs/feedback/save-status",
+  "license": "MIT",
+  "source_sha256": "23746e083d79bf5653c903f27a070d2fbdae3ad73c114e7e034fd20c1dd152e5",
+  "retrieved": "2026-12-02",
+  "original": "vendor/save-status.original.tsx",
+  "integration": "components/save-status.tsx"
+}

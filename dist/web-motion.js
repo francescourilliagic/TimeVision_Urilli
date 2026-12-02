@@ -6,7 +6,7 @@
  const active=new Set(),tabPositions=new Map(),closing=new WeakMap();
  const reduced=()=>preference.matches||document.documentElement.classList.contains('reduce-motion');
  const easing='cubic-bezier(.22,1,.36,1)';
- let frame=0,previousPanel='',previousList=null,saveState='',saveTimer;
+ let frame=0,previousPanel='',previousList=null;
  function animate(node,frames,duration=200){
   if(!node||reduced()||!node.animate)return;
   const animation=node.animate(frames,{duration,easing});active.add(animation);
@@ -68,26 +68,8 @@
    tabPositions.set(key,{selection,x,y,width});
   }
  }
- const words={it:{dirty:'Da salvare',saved:'Salvato',error:'Salvataggio non riuscito'},en:{dirty:'Unsaved changes',saved:'Saved',error:'Could not save'},de:{dirty:'Nicht gespeichert',saved:'Gespeichert',error:'Speichern fehlgeschlagen'}};
- function saveIndicator(){
-  let status=document.getElementById('tv-save-status');
-  const host=document.querySelector('#web-topbar .topbar-actions');
-  if(!host||!saveState){if(status)status.remove();return;}
-  if(!status){status=document.createElement('span');status.id='tv-save-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');host.prepend(status);}
-  const label=(words[document.documentElement.lang]||words.it)[saveState];
-  if(status.textContent!==label){status.textContent=label;status.dataset.state=saveState;animate(status,[{opacity:0,transform:'translateY(-3px)'},{opacity:1,transform:'translateY(0)'}],140);}
- }
- function setSave(state){clearTimeout(saveTimer);saveState=state;saveIndicator();if(state==='saved')saveTimer=setTimeout(()=>{saveState='';saveIndicator();},2600);}
- window.addEventListener('timevision:saved',()=>setSave('saved'));
- window.addEventListener('timevision:save-error',()=>setSave('error'));
- document.addEventListener('input',event=>{
-  if(event.target.matches('input[type=search]')||!event.target.closest('#edit-form,#people-form,#suite-dialog form'))return;
-  setSave('dirty');
- });
  function refresh(){
   frame=0;panels();tabs();
-  if(saveState==='dirty'&&!document.querySelector('#edit-form,dialog[open] form'))saveState='';
-  saveIndicator();
  }
  const observer=new MutationObserver(records=>{
   if(records.every(r=>r.target.nodeType===1&&r.target.closest('#tv-save-status,.tv-motion-indicator')))return;

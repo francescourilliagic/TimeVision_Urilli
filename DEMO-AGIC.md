@@ -56,3 +56,7 @@ Organigramma e struttura professionale presentano corsie apribili per business u
 Dettagli laterali, indicatore delle schede, menu, calendari, dialoghi e rami degli alberi hanno transizioni brevi coerenti con il layout TimeVision. L'indicatore in testata distingue modifiche da salvare, salvataggi riusciti ed errori di scrittura. Il comportamento non introduce un salvataggio automatico dove il modulo richiede conferma.
 
 `tests/web-motion.cjs` verifica navigazione, pannelli, schede, calendario, rami, salvataggio effettivo, conservazione dei dati dopo un errore, assenza di cicli di animazione e movimento ridotto del sistema e dell'applicazione.
+
+## Primo componente originale Kokonut UI
+
+Save Status sostituisce l'indicatore personalizzato e compare come editor completo nei punti da discutere degli incontri 1:1 aperti della vista dipendente. Sono usati il sorgente ufficiale, React, Motion e Lucide; il file originale resta conservato con impronta SHA-256 e licenza. Le note si salvano realmente nel browser dopo la pausa di digitazione o con Ctrl/Cmd+S. Il cambio pagina conserva il testo; errori e riprova sono collegati all'esito effettivo della scrittura. Non sono simulate connessioni o sincronizzazioni aziendali.

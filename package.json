@@ -1,0 +1,23 @@
+{
+  "name": "timevision-web",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "build:kokonut": "node scripts/build-kokonut.mjs",
+    "build": "python3 scripts/build-people.py && node scripts/build-kokonut.mjs"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "motion": "^12.23.25",
+    "lucide-react": "^0.556.0",
+    "clsx": "^2.1.1",
+    "tailwind-merge": "^3.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "tailwindcss": "^4.0.0",
+    "@tailwindcss/cli": "^4.0.0",
+    "postcss": "^8.0.0"
+  }
+}

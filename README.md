@@ -57,3 +57,9 @@ Il grafico della Home e il riepilogo giornaliero usano i dati del Timesheet. Le 
 I sorgenti dei moduli si trovano in `src/personale/`. Dopo una modifica, eseguire `python3 scripts/build-people.py` per aggiornare JavaScript e CSS in `dist/`. Il modulo usa il router, il menu e l’archivio del Timesheet. Le pratiche e gli allegati vengono conservati nel browser.
 
 Le suite in `tests/` coprono navigazione e dati condivisi, flussi operativi tra ruoli, casi di concorrenza e regressioni di dominio. La mappa in `COPERTURA-FACTORIAL.md` registra flussi disponibili e requisiti ancora aperti.
+
+## Componente originale Kokonut UI
+
+Save Status è installato con React, Motion e Lucide React. Il sorgente originale e la licenza sono in `src/kokonut/vendor/`; provenienza e adattamenti sono descritti in `src/kokonut/README.md`.
+
+Per ricompilare: `npm ci` e `npm run build`. Il risultato rimane un sito statico in `dist/`. La prima applicazione completa del componente è nei punti da discutere degli incontri 1:1 pianificati, con salvataggio reale locale e Ctrl/Cmd+S.

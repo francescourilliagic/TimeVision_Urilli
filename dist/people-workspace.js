@@ -383,7 +383,7 @@ function goals(id){
 function meetings(id){
  const meeting=peopleStore.meetings.find(row=>row.id===id);
  if(meeting)return `${portalBack('crescita/incontri','Torna agli incontri')}<section class="panel portal-detail"><div class="section-line"><h2>1:1 con ${portalPerson(meeting.person).name}</h2>${portalBadge(meeting.closed?'Concluso':'Pianificato',meeting.closed?'green':'')}</div>
- <p>${portalDate(meeting.date)} · ${meeting.time}</p><h3>Punti da discutere</h3><p class="portal-preserve">${portalEscape(meeting.agenda)}</p>
+ <p>${portalDate(meeting.date)} · ${meeting.time}</p>${meeting.closed?'<h3>Punti da discutere</h3><p class="portal-preserve">'+portalEscape(meeting.agenda)+'</p>':'<div data-kokonut-save-status="original-editor" data-kokonut-meeting="'+portalEscape(meeting.id)+'"><p class="portal-preserve">'+portalEscape(meeting.agenda)+'</p></div>'}
  ${meeting.closed?'':portalButton('meeting-close','Concludi incontro',meeting.id,'primary')}</section>`;
  return `<section class="panel"><div class="section-line"><h2>I miei incontri</h2>${portalButton('meeting-form','Prepara 1:1','','primary')}</div>
  ${peopleStore.meetings.length?portalRows(peopleStore.meetings.slice().sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).map(row=>actionRow('users','','1:1 con '+portalPerson(row.person).name,`${portalDate(row.date)} · ${row.time}`,portalBadge(row.closed?'Concluso':'Pianificato'),'crescita/incontri/'+row.id))):portalEmpty('Nessun incontro pianificato.')}</section>`;
@@ -585,6 +585,16 @@ window.addEventListener('storage',event=>{
  peopleStore=readPeopleStore();
  if(peoplePages[page]&&!peopleDialog.open)render();
 });
+
+// Narrow bridge for the original Kokonut editor: only personal open meetings.
+window.TimeVisionKokonutMeetings={
+ read(id){if(role!=='employee')return null;const item=readPeopleStore().meetings.find(row=>row.id===id);return item?{agenda:item.agenda,closed:item.closed}:null;},
+ save(id,text){
+  if(role!=='employee')throw Error('Apri l’incontro dalla tua vista dipendente.');
+  if(!String(text).trim()||text.length>1000)throw Error('Inserisci da 1 a 1000 caratteri nei punti da discutere.');
+  updatePeopleState(next=>{const item=next.meetings.find(row=>row.id===id);if(!item||item.closed)throw Error('L’incontro è concluso o non è più disponibile.');item.agenda=text;return 'Punti da discutere salvati.';});
+ }
+};
 
 // operations
 const presenceTransitions={
