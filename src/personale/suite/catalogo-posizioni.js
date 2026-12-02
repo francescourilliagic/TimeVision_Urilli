@@ -51,6 +51,7 @@ function professionRulesTable(pos,date,state){
  }
  return rows.length?suiteTable('Confronto delle aspettative',['Ambito','Aspettativa','Origine','Decorrenza','Applicazione'],rows):portalEmpty('Nessuna regola pubblicata per questo percorso alla data selezionata.');
 }
+let professionSelection=[];
 function professionTree(id){
  const day=orgDateMemory.get('professioni')||orgAsOf(),state=readSuite();
  const published=ownRecords('posizioni',state).filter(row=>row.data.date<=day&&(row.status==='Attiva'||row.status==='Archiviata'&&row.data.archivedDate>day));
@@ -67,12 +68,35 @@ function professionTree(id){
   return portalBack('moduli/albero-professionale','Torna all’albero')+specialPanel(portalEscape(p.title+' · '+p.level),orgFields([['Famiglia',p.family],['Funzione',p.function||p.family],['Ruolo',p.title],['Livello',p.level],['Versione dal',portalDate(p.date)],['Competenze del profilo',p.expectation]]))+
    specialPanel('Aspettative e provenienza',professionRulesTable(p,day,state)+orgLinks([['#moduli/regole-professionali','Apri registro regole']]));
  }
- function level(rows,depth){
-  const groups=new Map();
-  for(const row of rows){const value=professionPath(row.data)[depth];if(!groups.has(value))groups.set(value,[]);groups.get(value).push(row);}
-  return `<ul>${[...groups].map(([value,subset])=>depth===3?`<li><a class="portal-inline-link" href="#moduli/albero-professionale/${portalEscape(subset[0].id)}">${portalEscape(value)}</a></li>`:`<li><details ${depth===0?'open':''}><summary>${portalEscape(value)}</summary>${level(subset,depth+1)}</details></li>`).join('')}</ul>`;
+ const valid=entries.some(row=>professionMatch(professionSelection,professionPath(row.data)));
+ if(!valid)professionSelection=[];
+ const selected=professionSelection;
+ const depth=selected.length;
+ const subset=entries.filter(row=>professionMatch(selected,professionPath(row.data)));
+ const groups=new Map();
+ if(depth<4)for(const row of subset){
+  const value=professionPath(row.data)[depth];
+  if(!groups.has(value))groups.set(value,[]);
+  groups.get(value).push(row);
  }
- return specialPanel('Famiglie, funzioni, ruoli e livelli',orgAsOfInput('professioni',day)+(entries.length?`<div class="portal-org">${level(entries,0)}</div>`:portalEmpty('Nessuna posizione attiva alla data selezionata.'))+orgLinks([['#moduli/posizioni','Versioni delle posizioni'],['#moduli/regole-professionali','Regole e aspettative']]));
+ const node=(path,label,caption,current=false)=>`<button type="button" class="tv-org-node" data-profession-path="${portalEscape(JSON.stringify(path))}" ${current?'aria-current="true"':''}><span class="tv-org-node-name"><small>${portalEscape(caption)}</small><strong>${portalEscape(label)}</strong></span></button>`;
+ const ancestors=selected.map((value,index)=>node(selected.slice(0,index+1),value,professionDepth[index],index===depth-1));
+ const root=node([],'Percorsi professionali','Struttura professionale',depth===0);
+ const children=[...groups].map(([value,rows])=>node([...selected,value],value,professionDepth[depth]+' · '+rows.length+' '+(rows.length===1?'posizione':'posizioni')));
+ const leaf=depth===4?subset[0]:null;
+ const tree=`<div class="tv-org-tree tv-profession-tree"><div class="tv-org-ancestors">${depth?root+ancestors.slice(0,-1).join(''):''}</div><div class="tv-org-current">${depth?ancestors.at(-1):root}</div>
+ ${children.length?'<div class="tv-org-branch"><h3>'+professionDepth[depth]+'</h3><div class="tv-org-children">'+children.join('')+'</div></div>':''}
+ ${leaf?'<div class="portal-actions tv-profession-actions"><a class="primary" href="#moduli/albero-professionale/'+portalEscape(leaf.id)+'">Apri profilo professionale</a></div>':''}</div>`;
+ return specialPanel('Famiglie, funzioni, ruoli e livelli',orgAsOfInput('professioni',day)+(entries.length?tree:portalEmpty('Nessuna posizione attiva alla data selezionata.')));
+
 }
 defineScreen('albero-professionale','03','Albero professionale',['hr','manager','recruiter','director'],professionTree);
-professionPositions.summary=()=>orgLinks([['#moduli/albero-professionale','Albero professionale'],['#moduli/regole-professionali','Regole e aspettative']]);
+professionPositions.summary=()=>'';
+
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-profession-path]');
+ if(!button)return;
+ professionSelection=JSON.parse(button.dataset.professionPath);
+ render();
+ document.querySelector('.tv-profession-tree [aria-current="true"]')?.focus({preventScroll:true});
+});

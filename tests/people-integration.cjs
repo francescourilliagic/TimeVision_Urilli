@@ -187,6 +187,16 @@ const server=http.createServer(async (request,response)=>{
    assert.deepEqual(edges,[1,1,absenceFill],actor+' '+module);
   }
   await page.getByRole('link',{name:'Cerca funzioni',exact:true}).click();
+  await page.selectOption('#role','hr');
+  await page.evaluate(()=>location.hash='moduli/albero-professionale');
+  for(const name of ['Delivery ERP','Consulente Business Central','Specialist']){
+   await page.locator('.tv-profession-tree .tv-org-children').getByRole('button',{name:new RegExp(name)}).first().click();
+   if(name==='Delivery ERP')await page.locator('.tv-profession-tree .tv-org-children').getByRole('button',{name:/Delivery ERP/}).click();
+  }
+  await page.getByRole('link',{name:'Apri profilo professionale'}).click();
+  await page.getByRole('heading',{name:'Aspettative e provenienza'}).waitFor();
+  await page.getByRole('link',{name:'Torna all’albero',exact:true}).click();
+  await page.getByRole('link',{name:'Cerca funzioni',exact:true}).click();
   const stamp=await page.evaluate(()=>performance.timeOrigin);
   let checked=0;
   for(const actor of roles){
