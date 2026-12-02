@@ -77,3 +77,8 @@ Verifica Chrome: sette ruoli, quattro indicatori ciascuno, 99 destinazioni compl
 
 ## Registro Da fare e decisioni
 Le attività disponibili sono presentate in una tabella con pratica, ambito, persona/riferimento, stato, data operativa, importo e passaggio disponibile. Un unico campo di ricerca compatto trova pratiche, persone e riferimenti. I filtri per colonna sono rimossi. Scelta delle colonne, ordinamento data e paginazione da 10 righe conservano il contesto tornando dal dettaglio. Il titolo e il pulsante Apri portano alla pratica esistente, mantenendo permessi e conferme delle azioni. Verifica Chrome su nove ruoli: ricerca, ambito, colonne, ordinamento, apertura/ritorno, nessun errore JS né overflow della pagina a 390px. La tabella scorre orizzontalmente sui dispositivi stretti.
+
+
+## Apertura uniforme dei dettagli
+I registri operativi con pratiche apribili usano un pannello destro condiviso, con tabella visibile, riga selezionata e chiusura tramite pulsante o Escape. La riga intera è cliccabile anche se contiene due link equivalenti alla stessa pratica; le azioni indipendenti mantengono i propri controlli. Invio apre la riga da tastiera. Il dettaglio conserva i flussi e i controlli di autorizzazione esistenti. Da fare mantiene la propria tabella quando apre una pratica di un altro modulo. Su schermi stretti il pannello usa la larghezza disponibile.
+Verifica Chrome: apertura e chiusura da Da fare in dieci ruoli, tabella e selezione mantenute, richieste d’acquisto del dipendente apribili con Invio, nessun overflow a 390px e nessun errore JavaScript.

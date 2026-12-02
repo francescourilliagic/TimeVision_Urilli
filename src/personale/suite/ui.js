@@ -186,8 +186,9 @@ function suitePage(id,rowId){
   body=rowId&&detailScreens.includes(id)?detailWorkspace(module.draw(''),result,listPath):result;
  }
  const myPurchases=id==='acquisti'&&role==='employee';
- const title=myPurchases?'Le mie richieste di acquisto':module.title;
- const description=myPurchases?'Invia una richiesta e segui lo stato.':module.description||'';
+ const fromDecisions=operationalOrigin?.actor===role&&operationalOrigin.target==='#'+[page,section,detail].filter(Boolean).join('/');
+ const title=fromDecisions?'Da fare e decisioni':myPurchases?'Le mie richieste di acquisto':module.title;
+ const description=fromDecisions?'':myPurchases?'Invia una richiesta e segui lo stato.':module.description||'';
  return heading(title,description)+`<div class="suite-content">${body}</div>`;
 }
 document.addEventListener('click',event=>{

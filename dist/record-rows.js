@@ -7,12 +7,14 @@
   const controls=[...row.querySelectorAll(interactive)];
   const target=controls.find(control=>control.matches(primary));
   if(!target||target.matches(':disabled,[aria-disabled="true"]'))return null;
-  const duplicate=control=>control.matches('.desktop-open')&&['data-detail','data-desktop-expense'].some(attribute=>
-   target.hasAttribute(attribute)&&control.getAttribute(attribute)===target.getAttribute(attribute));
+  const duplicate=control=>(target.matches('a[href]')&&control.matches('a[href]')&&control.getAttribute('href')===target.getAttribute('href'))||(control.matches('.desktop-open')&&['data-detail','data-desktop-expense'].some(attribute=>target.hasAttribute(attribute)&&control.getAttribute(attribute)===target.getAttribute(attribute)));
   return controls.every(control=>control===target||duplicate(control))?target:null;
  };
- const enhance=()=>document.querySelectorAll(candidates).forEach(row=>
-  row.classList.toggle('tv-record-row',!!recordControl(row)));
+ const enhance=()=>document.querySelectorAll(candidates).forEach(row=>{
+  const target=recordControl(row);row.classList.toggle('tv-record-row',!!target);
+  if(target){row.tabIndex=0;row.setAttribute('aria-label','Apri '+target.textContent.trim());}
+ });
+ document.addEventListener('keydown',event=>{if(event.key!=='Enter'||event.target.closest(interactive))return;const row=event.target.closest('.tv-record-row');if(row){event.preventDefault();recordControl(row)?.click();}});
  new MutationObserver(records=>{
   if(records.some(record=>[...record.addedNodes].some(node=>node.nodeType===1)))enhance();
  }).observe(document.body,{childList:true,subtree:true});

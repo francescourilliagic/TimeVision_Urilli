@@ -58,6 +58,7 @@ function updateDecisionTable(resetPage=false){
  const table=document.querySelector('.decision-table');if(!table)return;
  const saved=decisionFilters.get(role);if(!saved)return;
  if(resetPage)saved.page=0;
+ const search=document.querySelector('#decision-search');if(search&&search.value!==saved.query)search.value=saved.query;
  const rows=[...table.querySelectorAll('[data-decision-row]')];
  const matches=rows.filter(r=>terms(saved.query).every(word=>terms(r.dataset.search).join(' ').includes(word)));
  matches.sort((a,b)=>saved.sort==='date'?a.dataset.date.localeCompare(b.dataset.date):b.dataset.date.localeCompare(a.dataset.date));

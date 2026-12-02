@@ -2085,6 +2085,7 @@ function updateDecisionTable(resetPage=false){
  const table=document.querySelector('.decision-table');if(!table)return;
  const saved=decisionFilters.get(role);if(!saved)return;
  if(resetPage)saved.page=0;
+ const search=document.querySelector('#decision-search');if(search&&search.value!==saved.query)search.value=saved.query;
  const rows=[...table.querySelectorAll('[data-decision-row]')];
  const matches=rows.filter(r=>terms(saved.query).every(word=>terms(r.dataset.search).join(' ').includes(word)));
  matches.sort((a,b)=>saved.sort==='date'?a.dataset.date.localeCompare(b.dataset.date):b.dataset.date.localeCompare(a.dataset.date));
@@ -3591,8 +3592,9 @@ function suitePage(id,rowId){
   body=rowId&&detailScreens.includes(id)?detailWorkspace(module.draw(''),result,listPath):result;
  }
  const myPurchases=id==='acquisti'&&role==='employee';
- const title=myPurchases?'Le mie richieste di acquisto':module.title;
- const description=myPurchases?'Invia una richiesta e segui lo stato.':module.description||'';
+ const fromDecisions=operationalOrigin?.actor===role&&operationalOrigin.target==='#'+[page,section,detail].filter(Boolean).join('/');
+ const title=fromDecisions?'Da fare e decisioni':myPurchases?'Le mie richieste di acquisto':module.title;
+ const description=fromDecisions?'':myPurchases?'Invia una richiesta e segui lo stato.':module.description||'';
  return heading(title,description)+`<div class="suite-content">${body}</div>`;
 }
 document.addEventListener('click',event=>{
@@ -4280,7 +4282,17 @@ function areaDestination(path){
  const destination=[...domainEntries(group).keys()].find(href=>href!=='#home'&&href!=='#moduli/notifiche');
  return destination?.slice(1)||path;
 }
+let operationalOrigin=null;
+document.addEventListener('click',event=>{
+ const link=event.target.closest('a[data-record-open]');if(!link||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+ if(link.closest('.tv-operational-inspector'))return;
+ const register=link.closest('.decision-register');
+ if(register)operationalOrigin={actor:role,path:'moduli/attivita',target:link.getAttribute('href')};
+ else operationalOrigin=null;
+},true);
 function detailWorkspace(list,body,listPath){
+ if(operationalOrigin?.actor===role&&operationalOrigin.target==='#'+[page,section,detail].filter(Boolean).join('/')){list=suiteSpecial.get('attivita').draw();listPath=operationalOrigin.path;}
+
  const contents=document.createElement('template');
  contents.innerHTML=list;
  const path=[page,section,detail].filter(Boolean).join('/');
@@ -4288,7 +4300,7 @@ function detailWorkspace(list,body,listPath){
   if(link.getAttribute('href')==='#'+path)link.setAttribute('aria-current','page');
  }
  return `<div class="tv-operational-detail"><section class="tv-operational-list" aria-label="Elenco" data-list-path="${portalEscape(listPath)}">${contents.innerHTML}</section>
- <section class="tv-operational-inspector" aria-label="Dettaglio"><header class="tv-inspector-header"><a class="outline" href="#${portalEscape(listPath)}">Chiudi dettaglio</a></header>${body}</section></div>`;
+ <section class="tv-operational-inspector" role="region" tabindex="-1" aria-label="Dettaglio pratica"><header class="tv-inspector-header"><a class="outline" href="#${portalEscape(listPath)}">Chiudi dettaglio</a></header>${body}</section></div>`;
 }
 function peopleDetailWorkspace(){
  const draw=peoplePages[page];
@@ -4405,5 +4417,13 @@ window.TimeVisionHR={content,sidebar,controls,homeTasks,actor:()=>role,changeAct
 
 const decisionMain=document.querySelector('#app');
 if(decisionMain)new MutationObserver(changes=>{if(changes.some(change=>[...change.addedNodes].some(node=>node.nodeType===1&&(node.matches?.('.decision-register')||node.querySelector?.('.decision-register')))))updateDecisionTable();}).observe(decisionMain,{childList:true,subtree:true});
+
+let lastOperationalDetail='';
+new MutationObserver(()=>{
+ const inspector=document.querySelector('.tv-operational-inspector');
+ if(inspector&&lastOperationalDetail!==location.hash){lastOperationalDetail=location.hash;inspector.focus({preventScroll:true});}
+ if(!inspector&&lastOperationalDetail){const target=[...document.querySelectorAll('a[href]')].find(a=>a.getAttribute('href')===lastOperationalDetail);(target?.closest('.tv-record-row')||target)?.focus({preventScroll:true});lastOperationalDetail='';}
+}).observe(document.querySelector('#app'),{childList:true,subtree:true});
+document.addEventListener('keydown',event=>{if(event.key!=='Escape'||document.querySelector('dialog[open],[popover]:popover-open,.picker-overlay,.entry-overlay'))return;const close=document.querySelector('.tv-inspector-header a');if(close){event.preventDefault();close.click();}});
 
 })();
