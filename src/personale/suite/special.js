@@ -21,7 +21,7 @@ function specialMutation(command,title,fields,action,apply){
  }));
 }
 function recordLink(id,row,text){
- return `<a class="portal-inline-link" href="#moduli/${id}/${portalEscape(row.id)}">${portalEscape(text)}</a>`;
+ return `<a class="portal-inline-link" data-record-open href="#moduli/${id}/${portalEscape(row.id)}">${portalEscape(text)}</a>`;
 }
 const suiteDay='2026-11-18';
 

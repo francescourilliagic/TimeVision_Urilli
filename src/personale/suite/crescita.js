@@ -184,7 +184,7 @@ defineScreen('matrice-competenze','18','Matrice competenze',['manager','hr'],id=
  }
  return specialPanel('Persone e livelli attesi',suiteTable('Matrice competenze',['Persona','Ruolo','Competenze attese','Evidenze verificate'],allowed.map(person=>{
   const expectations=expectationsAt(person,TimeVision.today,state),verified=ownRecords('evidenze',state).filter(row=>(row.data.person||'francesco')===person.id&&row.status==='Verificata');
-  return ['<a class="portal-inline-link" href="#moduli/matrice-competenze/'+person.id+'">'+portalEscape(person.name)+'</a>',portalEscape(person.job),expectations.length||'Da configurare',verified.length];
+  return ['<a class="portal-inline-link" data-record-open href="#moduli/matrice-competenze/'+person.id+'">'+portalEscape(person.name)+'</a>',portalEscape(person.job),expectations.length||'Da configurare',verified.length];
  })),suiteLink('catalogo-competenze','Catalogo competenze'));
 });
 defineScreen('attestati','19','Registro delle certificazioni',peopleRoles,()=>{

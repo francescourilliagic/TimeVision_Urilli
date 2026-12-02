@@ -31,7 +31,7 @@ function projectSurveyWorkspace(id){
   const answers=metric??'—';
   return selected?
    `<a ${attrs} href="${route}" class="tv-project-survey-row" ${row.id===id?'aria-current="page"':''}><strong>${label}</strong><small>${marker} · ${portalDate(row.data.due)}</small></a>`:
-   `<tr ${attrs}><th scope="row"><a class="portal-inline-link" href="${route}">${label}</a></th><td>${state}</td><td>${answers}</td><td>${portalDate(row.data.due)}</td></tr>`;
+   `<tr ${attrs}><th scope="row"><a class="portal-inline-link" data-record-open href="${route}">${label}</a></th><td>${state}</td><td>${answers}</td><td>${portalDate(row.data.due)}</td></tr>`;
  }).join('');
  const filters=`<div class="portal-filters project-survey-filters"><label>Cerca sondaggio<input type="search" data-project-survey-search value="${portalEscape(projectPollFilter.search)}"></label><label>Stato<select data-project-survey-status>${[['','Tutti'],['Aperto','Aperti'],['Chiuso','Chiusi']].map(([value,label])=>`<option value="${value}" ${projectPollFilter.status===value?'selected':''}>${label}</option>`).join('')}</select></label></div>`;
  const empty='<p class="portal-empty" data-project-survey-empty hidden role="status">Nessun sondaggio corrisponde ai filtri.</p>';

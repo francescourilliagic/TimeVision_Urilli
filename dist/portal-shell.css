@@ -152,13 +152,16 @@
 .tv-org-children{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
 .tv-org-leaf{margin:12px 0 0}
 
-/* Match the full-width record highlight used in Assenze. */
-.desktop-web .tv-hr :is(.action-row,.suite-area)[href]:is(:hover,:focus-visible,[aria-current="page"]){
+/* Assenze is the baseline for record rows, including HR registers. */
+.desktop-web .tv-hr .action-row[href]:is(:hover,:focus-visible,[aria-current="page"]),
+.desktop-web .tv-record-row:is(:hover,:has(:focus-visible),:has([aria-current="page"]),.current-record){
  background:var(--soft);box-shadow:none;
 }
-.desktop-web .tv-hr .table-wrap tbody tr:has(a[href],button:not(:disabled)):is(:hover,:focus-within,:has([aria-current="page"])) > :is(th,td){
- background:var(--soft);
-}
+.desktop-web .tv-record-row{cursor:pointer}
+.desktop-web .tv-hr .tv-record-row:is(article,li),
+.desktop-web .tv-hr .tv-project-survey-row{border-radius:0}
+.desktop-web .tv-hr .tv-record-row > :is(th,td){background:transparent}
+.desktop-web .tv-hr :is(.suite-list > li,.suite-pipeline article).tv-record-row{padding-inline:10px}
 
 .desktop-web .tv-hr dialog .dialog-head .icon-button{
  width:38px;height:38px;flex:none;color:var(--text-primary);
@@ -173,5 +176,3 @@
 .desktop-web .tv-hr .tv-directory-table tbody tr:has([aria-current="page"]){background:var(--soft)}
 .desktop-web .tv-hr .tv-directory-table .desktop-record-name{width:100%;min-height:40px}
 .desktop-web .tv-hr .tv-directory-table td:last-child svg{width:16px;height:16px;color:var(--muted)}
-.tv-directory-table tbody tr{position:relative}
-.tv-directory-table .desktop-record-name::after{content:"";position:absolute;inset:0}

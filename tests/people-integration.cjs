@@ -84,6 +84,14 @@ const server=http.createServer(async (request,response)=>{
   await absenceRow.hover();
   const absenceFill=await absenceRow.evaluate(row=>getComputedStyle(row).backgroundColor);
   assert.notEqual(absenceFill,'rgba(0, 0, 0, 0)');
+  assert.match(await absenceRow.getAttribute('class'),/tv-record-row/);
+  await absenceRow.locator('td').nth(1).click();
+  await page.locator('.desktop-inspector').waitFor();
+  await page.evaluate(()=>location.hash='moduli/sondaggi');
+  const survey=page.locator('.suite-list > li.tv-record-row').first();
+  await survey.click();
+  await page.locator('.tv-operational-inspector').waitFor();
+
   await page.evaluate(()=>location.hash='persone');
   const davide=page.getByRole('row').filter({hasText:'Davide Costa'});
   await davide.hover();

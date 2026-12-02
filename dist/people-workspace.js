@@ -1997,7 +1997,7 @@ function specialMutation(command,title,fields,action,apply){
  }));
 }
 function recordLink(id,row,text){
- return `<a class="portal-inline-link" href="#moduli/${id}/${portalEscape(row.id)}">${portalEscape(text)}</a>`;
+ return `<a class="portal-inline-link" data-record-open href="#moduli/${id}/${portalEscape(row.id)}">${portalEscape(text)}</a>`;
 }
 const suiteDay='2026-11-18';
 
@@ -3273,7 +3273,7 @@ defineScreen('matrice-competenze','18','Matrice competenze',['manager','hr'],id=
  }
  return specialPanel('Persone e livelli attesi',suiteTable('Matrice competenze',['Persona','Ruolo','Competenze attese','Evidenze verificate'],allowed.map(person=>{
   const expectations=expectationsAt(person,TimeVision.today,state),verified=ownRecords('evidenze',state).filter(row=>(row.data.person||'francesco')===person.id&&row.status==='Verificata');
-  return ['<a class="portal-inline-link" href="#moduli/matrice-competenze/'+person.id+'">'+portalEscape(person.name)+'</a>',portalEscape(person.job),expectations.length||'Da configurare',verified.length];
+  return ['<a class="portal-inline-link" data-record-open href="#moduli/matrice-competenze/'+person.id+'">'+portalEscape(person.name)+'</a>',portalEscape(person.job),expectations.length||'Da configurare',verified.length];
  })),suiteLink('catalogo-competenze','Catalogo competenze'));
 });
 defineScreen('attestati','19','Registro delle certificazioni',peopleRoles,()=>{
@@ -3551,7 +3551,7 @@ function projectSurveyWorkspace(id){
   const answers=metric??'—';
   return selected?
    `<a ${attrs} href="${route}" class="tv-project-survey-row" ${row.id===id?'aria-current="page"':''}><strong>${label}</strong><small>${marker} · ${portalDate(row.data.due)}</small></a>`:
-   `<tr ${attrs}><th scope="row"><a class="portal-inline-link" href="${route}">${label}</a></th><td>${state}</td><td>${answers}</td><td>${portalDate(row.data.due)}</td></tr>`;
+   `<tr ${attrs}><th scope="row"><a class="portal-inline-link" data-record-open href="${route}">${label}</a></th><td>${state}</td><td>${answers}</td><td>${portalDate(row.data.due)}</td></tr>`;
  }).join('');
  const filters=`<div class="portal-filters project-survey-filters"><label>Cerca sondaggio<input type="search" data-project-survey-search value="${portalEscape(projectPollFilter.search)}"></label><label>Stato<select data-project-survey-status>${[['','Tutti'],['Aperto','Aperti'],['Chiuso','Chiusi']].map(([value,label])=>`<option value="${value}" ${projectPollFilter.status===value?'selected':''}>${label}</option>`).join('')}</select></label></div>`;
  const empty='<p class="portal-empty" data-project-survey-empty hidden role="status">Nessun sondaggio corrisponde ai filtri.</p>';
