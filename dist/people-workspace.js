@@ -2673,7 +2673,14 @@ function orgPublicDirectory(){
  return `<section class="panel"><div class="section-line"><h2>Directory</h2>${portalBadge(roster.length+' persone')}</div>
  <div class="portal-filters">${portalSearch('Cerca colleghi','Nome, ruolo o competenza')}
  <label>Team<select data-people-filter="team">${options('team','Tutti')}</select></label><label>Sede<select data-people-filter="location">${options('location','Tutte')}</select></label></div>
- ${portalRows(roster.map(p=>`<a class="action-row" data-people-result data-team="${portalEscape(p.team)}" data-location="${portalEscape(p.location)}" data-match="${portalEscape([p.name,p.job,p.team,p.location,...p.skills].join(' '))}" href="#persone/directory/${p.id}">${portalAvatar(p)}<span class="row-content"><strong>${portalEscape(p.name)}</strong><small>${portalEscape([p.job,p.team,p.location].join(' · '))}</small></span>${icon('chevron')}</a>`))}
+ <div class="desktop-table-scroll"><table class="desktop-record-table tv-directory-table" aria-label="Directory">
+ <thead><tr><th>Persona</th><th>Team</th><th>Sede</th><th><span class="sr-only">Dettaglio</span></th></tr></thead>
+ <tbody>${roster.map(p=>{
+  const href='#persone/directory/'+encodeURIComponent(p.id);
+  return `<tr data-people-result data-team="${portalEscape(p.team)}" data-location="${portalEscape(p.location)}" data-match="${portalEscape([p.name,p.job,p.team,p.location,...p.skills].join(' '))}">
+  <td><a class="desktop-record-name" href="${href}">${portalAvatar(p)}<span><strong>${portalEscape(p.name)}</strong><small>${portalEscape(p.job)}</small></span></a></td>
+  <td>${portalEscape(p.team)}</td><td>${portalEscape(p.location)}</td><td>${icon('chevron')}</td></tr>`;
+ }).join('')}</tbody></table></div>
  <p class="portal-empty" data-people-no-results hidden>Nessun collega corrisponde ai filtri.</p></section>`+(destinations.length?orgLinks(destinations):'');
 }
 function orgPublicPerson(raw){

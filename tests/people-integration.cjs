@@ -79,6 +79,17 @@ const server=http.createServer(async (request,response)=>{
   assert.equal(await page.locator('.tv-operational-inspector').count(),0);
   await page.evaluate(()=>location.hash='stats');
   await page.locator('#home-performance').waitFor();
+  await page.evaluate(()=>location.hash='absences');
+  const absenceRow=page.locator('.desktop-record-table tbody tr').first();
+  await absenceRow.hover();
+  const absenceFill=await absenceRow.evaluate(row=>getComputedStyle(row).backgroundColor);
+  assert.notEqual(absenceFill,'rgba(0, 0, 0, 0)');
+  await page.evaluate(()=>location.hash='persone');
+  const davide=page.getByRole('row').filter({hasText:'Davide Costa'});
+  await davide.hover();
+  assert.equal(await davide.evaluate(row=>getComputedStyle(row).backgroundColor),absenceFill);
+  await davide.click();
+  await page.locator('.tv-operational-inspector').getByRole('heading',{name:'Davide Costa'}).waitFor();
   await page.evaluate(()=>location.hash='persone/organigramma');
   await page.locator('.tv-org-children').getByRole('link',{name:/Francesco Urilli/}).click();
   await page.locator('.tv-org-ancestors').getByRole('link',{name:/Giulia Rossi/}).waitFor();

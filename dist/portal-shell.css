@@ -168,3 +168,10 @@
 .desktop-web .tv-hr dialog .dialog-head .icon-button svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round}
 .desktop-web .tv-hr dialog form>.portal-actions{justify-content:flex-end;gap:8px;margin-top:16px}
 .desktop-web .tv-hr dialog .portal-actions :is(.outline,.primary){min-height:38px;padding:8px 14px;font-size:13px;font-weight:600}
+
+.desktop-web .tv-hr .tv-directory-table{width:100%;margin:0}
+.desktop-web .tv-hr .tv-directory-table tbody tr:has([aria-current="page"]){background:var(--soft)}
+.desktop-web .tv-hr .tv-directory-table .desktop-record-name{width:100%;min-height:40px}
+.desktop-web .tv-hr .tv-directory-table td:last-child svg{width:16px;height:16px;color:var(--muted)}
+.tv-directory-table tbody tr{position:relative}
+.tv-directory-table .desktop-record-name::after{content:"";position:absolute;inset:0}
