@@ -26,6 +26,12 @@ const server=http.createServer(async (request,response)=>{
   page.setDefaultTimeout(6500);
   await page.goto(origin+'/index.html');
   await page.locator('#home-performance').waitFor();
+  const trend=page.locator('.monthly-trend');
+  assert.equal(await trend.locator('.line-axis text').last().textContent(),'100%');
+  assert.ok(Number(await trend.locator('.line-target').getAttribute('y1'))>Number(await trend.locator('.line-grid line').last().getAttribute('y1')));
+  assert.equal(await trend.locator('.line-series').count(),1);
+  assert.match(await trend.locator('.line-charge-value').textContent(),/^[\d,.]+%$/);
+  assert.equal(await trend.getByText('Unchargeable',{exact:true}).count(),0);
   const roleButton=page.locator('.tv-role .tv-select-trigger');
   await roleButton.click();
   await page.getByRole('listbox').getByRole('option',{name:'Responsabile',exact:true}).click();
