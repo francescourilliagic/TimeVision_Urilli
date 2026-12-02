@@ -2,7 +2,7 @@
 
 Riferimento all’analisi V2 consegnata, con 48 aree e 244 viste di progetto. Il catalogo del portale collega ogni area ad almeno un percorso o una vista di prova. Le 244 viste e gli UAT originali hanno un perimetro più ampio della versione locale.
 
-La navigazione principale apre direttamente i flussi nel workspace TimeVision. **Aree di lavoro** e **Cerca funzioni** raccolgono le destinazioni disponibili per ruolo. L’analisi consegnata comprende 48 aree, 244 schermate, 296 casi UAT e 18 percorsi trasversali. La raggiungibilità delle 48 aree è stata verificata in Chrome. Il collaudo dei singoli requisiti resta distinto dal controllo di navigazione.
+La navigazione principale apre direttamente i flussi nel workspace TimeVision. Il menu assegna una sede a ogni funzione per ruolo. Le schede aprono le viste all’interno della sezione e **Cerca funzioni** trova le voci già presenti nel menu. L’analisi consegnata comprende 48 aree, 244 schermate, 296 casi UAT e 18 percorsi trasversali. La raggiungibilità delle 48 aree è stata verificata in Chrome. Il collaudo dei singoli requisiti resta distinto dal controllo di navigazione.
 
 
 | Area della V2 | Disponibile nella demo | Resta da completare o validare |

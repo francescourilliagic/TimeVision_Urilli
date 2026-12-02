@@ -2,18 +2,14 @@
 .desktop-web .web-sidebar{display:flex;flex-direction:column;gap:0;background:var(--surface);border-right:1px solid var(--line);height:100dvh;overflow:hidden}
 .desktop-web .web-brand{padding-bottom:21px;flex:none}
 .desktop-web .web-sidebar nav{display:block;overflow:auto;scrollbar-width:thin;min-height:0;flex:1}
-.desktop-web .web-sidebar a:not(.web-brand),.desktop-web .tv-domains summary{
+.desktop-web .web-sidebar a:not(.web-brand){
  display:flex;align-items:center;gap:11px;min-height:37px;padding:8px 12px;margin:1px 0;border-radius:8px;color:var(--text-primary);text-decoration:none;font-size:calc(13px * var(--ui-scale,1));line-height:1.3;font-weight:500;cursor:pointer
 }
-.desktop-web .web-sidebar nav a:hover,.desktop-web .tv-domains summary:hover,.web-sidebar-bottom a:hover{background:var(--surface-secondary)}
+.desktop-web .web-sidebar nav a:hover,.web-sidebar-bottom a:hover{background:var(--surface-secondary)}
 .desktop-web .web-sidebar a.selected{background:var(--soft);color:var(--pink);font-weight:650}
 .tv-rail-group{margin:11px 0 9px}
 .tv-rail-group p{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.025em;margin:0 12px 4px}
-.tv-domains{margin-top:11px;border-top:1px solid var(--line);padding-top:9px}
-.tv-domains summary{list-style:none}.tv-domains summary::-webkit-details-marker{display:none}
-.tv-domains summary svg:last-child{width:12px;margin-left:auto}.tv-domains[open] summary svg:last-child{transform:rotate(90deg)}
-.web-sidebar nav svg,.tv-home-tasks svg,.tv-domain-row svg,.tv-bell svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
-.desktop-web .web-sidebar .tv-domains a{padding-left:21px}
+.web-sidebar nav svg,.tv-home-tasks svg,.tv-bell svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
 .desktop-web .web-sidebar-bottom{margin:8px 0 0;flex:none;position:static;display:block}
 .desktop-web .web-account{display:flex;align-items:center;color:inherit;text-decoration:none}
 .tv-role{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}

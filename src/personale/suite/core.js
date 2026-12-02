@@ -197,8 +197,7 @@ function transitionFlowRecord(module,rowId,revision,transition,form){
 const suiteLink=(id,label)=>`<a class="text-link" href="#moduli/${id}">${label} ${icon('arrow')}</a>`;
 const suiteButton=(label,attr,style='outline')=>`<button type="button" class="${style}" ${attr}>${label}</button>`;
 function suiteNoAccess(){
- return `${heading('Accesso limitato','Questa pagina appartiene a un altro contesto demo.')}<section class="panel portal-detail"><h2>Moduli disponibili</h2><p>Consulta le sezioni assegnate a ${suiteRoles[role]}.</p>${suiteLink('','Apri i moduli')}</section>`;
-}
-function catalogCards(areas){
- return areas.map(area=>`<a class="suite-area" href="${area.href}" data-area-id="${area.id}" data-suite-match="${portalEscape(area.title+' '+area.summary)}"><strong>${portalEscape(area.title)}</strong><span>${portalEscape(area.summary)}</span>${icon('chevron')}</a>`).join('');
+ const home=role==='employee'?'stats':role==='casekeeper'?'moduli/canale':'home';
+ return heading('Accesso limitato','Questa pagina appartiene a un altro contesto demo.')+
+  '<p><a class="outline" href="#'+home+'">Torna alla vista di lavoro</a></p>';
 }

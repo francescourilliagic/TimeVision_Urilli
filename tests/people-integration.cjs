@@ -12,7 +12,13 @@ const server=http.createServer(async (request,response)=>{
   const file=path.resolve(root,'.'+decodeURIComponent(filename));
   if(!file.startsWith(root+path.sep))throw Error('Invalid path');
   response.setHeader('Content-Type',types[path.extname(file)]||'application/octet-stream');
-  response.end(await fs.readFile(file));
+  const source=await fs.readFile(file);
+  if(path.basename(file)==='people-workspace.js'){
+   // Expose the entitlement registry in the test server only.
+   const audit='window.navigationAudit=()=>[...new Set([...suiteWorkflows.values(),...suiteSpecial.values()].filter(module=>canViewModule(module)).map(module=>canonicalMenuPath("moduli/"+module.id)))];';
+   return response.end(source.toString().replace(/\}\)\(\);\s*$/,audit+'})();'));
+  }
+  response.end(source);
  }catch{response.statusCode=404;response.end();}
 });
 
@@ -22,7 +28,7 @@ const server=http.createServer(async (request,response)=>{
  const browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome',headless:true});
  try{
   const page=await browser.newPage({viewport:{width:1440,height:900}});
-  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  const errors=[];page.on('pageerror',error=>{errors.push(error.message);console.error(error.stack);});
   page.setDefaultTimeout(6500);
   await page.goto(origin+'/index.html');
   await page.locator('#home-performance').waitFor();
@@ -171,33 +177,57 @@ const server=http.createServer(async (request,response)=>{
    assert.deepEqual(edges,[1,1,absenceFill],actor+' '+module);
   }
   await page.getByRole('link',{name:'Cerca funzioni',exact:true}).click();
-  const areas=new Map();
   const stamp=await page.evaluate(()=>performance.timeOrigin);
+  let checked=0;
   for(const actor of roles){
    await page.selectOption('#role',actor);
-   await page.locator('.suite-catalog').waitFor();
-   for(const row of await page.locator('[data-area-id]').evaluateAll(nodes=>nodes.map(n=>[n.dataset.areaId,n.hash])))if(!areas.has(row[0]))areas.set(row[0],{actor,hash:row[1]});
+   const audit=await page.evaluate(()=>{
+    const rail='#tv-navigation nav a, #tv-navigation .web-account[href]';
+    const links=[...document.querySelectorAll(rail)];
+    const sidebarPaths=links.map(link=>link.hash);
+    const seen=new Set(),duplicates=[],restricted=[],unselected=[];
+    const destinations=new Set();
+    for(const hash of sidebarPaths){
+     if(seen.has(hash))duplicates.push(hash);
+     seen.add(hash);
+     const anchor=[...document.querySelectorAll(rail)].find(link=>link.hash===hash);
+     anchor.click();
+     if(!document.querySelector('#content h1')||document.querySelector('#content h1').textContent==='Accesso limitato')restricted.push(hash);
+     if(!document.querySelector('#tv-navigation a[aria-current="page"]'))unselected.push(hash);
+     const tabs=[...document.querySelectorAll('.tv-contextual-tabs a')].map(tab=>tab.hash);
+     for(const tab of tabs.length?tabs:[hash]){
+      if(destinations.has(tab))duplicates.push(tab);
+      destinations.add(tab);
+      if(tabs.length){
+       [...document.querySelectorAll('.tv-contextual-tabs a')].find(link=>link.hash===tab).click();
+       if(!document.querySelector('#content h1')||document.querySelector('#content h1').textContent==='Accesso limitato')restricted.push(tab);
+       if(document.querySelector('.tv-contextual-tabs a[aria-current="page"]')?.hash!==tab)unselected.push(tab);
+      }
+     }
+    }
+    const alerts=document.querySelector('#web-topbar a[href="#moduli/notifiche"]');
+    if(alerts)destinations.add(alerts.hash);
+    const missing=window.navigationAudit().filter(route=>!destinations.has('#'+route));
+    return {duplicates,restricted,unselected,missing,count:destinations.size};
+   });
+   assert.deepEqual(audit.duplicates,[],actor+' duplicate routes');
+   assert.deepEqual(audit.restricted,[],actor+' unavailable routes');
+   assert.deepEqual(audit.unselected,[],actor+' unselected routes');
+   assert.deepEqual(audit.missing,[],actor+' missing capabilities');
+   assert.equal(await page.locator('#tv-navigation .tv-domains').count(),0);
+   checked+=audit.count;
   }
-  assert.ok(areas.size>35);
-  assert.equal(areas.has('07'),false,'Timesheet has a single menu entry');
+  console.log('Menu: '+roles.length+' ruoli, '+checked+' destinazioni verificate.');
+  assert.equal(await page.evaluate(()=>performance.timeOrigin),stamp);
   await page.selectOption('#role','employee');
   await page.locator('#tv-navigation').getByRole('link',{name:'Timesheet',exact:true}).click();
   assert.equal(await page.locator('#tv-navigation a[href="#timesheet"]').count(),1);
-  assert.equal(await page.getByRole('navigation',{name:'Funzioni collegate'}).count(),0);
+  await page.locator('#tv-navigation').getByRole('link',{name:'Le mie richieste di acquisto',exact:true}).click();
+  await page.getByRole('heading',{name:'Le mie richieste di acquisto',exact:true}).waitFor();
   await page.locator('#tv-navigation').getByRole('link',{name:'Assenze',exact:true}).click();
-  await page.getByRole('navigation',{name:'Viste della sezione'}).getByRole('link',{name:'Saldi e movimenti'}).click();
+  await page.getByRole('navigation',{name:'Viste della sezione'}).getByRole('link',{name:'Saldi ferie, permessi e banca ore'}).click();
   await page.getByRole('heading',{name:'Saldi ferie, permessi e banca ore',exact:true}).first().waitFor();
   assert.equal(await page.locator('#tv-navigation a[href="#absences"]').getAttribute('aria-current'),'page');
-  for(const {actor,hash} of areas.values()){
-   await page.selectOption('#role',actor);
-   await page.evaluate(hash=>{location.hash=hash},hash);
-   await page.waitForFunction(hash=>location.hash===hash||['#home','#profilo','#spese','#commesse','#assenze'].includes(hash),hash);
-   await page.waitForTimeout(25);
-   assert.equal(await page.getByRole('heading',{name:'Accesso limitato'}).count(),0,actor+' '+hash);
-   assert.ok(await page.locator('#content h1').count(),hash);
-   assert.equal(await page.locator('#tv-navigation').count(),1);
-  }
-  assert.equal(await page.evaluate(()=>performance.timeOrigin),stamp);
   await page.getByRole('link',{name:'Cerca funzioni',exact:true}).click();
   await page.selectOption('#role','hr');
   await page.locator('#suite-area-search').fill('recruiting');
@@ -263,6 +293,6 @@ const server=http.createServer(async (request,response)=>{
    }
   }
   assert.deepEqual(errors,[]);
-  console.log('OK: cartella originale, collegamento ai 48 moduli, dati condivisi, approvazione e classificazione Timesheet, link al giorno.');
+  console.log('OK: menu, dati condivisi, approvazione, classificazione Timesheet e link al giorno.');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>server.close());

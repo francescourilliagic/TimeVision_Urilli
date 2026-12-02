@@ -56,7 +56,7 @@ if(!root)throw Error('Indicare l’indirizzo del server di test');
    await p.locator('[data-booking-create]').click();
    const f=p.locator('#people-dialog');
    await f.locator('[name=space]').selectOption('roma-atlas');
-   await f.locator('[name=date]').fill('2027-11-16');
+   await f.locator('[name=date]').evaluate(input=>{input.value='2027-11-16';input.dispatchEvent(new Event('input',{bubbles:true}));});
    await f.locator('[name=start]').fill('10:00');await f.locator('[name=end]').fill('11:00');
    return f;
   }

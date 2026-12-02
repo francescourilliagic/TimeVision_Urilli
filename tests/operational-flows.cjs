@@ -76,6 +76,11 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
   await confirm('Registra ricezione',{received:4,deliveryRef:'CONSEGNA-B',date:'2026-11-19'});
   await has('.suite-detail-grid',/Residuo 0/);
   assert.equal(await page.getByRole('button',{name:'Registra ordine demo',exact:true}).count(),0);
+  await open('#moduli/acquisti');
+  await page.getByRole('button',{name:'Ordini',exact:true}).click();
+  await page.locator('[data-suite-row]').filter({hasText:'Notebook laboratorio'}).waitFor();
+  await page.getByRole('button',{name:'Ricezioni',exact:true}).click();
+  await page.locator('[data-suite-row]').filter({hasText:'Notebook laboratorio'}).waitFor();
   checks.push('E2E-17 ordine unico, due consegne e residuo verificato');
 
   const vacancy=await create('recruiter','recruiting',{title:'Ada Fixture',vacancy:'Consulente junior',source:'Pipeline demo'});

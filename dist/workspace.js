@@ -75,7 +75,7 @@ render=function(){
  $('#web-topbar').insertAdjacentHTML('afterbegin','<button type="button" class="tv-menu-toggle icon-btn" aria-label="Apri navigazione" aria-controls="tv-navigation" aria-expanded="false">'+icon('menu')+'</button>');
  document.documentElement.classList.remove('tv-menu-open');
  const scroller=$('.screen');scroller.id='content';
- if(view!=='personale'&&screen==='main')scroller.insertAdjacentHTML('afterbegin',TimeVisionHR.contextualTabs(route));
+ if(view!=='personale'&&(screen==='main'||screen==='permissions'))scroller.insertAdjacentHTML('afterbegin',TimeVisionHR.contextualTabs(route));
  if(view==='timesheet'&&screen==='main')document.querySelector('.web-period>.row')?.insertAdjacentHTML('beforeend','<button class="text-btn" data-action="timesheet-today">Oggi</button>');
  if(location.hash.slice(1)!==route&&!webHistoryPopping)history.pushState({route},'','#'+route);
  if(view==='timesheet'&&returnToPeriod){$('.web-heading')?.insertAdjacentHTML('beforebegin','<button class="period-return" data-action="period-return">'+icon('left')+' Torna al controllo quindicina</button>');}

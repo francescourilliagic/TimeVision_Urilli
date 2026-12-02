@@ -35,10 +35,9 @@ defineScreen('attivita','04','Da fare e decisioni',staff,()=>{
  const state=readSuite();
  const queue=[...suiteWorkflows.values()].flatMap(module=>ownRecords(module.id,state).filter(row=>
   row.status!=='Bozza'&&module.steps.some(action=>canAct(module,row,action))).map(row=>[module,row]));
- const approvals=role==='manager'?TimeVision.reviewRequests().filter(row=>row.status==='In approvazione'):[];
- return specialPanel('Attività disponibili',suiteMetrics([['Pratiche con azioni',queue.length],['Approvazioni TimeVision',approvals.length]])+
-  suiteList([...approvals.map(row=>`<a class="portal-inline-link" href="#approvazioni/${row.kind}/${portalEscape(row.id)}">${portalEscape(row.type+' · '+row.summary)}</a>`),
-   ...queue.map(([module,row])=>recordLink(module.id,row,module.title+' · '+flowTitle(module,row)))]));
+ return specialPanel('Attività disponibili',queue.length?
+  suiteList(queue.map(([module,row])=>recordLink(module.id,row,module.title+' · '+flowTitle(module,row)))):
+  portalEmpty('Nessuna pratica richiede un’azione.'));
 });
 defineScreen('calendario-team','08','Disponibilità del team',['manager','hr','facilities'],()=>{
  const absences=TimeVision.snapshot().absences.filter(item=>item.status==='Approvata');

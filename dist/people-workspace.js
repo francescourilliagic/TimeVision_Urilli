@@ -1364,10 +1364,9 @@ function transitionFlowRecord(module,rowId,revision,transition,form){
 const suiteLink=(id,label)=>`<a class="text-link" href="#moduli/${id}">${label} ${icon('arrow')}</a>`;
 const suiteButton=(label,attr,style='outline')=>`<button type="button" class="${style}" ${attr}>${label}</button>`;
 function suiteNoAccess(){
- return `${heading('Accesso limitato','Questa pagina appartiene a un altro contesto demo.')}<section class="panel portal-detail"><h2>Moduli disponibili</h2><p>Consulta le sezioni assegnate a ${suiteRoles[role]}.</p>${suiteLink('','Apri i moduli')}</section>`;
-}
-function catalogCards(areas){
- return areas.map(area=>`<a class="suite-area" href="${area.href}" data-area-id="${area.id}" data-suite-match="${portalEscape(area.title+' '+area.summary)}"><strong>${portalEscape(area.title)}</strong><span>${portalEscape(area.summary)}</span>${icon('chevron')}</a>`).join('');
+ const home=role==='employee'?'stats':role==='casekeeper'?'moduli/canale':'home';
+ return heading('Accesso limitato','Questa pagina appartiene a un altro contesto demo.')+
+  '<p><a class="outline" href="#'+home+'">Torna alla vista di lavoro</a></p>';
 }
 
 // suite/people-flows
@@ -2011,10 +2010,9 @@ defineScreen('attivita','04','Da fare e decisioni',staff,()=>{
  const state=readSuite();
  const queue=[...suiteWorkflows.values()].flatMap(module=>ownRecords(module.id,state).filter(row=>
   row.status!=='Bozza'&&module.steps.some(action=>canAct(module,row,action))).map(row=>[module,row]));
- const approvals=role==='manager'?TimeVision.reviewRequests().filter(row=>row.status==='In approvazione'):[];
- return specialPanel('Attività disponibili',suiteMetrics([['Pratiche con azioni',queue.length],['Approvazioni TimeVision',approvals.length]])+
-  suiteList([...approvals.map(row=>`<a class="portal-inline-link" href="#approvazioni/${row.kind}/${portalEscape(row.id)}">${portalEscape(row.type+' · '+row.summary)}</a>`),
-   ...queue.map(([module,row])=>recordLink(module.id,row,module.title+' · '+flowTitle(module,row)))]));
+ return specialPanel('Attività disponibili',queue.length?
+  suiteList(queue.map(([module,row])=>recordLink(module.id,row,module.title+' · '+flowTitle(module,row)))):
+  portalEmpty('Nessuna pratica richiede un’azione.'));
 });
 defineScreen('calendario-team','08','Disponibilità del team',['manager','hr','facilities'],()=>{
  const absences=TimeVision.snapshot().absences.filter(item=>item.status==='Approvata');
@@ -3354,32 +3352,26 @@ function resolveSuiteArea(area){
  return alternative?{...area,href:'#moduli/'+alternative[0]}:null;
 }
 function suiteCatalog(){
- const areas=suiteAreas.map(resolveSuiteArea).filter(area=>area&&!(role==='employee'&&employeeOwner(area.href.slice(1))));
- const priority={hr:['hr','crescita'],recruiter:['hr'],finance:['finance','analisi'],procurement:['finance'],it:['it','admin'],
-  admin:['admin'],director:['analisi','finance'],facilities:['azienda','lavoro'],project:['lavoro','finance'],tutor:['hr'],
-  manager:['lavoro','personale'],casekeeper:['riservato'],prehire:['hr']}[role]||[];
- const groups=[...new Set([...priority,...Object.keys(suiteGroups)])];
- return `${heading('Cerca funzioni','Funzioni disponibili per la vista '+suiteRoles[role]+'.')}
- <div class="suite-searchbar"><label>Cerca un modulo <input id="suite-area-search" type="search" placeholder="Per esempio onboarding"></label></div>
- <div class="suite-catalog">${groups.map(key=>{
-  const title=suiteGroups[key],entries=areas.filter(item=>item.group===key);
-  return entries.length?`<section class="panel suite-area-group"><h2>${title}</h2><div class="suite-areas">${catalogCards(entries)}</div></section>`:'';
- }).join('')}</div><p class="portal-empty" id="suite-catalog-empty" hidden>Nessun modulo corrisponde alla ricerca.</p>`;
+ const results=availableWorkspaces().flatMap(item=>item.paths.map(route=>{
+  const label=routeLabel(route),name=item.paths.length===1?item.label:label;
+  const section=item.paths.length===1?'':item.label;
+  const match=[name,label,section].join(' ');
+  return `<a class="suite-area" hidden href="#${route}" data-suite-match="${portalEscape(match)}"><strong>${portalEscape(name)}</strong>${section?'<span>'+portalEscape(section)+'</span>':''}${icon('chevron')}</a>`;
+ }));
+ return `${heading('Cerca funzioni')}
+ <div class="suite-searchbar"><label>Cerca una funzione<input id="suite-area-search" type="search" placeholder="Per esempio onboarding"></label></div>
+ <div class="suite-catalog suite-areas">${results.join('')}</div>
+ <p class="portal-empty" id="suite-catalog-empty" hidden>Nessuna funzione corrisponde alla ricerca.</p>`;
 }
 document.addEventListener('input',event=>{
  if(event.target.id==='suite-area-search'){
   const words=terms(event.target.value);
-  let shown=0;
-  for(const group of document.querySelectorAll('.suite-area-group')){
-   let count=0;
-   for(const link of group.querySelectorAll('.suite-area')){
-    const value=terms(link.dataset.suiteMatch).join(' ');
-    link.hidden=!words.every(word=>value.includes(word));
-    if(!link.hidden)count++;
-   }
-   group.hidden=count===0;shown+=count;
+  const links=[...document.querySelectorAll('.suite-area[data-suite-match]')];
+  for(const link of links){
+   const value=terms(link.dataset.suiteMatch).join(' ');
+   link.hidden=!words.length||!words.every(word=>value.includes(word));
   }
-  document.querySelector('#suite-catalog-empty').hidden=shown>0;
+  document.querySelector('#suite-catalog-empty').hidden=!words.length||links.some(link=>!link.hidden);
  }
  if(event.target.id==='suite-list-search')filterWorkflowList();
 });
@@ -3446,25 +3438,49 @@ function flowList(module,records){
  }
  return (module.summary?.(records)||'')+specialPanel(module.layout==='pipeline'?'Pipeline':module.title,tools+contents+`<p class="portal-empty" id="suite-list-empty" ${records.length&&!records.some(visible)?'':'hidden'}>Nessuna pratica corrisponde ai filtri.</p>`,create);
 }
+const procurementViews=[
+ ['richieste','Richieste',row=>!row.data.order],
+ ['ordini','Ordini',row=>!!row.data.order],
+ ['ricezioni','Ricezioni',row=>row.data.order&&['Ordinata in demo','Ricevuta parziale','Ricevuta completa'].includes(row.status)]
+];
+let procurementView='richieste';
+function procurementRegister(records,current){
+ const view=procurementViews.find(([id])=>id===procurementView);
+ const tabs=`<div class="filterbar" aria-label="Viste acquisti">${procurementViews.map(([id,label])=>
+  `<button type="button" aria-pressed="${id===procurementView}" data-procurement-view="${id}">${label}</button>`).join('')}</div>`;
+ return tabs+flowList(suiteWorkflows.get('acquisti'),records.filter(row=>row===current||view[2](row)));
+}
+document.addEventListener('click',event=>{
+ const tab=event.target.closest('[data-procurement-view]');
+ if(!tab||role!=='procurement'||page!=='moduli'||section!=='acquisti')return;
+ procurementView=tab.dataset.procurementView;
+ moduleFilters.delete(role+'/acquisti');
+ if(detail)location.hash='moduli/acquisti';
+ else{
+  render();
+  document.querySelector('[data-procurement-view="'+procurementView+'"]')?.focus();
+ }
+});
 function suitePage(id,rowId){
  if(!id)return suiteCatalog();
  const module=findSuiteModule(id);
  if(!canViewModule(module))return suiteNoAccess();
- const group=suiteAreas.find(area=>area.id===module.area)?.group;
  const listPath='moduli/'+id;
- const tabs=group&&!(role==='employee'&&employeeOwner(listPath))?operationalTabs(listPath,group):'';
  let body;
  if(suiteWorkflows.has(id)){
   const records=ownRecords(id).filter(row=>canSeeRecord(module,row));
-  const list=flowList(module,records);
   const current=records.find(row=>row.id===rowId);
+  const list=role==='procurement'&&id==='acquisti'?procurementRegister(records,current):flowList(module,records);
   body=rowId?(current?detailWorkspace(list,flowDetail(module,current),listPath):suiteNoAccess()):list;
  }else{
   const result=module.draw(rowId);
   const detailScreens=['matrice-competenze','esecuzioni','sondaggi','report','articoli','import','canale','dati-personalizzati','rapporto','struttura','regole-professionali'];
   body=rowId&&detailScreens.includes(id)?detailWorkspace(module.draw(''),result,listPath):result;
  }
- return heading(module.title,module.description||'')+tabs+`<div class="suite-content">${body}</div>`;
+ const myPurchases=id==='acquisti'&&role==='employee';
+ const title=myPurchases?'Le mie richieste di acquisto':module.title;
+ const description=myPurchases?'Invia una richiesta e segui lo stato.':module.description||'';
+ return heading(title,description)+`<div class="suite-content">${body}</div>`;
 }
 document.addEventListener('click',event=>{
  const control=event.target.closest('[data-suite-create],[data-suite-edit],[data-suite-transition],[data-suite-command]');
@@ -3496,24 +3512,18 @@ document.addEventListener('click',event=>{
    'Conferma',form=>transitionFlowRecord(module,row.id,row.revision,transition,form));
  }
 });
-const workspaceModules={
- hr:['ingressi','uscite','organico','performance','cicli-retributivi'],finance:['revisioni-spese','costi','transazioni','tesoreria','variabili'],
- it:['inventario','applicazioni','software','uscite'],admin:['permessi','import','workflow','audit','piattaforma'],
- recruiter:['recruiting','organico','posizioni'],procurement:['acquisti'],director:['organico','revisioni','costi','tesoreria'],
- project:['assegnazioni','vendite'],facilities:['turni','calendario-team'],tutor:['ingressi','esecuzioni']
-};
 function workspaceHome(){
  if(role==='prehire')return `${heading('Benvenuto in AGIC','Contesto preassunto · dati dimostrativi')}${suiteSpecial.get('preboarding').draw()}`;
  if(role==='casekeeper')return `${heading('Canale dedicato','Contesto gestore · simulazione')}${suiteSpecial.get('canale').draw()}`;
- const state=readSuite(),modules=(workspaceModules[role]||[]).map(findSuiteModule).filter(module=>canViewModule(module));
+ const state=readSuite(),modules=availableWorkspaces().flatMap(item=>item.paths)
+  .filter(path=>path.startsWith('moduli/')).map(path=>findSuiteModule(path.split('/')[1])).filter(module=>module?.steps&&canViewModule(module));
  const titles={hr:'Gestione persone',finance:'Gestione economica',it:'Servizi IT',admin:'Amministrazione della piattaforma',
   recruiter:'Selezione e posizioni',procurement:'Acquisti',director:'Controllo e decisioni',project:'Commesse e opportunità',facilities:'Sedi e copertura',tutor:'Percorsi assegnati'};
  const queues=modules.flatMap(module=>module.steps?ownRecords(module.id,state)
   .filter(row=>module.steps.some(action=>canAct(module,row,action))).map(row=>[module,row]):[]);
  return `${heading(titles[role]||suiteRoles[role],'Contesto '+suiteRoles[role]+' · Dati dimostrativi')}
- <div class="suite-content suite-home">${specialPanel('Azioni disponibili',suiteMetrics([['Pratiche su cui puoi agire',queues.length]])+
-  suiteList(queues.slice(0,8).map(([module,row])=>recordLink(module.id,row,module.title+' · '+flowTitle(module,row)))))}
- ${specialPanel('Strumenti del contesto',suiteList([...modules.map(module=>suiteLink(module.id,module.title)),...(role==='it'?['<a class="text-link" href="#servizi/ticket">Assistenza interna →</a>']:[])]))}</div>`;
+ <div class="suite-content">${specialPanel('Pratiche da gestire',queues.length?
+  suiteList(queues.slice(0,8).map(([module,row])=>recordLink(module.id,row,module.title+' · '+flowTitle(module,row)))):portalEmpty('Nessuna pratica richiede un’azione.'))}</div>`;
 }
 peoplePages.moduli=suitePage;
 
@@ -3621,6 +3631,144 @@ function projectTrainingWorkspace(tab){
  return specialPanel('Persone assegnate',rows.length?suiteTable('Sviluppo delle persone assegnate',headers,rows):portalEmpty('Nessuna certificazione registrata per le persone assegnate.'));
 }
 
+// navigation
+/* Each role gives every destination one home in the sidebar and section tabs. */
+const nativeAliases={home:'stats',spese:'expenses',assenze:'absences',commesse:'permissions',profilo:'profile',impostazioni:'settings',supporto:'support'};
+const nativeLabels={
+ stats:'Home',home:'Home',timesheet:'Timesheet',presenze:'Presenze',expenses:'Note spese',absences:'Richieste',permissions:'Abilitazioni commesse',
+ profile:'Profilo',approvazioni:'Richieste TimeVision','persone/directory':'Directory','persone/organigramma':'Organigramma',
+ 'persone/onboarding':'Onboarding','persone/community':'Community','documenti/personali':'Personali','documenti/aziendali':'Aziendali',
+ 'documenti/cedolini':'Cedolini','crescita/formazione':'Formazione','crescita/certificazioni':'Certificazioni',
+ 'crescita/competenze':'Competenze','crescita/obiettivi':'Obiettivi','crescita/incontri':'Incontri 1:1',
+ 'servizi/ticket':'Ticket','servizi/dotazioni':'Dotazioni','servizi/spazi':'Sale e scrivanie','area/crescita':'Sviluppo e formazione'
+};
+const conciseLabels={
+ attivita:'Da fare',esecuzioni:'Processi assegnati',acquisti:'Richieste e ordini',firme:'Firme',articoli:'Procedure',assistente:'Cerca nelle procedure',
+ recruiting:'Recruiting e ATS',organico:'Piano assunzioni',performance:'Cicli di valutazione',attestati:'Certificazioni',inventario:'Inventario',
+ assegnazioni:'Assegnazioni di commessa',revisioni:'Revisioni salariali',configurabili:'Campi e schemi','dati-personalizzati':'Dati personalizzati',
+ transazioni:'Transazioni',variabili:'Variabili paghe',redazione:'Redazione procedure',bacheca:'Bacheca',
+ kudos:'Riconoscimenti',report:'Report',applicazioni:'Applicazioni e accessi',software:'Software e licenze'
+};
+const modulePath=id=>'moduli/'+id;
+function workspace(label,icon,paths,landing=paths[0]){
+ return {label,icon,paths,landing};
+}
+const modules=(...ids)=>ids.map(modulePath);
+const workModules=(label,icon,...ids)=>workspace(label,icon,modules(...ids));
+const peopleDirectory=workspace('Persone','users',['persone/directory','persone/organigramma'],'persone');
+const personalReports=workModules('Report personali','growth','report');
+const workQueue=workModules('Da fare','checklist','attivita','esecuzioni');
+const communityWorkspace=workModules('Bacheca e procedure','book','bacheca','kudos','articoli','assistente');
+const roleNavigation={
+ employee:[
+  ['Il mio lavoro',
+   workspace('Timesheet','clock',['timesheet']),
+   workspace('Presenze','check',['presenze',...modules('turni','cambi-turno','rettifiche-presenza')]),
+   workspace('Spese','receipt',['expenses',...modules('revisioni-spese','carte')]),
+   workspace('Assenze','calendar',['absences',...modules('saldi','variazioni-assenze')]),
+   workspace('Abilitazioni commesse','briefcase',['permissions']),
+   workModules('Le mie richieste di acquisto','briefcase','acquisti'),workQueue,personalReports],
+  ['In azienda',
+   workspace('Persone','users',[...peopleDirectory.paths,'persone/onboarding',...modules('ingressi'),'persone/community',...modules('bacheca','kudos')],'persone'),
+   workspace('Documenti','file',['documenti/personali','documenti/aziendali','documenti/cedolini',...modules('firme')],'documenti'),
+   workspace('Crescita','growth',['crescita/formazione','crescita/certificazioni','crescita/competenze','crescita/obiettivi','crescita/incontri',...modules('richieste-formazione','evidenze','performance','feedback','sondaggi')],'crescita'),
+   workspace('Servizi','help',['servizi/ticket','servizi/dotazioni','servizi/spazi',...modules('applicazioni','articoli','assistente')],'servizi'),
+   workModules('Canale riservato','file','canale')]
+ ],
+ manager:[
+  ['Responsabilità',
+   workspace('Approvazioni','checklist',['approvazioni',...modules('attivita','deleghe','esecuzioni','acquisti','firme')]),
+   workModules('Il mio team','users','calendario-team','rettifiche-presenza','turni','cambi-turno','variazioni-assenze','saldi','assegnazioni'),
+   workModules('Sviluppo del team','growth','performance','matrice-competenze','catalogo-competenze','evidenze','richieste-formazione','attestati','obiettivi-team','feedback','sondaggi'),
+   workModules('Organico e ruoli','users','organico','posizioni','albero-professionale','regole-professionali','revisioni'),
+   workModules('Report','growth','report')],
+  ['In azienda',peopleDirectory,workspace('Servizi IT','help',['servizi/ticket',modulePath('applicazioni')]),communityWorkspace]
+ ],
+ prehire:[['',workspace('Il mio ingresso','users',['home',modulePath('ingressi')])]],
+ tutor:[['Operatività',workModules('Onboarding assegnati','users','ingressi','esecuzioni','attivita')],
+  ['In azienda',peopleDirectory,communityWorkspace,workModules('Sondaggi','growth','sondaggi')]],
+ project:[['Operatività',workModules('Commesse e assegnazioni','briefcase','assegnazioni'),
+  workspace('Sviluppo e formazione','growth',['area/crescita']),workModules('Opportunità','growth','vendite'),workQueue],
+  ['In azienda',peopleDirectory,communityWorkspace]],
+ recruiter:[['Selezione',workModules('Recruiting','users','recruiting','posizioni','albero-professionale','regole-professionali'),
+  workModules('Piano assunzioni','users','organico'),workQueue],['In azienda',peopleDirectory,communityWorkspace]],
+ hr:[['Gestione HR',
+  workspace('Anagrafiche','users',[...peopleDirectory.paths,...modules('rapporto','rettifiche','struttura','posizioni','albero-professionale','regole-professionali','configurabili','dati-personalizzati')]),
+  workModules('Ciclo di vita','users','ingressi','uscite','recruiting','organico'),
+  workModules('Organizzazione del lavoro','calendar','calendario-team','turni','cambi-turno','rettifiche-presenza','variazioni-assenze','saldi'),
+  workModules('Sviluppo','growth','performance','matrice-competenze','catalogo-competenze','evidenze','richieste-formazione','attestati','obiettivi-team','sondaggi'),
+  workModules('Documenti e firme','file','firme'),
+  workModules('Paghe e retribuzioni','receipt','variabili','cicli-retributivi','revisioni','incentivi','benefit'),
+  workModules('Processi e attività','checklist','attivita','deleghe','esecuzioni','workflow'),workModules('Report','growth','report')],
+  ['In azienda',workModules('Bacheca e procedure','book','bacheca','kudos','articoli','redazione','assistente')]],
+ finance:[['Gestione economica',
+  workModules('Spese e carte','receipt','revisioni-spese','carte','transazioni'),
+  workModules('Paghe','file','variabili','incentivi'),workModules('Tesoreria','receipt','tesoreria'),
+  workModules('Controllo di gestione','growth','costi','report','organico','assegnazioni'),
+  workModules('Acquisti e vendite','briefcase','acquisti','vendite','software'),workQueue],['In azienda',peopleDirectory,communityWorkspace]],
+ procurement:[['Operatività',workModules('Acquisti','briefcase','acquisti'),workQueue],['In azienda',peopleDirectory,communityWorkspace]],
+ it:[['Operatività',workspace('Ticket','help',['servizi/ticket']),workModules('Inventario e dotazioni','briefcase','inventario'),
+  workModules('Applicazioni e accessi','briefcase','applicazioni'),workModules('Licenze','file','software'),
+  workModules('Attività IT','checklist','attivita','ingressi','uscite','esecuzioni'),workModules('Automazioni e dati','settings','workflow','import')],
+  ['In azienda',peopleDirectory,workModules('Bacheca e procedure','book','bacheca','kudos','articoli','redazione','assistente'),workModules('Sondaggi','growth','sondaggi')]],
+ facilities:[['Operatività',workspace('Spazi e prenotazioni','calendar',['servizi/spazi']),
+  workModules('Turni e copertura','clock','turni','calendario-team'),workQueue],['In azienda',peopleDirectory,communityWorkspace]],
+ director:[['Direzione',workModules('Decisioni','checklist','attivita','organico','revisioni','cicli-retributivi','tesoreria','esecuzioni'),
+  workModules('Cruscotti','growth','report','costi','obiettivi-team','vendite'),workModules('Ruoli e posizioni','users','posizioni','albero-professionale','regole-professionali')],
+  ['In azienda',peopleDirectory,communityWorkspace]],
+ admin:[['Amministrazione',
+  workModules('Accessi e audit','settings','permessi','audit','deleghe'),
+  workModules('Workflow','checklist','workflow','esecuzioni','attivita'),
+  workModules('Dati e integrazioni','briefcase','import','configurabili','dati-personalizzati','migrazione-campi'),
+  workModules('Configurazione','settings','piattaforma','escalation')],
+  ['In azienda',peopleDirectory,workModules('Bacheca e procedure','book','bacheca','kudos','articoli','redazione','assistente')]],
+ casekeeper:[['',workModules('Pratiche riservate','file','canale')]]
+};
+const employeeProfile=workspace('Profilo e benefit','users',['profile',...modules('dati-personali','rapporto','rettifiche','benefit')]);
+
+function routeLabel(path){
+ const [base,id]=path.split('/');
+ if(base==='moduli')return conciseLabels[id]||findSuiteModule(id)?.title||id;
+ return nativeLabels[path]||path;
+}
+function canonicalMenuPath(path,actor=role){
+ const [base,...rest]=path.split('/');
+ if(base==='home')return actor==='employee'?'stats':actor==='casekeeper'?'moduli/canale':path;
+ if(actor==='prehire'&&path==='moduli/preboarding')return 'home';
+ if(actor==='project'&&(path==='moduli/sondaggi'||path.startsWith('moduli/sondaggi/')))return 'area/crescita';
+ if(actor==='employee'&&path==='moduli/attestati')return 'crescita/certificazioni';
+ if(base==='servizi'&&rest[0]==='procedure')return 'moduli/articoli';
+ return [nativeAliases[base]||base,...rest].join('/');
+}
+function workspaceGroups(){
+ return roleNavigation[role];
+}
+function availableWorkspaces(){
+ const groups=workspaceGroups().flatMap(([, ...items])=>items);
+ return role==='employee'?[...groups,employeeProfile]:groups;
+}
+function workspaceFor(path){
+ const key=canonicalMenuPath(path);
+ return availableWorkspaces().find(item=>[item.landing,...item.paths].some(route=>{
+  const candidate=canonicalMenuPath(route);
+  return key===candidate||key.startsWith(candidate+'/');
+ }));
+}
+function workspaceTab(path,item){
+ const key=canonicalMenuPath(path);
+ return item.paths.find(route=>{
+  const candidate=canonicalMenuPath(route);
+  return key===candidate||key.startsWith(candidate+'/');
+ })||item.paths[0];
+}
+function contextualTabs(path){
+ const item=workspaceFor(path);
+ if(!item||item.paths.length<2)return '';
+ const active=workspaceTab(path,item);
+ return '<div class="tv-hr tv-contextual-tabs"><nav class="portal-tabs tv-operational-tabs" aria-label="Viste della sezione">'+item.paths.map(route=>
+  `<a href="#${route}" ${active===route?'aria-current="page"':''}>${portalEscape(routeLabel(route))}</a>`).join('')+'</nav></div>';
+}
+
 // integration
 // The native workspace owns navigation, browser history, preferences and the rail.
 // This module supplies the routes, controls and actions for the operational areas.
@@ -3629,40 +3777,11 @@ const basePages={
  documenti:'Documenti',crescita:'Crescita',servizi:'Servizi',statistiche:'Ore e chargeability',
  approvazioni:'Approvazioni'
 };
-const domainIcons={personale:'checklist',lavoro:'clock',hr:'users',crescita:'growth',azienda:'calendar',finance:'receipt',it:'briefcase',analisi:'growth',admin:'settings',riservato:'file'};
 const domainNames={...suiteGroups,personale:'Attività personali',lavoro:'Gestione del lavoro',hr:'Organizzazione e personale',crescita:'Sviluppo e formazione',azienda:'Servizi aziendali'};
-const nativeNames={stats:'Home',timesheet:'Timesheet',expenses:'Spese',absences:'Assenze',permissions:'Abilitazioni commesse',profile:'Profilo',settings:'Impostazioni',support:'Guida e assistenza'};
-const nativeAliases={home:'stats',spese:'expenses',assenze:'absences',commesse:'permissions',profilo:'profile',impostazioni:'settings',supporto:'support'};
-let workspaceGroup='';
 const sessionRole=sessionStorage.getItem('timevision-actor');
 if(Object.hasOwn(suiteRoles,sessionRole))role=sessionRole;
 
-const personalWorkspaceTabs={
- presenze:[['presenze','Presenze'],['moduli/turni','Turni'],['moduli/cambi-turno','Cambi turno'],['moduli/rettifiche-presenza','Rettifiche']],
- absences:[['absences','Richieste'],['moduli/saldi','Saldi e movimenti'],['moduli/variazioni-assenze','Variazioni']],
- expenses:[['expenses','Note spese'],['moduli/revisioni-spese','Revisioni e rimborsi'],['moduli/carte','Carte aziendali']],
- permissions:[['permissions','Abilitazioni commesse'],['moduli/assegnazioni','Assegnazioni']],
- profile:[['profile','Profilo'],['moduli/dati-personali','Dati personali'],['moduli/rapporto','Rapporto di lavoro'],['moduli/rettifiche','Rettifiche']],
- persone:[['persone/directory','Directory'],['persone/organigramma','Organigramma'],['persone/onboarding','Onboarding'],['persone/community','Community'],['moduli/kudos','Riconoscimenti']],
- documenti:[['documenti/personali','Personali'],['documenti/aziendali','Aziendali'],['documenti/cedolini','Cedolini'],['moduli/firme','Firme']],
- crescita:[['crescita/formazione','Formazione'],['crescita/certificazioni','Certificazioni'],['crescita/competenze','Competenze'],['crescita/obiettivi','Obiettivi'],['crescita/incontri','Incontri 1:1'],['moduli/sondaggi','Sondaggi']],
- servizi:[['servizi/ticket','Assistenza'],['servizi/dotazioni','Dotazioni'],['servizi/spazi','Sale e scrivanie'],['servizi/procedure','Procedure'],['moduli/applicazioni','Applicazioni']]
-};
-function employeeOwner(path){
- const [base,...rest]=path.split('/');
- const key=[nativeAliases[base]||base,...rest].join('/');
- if(['timesheet','stats','settings','support','moduli/notifiche'].includes(key))return key;
- return Object.entries(personalWorkspaceTabs).find(([root,tabs])=>key===root||tabs.some(([url])=>key===url||key.startsWith(url+'/')))?.[0];
-}
-function employeeTabs(path){
- if(role!=='employee')return '';
- const root=employeeOwner(path),tabs=personalWorkspaceTabs[root];
- if(!tabs)return '';
- const active=tabs.find(([href])=>path===href||path.startsWith(href+'/'))?.[0]||tabs[0][0];
- const available=tabs.filter(([href])=>!href.startsWith('moduli/')||canViewModule(findSuiteModule(href.split('/')[1])));
- if(available.length<2)return '';
- return '<div class="tv-hr tv-contextual-tabs"><nav class="portal-tabs tv-operational-tabs" aria-label="Viste della sezione">'+available.map(([href,label])=>`<a href="#${href}" ${active===href?'aria-current="page"':''}>${label}</a>`).join('')+'</nav></div>';
-}
+// Previous area URLs remain aliases for bookmarks.
 function domainEntries(key){
  const entries=new Map();
  for(const area of suiteAreas.filter(item=>item.group===key)){
@@ -3674,7 +3793,6 @@ function domainEntries(key){
    if(!entries.has(href))entries.set(href,{label:mod.title,description:mod.description||''});
   }
  }
- if(role==='employee')for(const href of entries.keys())if(employeeOwner(href.slice(1)))entries.delete(href);
  return entries;
 }
 function permits(path){
@@ -3695,43 +3813,19 @@ function roleHome(){
  const requests=TimeVision.reviewRequests().filter(row=>row.status==='In approvazione');
  return heading('Il mio team')+specialPanel('Richieste in attesa',requests.length?
   portalRows(requests.map(row=>actionRow('checklist','',portalEscape(row.type),portalEscape(row.summary),flowBadge(row.status),'approvazioni/'+row.kind+'/'+row.id))):
-  portalEmpty('Tutte le richieste del team sono state gestite.'))+
-  specialPanel('Attività del team',suiteList([suiteLink('attivita','Da fare e decisioni'),suiteLink('calendario-team','Disponibilità del team'),suiteLink('feedback','Feedback e colloqui')]));
+  portalEmpty('Tutte le richieste del team sono state gestite.'));
 }
 function approvals(){
  if(section&&detail)return reviewDetail(section,detail);
  return heading('Approvazioni')+`<div class="filterbar"><button data-tv-review-filter="pending" aria-pressed="${filter!=='all'}">In attesa</button><button data-tv-review-filter="all" aria-pressed="${filter==='all'}">Tutte</button></div>`+reviewList();
 }
 function areaDestination(path){
+ if(role==='employee'&&path==='moduli/attestati')return 'crescita/certificazioni';
+ if(staff.includes(role)&&path==='servizi/procedure')return 'moduli/articoli';
  const [base,group]=path.split('/');
- if(base==='area'&&Object.hasOwn(domainNames,group)&&!(role==='project'&&group==='crescita')){
-  if(role==='employee'&&group==='lavoro'&&!domainEntries(group).size)return 'timesheet';
-  workspaceGroup=group;
-  return domainEntries(group).keys().next().value?.slice(1)||path;
- }
- if(workspaceGroup&&!domainTabKey(path,workspaceGroup))workspaceGroup='';
- return path;
-}
-function domainTabKey(path,group){
- const normalized=value=>{const [key,...rest]=value.split('/');return [nativeAliases[key]||key,...rest].join('/');};
- return [...domainEntries(group).keys()].filter(href=>{
-  const key=normalized(href.slice(1)),current=normalized(path);
-  return current===key||current.startsWith(key+'/');
- }).sort((a,b)=>b.length-a.length)[0];
-}
-function contextualTabs(path){
- if(role==='employee')return employeeTabs(path);
- return workspaceGroup&&domainTabKey(path,workspaceGroup)&&!path.startsWith('moduli/')?
-  '<div class="tv-hr tv-contextual-tabs">'+operationalTabs(path,workspaceGroup)+'</div>':'';
-}
-function operationalTabs(path,group){
- const choices=[...domainEntries(group)];
- const selected=domainTabKey(path,group);
- if(choices.length<2)return '';
- return `<nav class="portal-tabs tv-operational-tabs" aria-label="${portalEscape(domainNames[group])}">${choices.map(([href,{label}])=>{
-  const active=href===selected;
-  return `<a href="${href}" ${active?'aria-current="page"':''}>${portalEscape(label)}</a>`;
- }).join('')}</nav>`;
+ if(base!=='area'||!Object.hasOwn(domainNames,group)||role==='project'&&group==='crescita')return path;
+ const destination=[...domainEntries(group).keys()].find(href=>href!=='#home'&&href!=='#moduli/notifiche');
+ return destination?.slice(1)||path;
 }
 function detailWorkspace(list,body,listPath){
  const contents=document.createElement('template');
@@ -3773,7 +3867,7 @@ function content(path){
  else if(page==='approvazioni')body=detail?heading('Approvazioni')+detailWorkspace(reviewList(),reviewDetail(section,detail),'approvazioni'):approvals();
  else if(page==='statistiche')body=chargeabilityPage();
  else body=peopleDetailWorkspace();
- if(role==='employee'&&permits(path)&&employeeOwner(path)&&['persone','documenti','crescita','servizi'].includes(page)){
+ if(permits(path)&&workspaceFor(path)&&['persone','documenti','crescita','servizi'].includes(page)){
   const template=document.createElement('template');template.innerHTML=body;
   template.content.querySelector('nav.portal-tabs')?.remove();body=template.innerHTML;
  }
@@ -3792,32 +3886,25 @@ function homeTasks(){
  '<a href="#moduli/attivita">Tutte le attività'+icon('chevron')+'</a></section>';
 }
 function sidebar(current,avatar){
- const base=role==='employee'?(employeeOwner(current)||current.split('/')[0]):current.split('/')[0];
+ const currentWorkspace=workspaceFor(current);
  const lists=[];
  function link(path,label,mark,active=false){
   return `<a href="#${path}" title="${portalEscape(label)}" ${active?'aria-current="page" class="selected"':''}>${icon(mark)}<span>${portalEscape(label)}</span></a>`;
  }
- function sectionLinks(label,items){
-  if(items.length)lists.push('<div class="tv-rail-group"><p>'+label+'</p>'+items.join('')+'</div>');
+ const home=role==='employee'?'stats':role==='casekeeper'?'moduli/canale':'home';
+ if(staff.includes(role))lists.push(link(home,'Home','home',current===home));
+ for(const [label,...items] of workspaceGroups()){
+  const links=items.map(item=>link(item.landing,item.label,item.icon,item===currentWorkspace)).join('');
+  lists.push(label?'<div class="tv-rail-group"><p>'+portalEscape(label)+'</p>'+links+'</div>':links);
  }
- const home=role==='employee'?'stats':'home';
- lists.push(link(home,'Home','home',current===home));
- if(role==='employee'){
-  sectionLinks('Il mio lavoro',[['timesheet','Timesheet','clock'],['presenze','Presenze','check'],['expenses','Spese','receipt'],['absences','Assenze','calendar'],['permissions','Abilitazioni commesse','briefcase']].map(([r,l,i])=>link(r,l,i,r===base)));
-  sectionLinks('In azienda',[['persone','Persone','users'],['documenti','Documenti','file'],['crescita','Crescita','growth'],['servizi','Servizi','help']].map(([r,l,i])=>link(r,l,i,r===base)));
- }else{
-  if(role==='manager')lists.push(link('approvazioni','Approvazioni','checklist',base==='approvazioni'));
-  if(role==='project')lists.push(link('area/crescita','Sviluppo e formazione','growth',current.startsWith('area/crescita')||current.startsWith('moduli/sondaggi')));
-  sectionLinks('Il mio lavoro',[...(workspaceModules[role]||[]).map(id=>findSuiteModule(id)).filter(m=>canViewModule(m)).map(m=>link('moduli/'+m.id,m.title,domainIcons[suiteAreas.find(a=>a.id===m.area)?.group],current.split('/').slice(0,2).join('/')==='moduli/'+m.id)),
-   ...(role==='it'?[link('servizi/ticket','Assistenza interna','help',base==='servizi')]:[])]);
- }
- const domains=Object.keys(domainNames).filter(k=>domainEntries(k).size);
- const isDomain=base==='area'||!!workspaceGroup;
- lists.push(`<details class="tv-domains" ${isDomain?'open':''}><summary>${icon('book')}<span>Aree di lavoro</span>${icon('chevron')}</summary>${domains.map(k=>link('area/'+k,domainNames[k],domainIcons[k],current==='area/'+k||workspaceGroup===k)).join('')}</details>`);
- lists.push(link('moduli','Cerca funzioni','search',current==='moduli'));
+ if(staff.includes(role))lists.push(link('moduli','Cerca funzioni','search',current==='moduli'));
  const bottom=role==='employee'?link('settings','Impostazioni','settings',current==='settings'):'';
+ const accountLabel=role==='employee'?'Francesco Urilli':suiteRoles[role];
+ const account=`${avatar}<span><strong>${accountLabel}</strong><small>AGIC Technology</small></span>`;
+ const identity=role==='employee'?`<a class="web-account${currentWorkspace===employeeProfile?' selected':''}" href="#profile"${currentWorkspace===employeeProfile?' aria-current="page"':''}>${account}</a>`:
+  '<div class="web-account">'+account+'</div>';
  return `<aside class="web-sidebar" id="tv-navigation"><a class="web-brand" href="#${home}"><img src="logo.png" alt=""><strong>TimeVision</strong></a><nav aria-label="Navigazione principale">${lists.join('')}</nav>
- <div class="web-sidebar-bottom">${bottom}<a class="web-account" href="#${role==='employee'?'profile':'home'}">${avatar}<span><strong>${role==='employee'?'Francesco Urilli':suiteRoles[role]}</strong><small>AGIC Technology</small></span></a></div></aside><button class="tv-menu-dismiss" tabindex="-1" aria-label="Chiudi navigazione"></button>`;
+ <div class="web-sidebar-bottom">${bottom}${identity}</div></aside><button class="tv-menu-dismiss" tabindex="-1" aria-label="Chiudi navigazione"></button>`;
 }
 paths.search='M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0m-1.5 4.5 6 6';
 function controls(){
