@@ -3431,7 +3431,7 @@ function flowList(module,records){
   const stages=[...new Set([module.start,...module.steps.map(item=>item.to),...status])];
   contents=`<div class="suite-pipeline" tabindex="0" aria-label="Pipeline">${stages.map(stage=>`<section><h3>${portalEscape(stage)}</h3>${records.filter(row=>row.status===stage).map(showCard).join('')}</section>`).join('')}</div>`;
  }else{
-  contents=records.length?`<div class="table-wrap" tabindex="0" aria-label="${portalEscape(module.title)}"><table><thead><tr><th scope="col">${portalEscape(module.item)}</th>
+  contents=records.length?`<div class="table-wrap" tabindex="0" aria-label="${portalEscape(module.title)}"><table><thead><tr><th scope="col">${portalEscape(module.item.charAt(0).toLocaleUpperCase('it')+module.item.slice(1))}</th>
   ${fieldList.map(item=>`<th scope="col">${portalEscape(item.label)}</th>`).join('')}<th scope="col">Stato</th></tr></thead><tbody>
   ${records.map(row=>`<tr ${visible(row)?'':'hidden'} data-suite-row="${portalEscape(searchable(row))}" data-suite-status="${portalEscape(row.status)}"><th scope="row">${recordLink(module.id,row,flowTitle(module,row))}</th>
   ${fieldList.map(item=>`<td>${portalEscape(formatValue(row.data[item.id],item))}</td>`).join('')}<td>${flowBadge(row.status)}</td></tr>`).join('')}</tbody></table></div>`:portalEmpty('Nessuna pratica registrata.');
