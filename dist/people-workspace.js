@@ -3775,7 +3775,7 @@ function contextualTabs(path){
 const basePages={
  home:'Home',moduli:'Cerca funzioni',area:'Aree di lavoro',persone:'Persone',presenze:'Presenze',
  documenti:'Documenti',crescita:'Crescita',servizi:'Servizi',statistiche:'Ore e chargeability',
- approvazioni:'Approvazioni'
+ approvazioni:'Approvazioni',account:'Profilo e impostazioni'
 };
 const domainNames={...suiteGroups,personale:'Attività personali',lavoro:'Gestione del lavoro',hr:'Organizzazione e personale',crescita:'Sviluppo e formazione',azienda:'Servizi aziendali'};
 const sessionRole=sessionStorage.getItem('timevision-actor');
@@ -3796,6 +3796,7 @@ function domainEntries(key){
  return entries;
 }
 function permits(path){
+ if(path==='account'||path==='account/preferenze'||path==='account/profilo')return true;
  const [base,sub='']=path.split('/');
  if(role==='project'&&base==='area'&&sub==='crescita')return true;
  if(base==='area')return Object.hasOwn(domainNames,sub)&&domainEntries(sub).size>0;
@@ -3820,6 +3821,7 @@ function approvals(){
  return heading('Approvazioni')+`<div class="filterbar"><button data-tv-review-filter="pending" aria-pressed="${filter!=='all'}">In attesa</button><button data-tv-review-filter="all" aria-pressed="${filter==='all'}">Tutte</button></div>`+reviewList();
 }
 function areaDestination(path){
+ if(role!=='employee'&&['profile','profilo','settings','impostazioni'].includes(path))return path==='settings'||path==='impostazioni'?'account/preferenze':'account';
  if(role==='employee'&&path==='moduli/attestati')return 'crescita/certificazioni';
  if(staff.includes(role)&&path==='servizi/procedure')return 'moduli/articoli';
  const [base,group]=path.split('/');
@@ -3863,6 +3865,7 @@ function content(path){
  else if(role==='project'&&page==='area'&&section==='crescita'){const [,,,id]=path.split('/');body=projectGrowthWorkspace(detail,id||'');}
  else if(role==='project'&&page==='moduli'&&section==='sondaggi')body=projectGrowthWorkspace('sondaggi',detail);
  else if(page==='area')body=heading(domainNames[section])+portalEmpty('Nessuna vista disponibile per questo ruolo.');
+ else if(page==='account')body=accountPage(section);
  else if(page==='home')body=roleHome();
  else if(page==='approvazioni')body=detail?heading('Approvazioni')+detailWorkspace(reviewList(),reviewDetail(section,detail),'approvazioni'):approvals();
  else if(page==='statistiche')body=chargeabilityPage();
@@ -3899,10 +3902,11 @@ function sidebar(current,avatar){
  }
  if(staff.includes(role))lists.push(link('moduli','Cerca funzioni','search',current==='moduli'));
  const bottom=role==='employee'?link('settings','Impostazioni','settings',current==='settings'):'';
- const accountLabel=role==='employee'?'Francesco Urilli':suiteRoles[role];
- const account=`${avatar}<span><strong>${accountLabel}</strong><small>AGIC Technology</small></span>`;
- const identity=role==='employee'?`<a class="web-account${currentWorkspace===employeeProfile?' selected':''}" href="#profile"${currentWorkspace===employeeProfile?' aria-current="page"':''}>${account}</a>`:
-  '<div class="web-account">'+account+'</div>';
+ const accountLabel=role==='prehire'?'Adele Costa':role==='casekeeper'?'Gestore canale':'Francesco Urilli';
+ const identityAvatar=role==='employee'?avatar:'<span class="avatar" aria-hidden="true">'+portalInitials(accountLabel)+'</span>';
+ const active=current.startsWith('account')||currentWorkspace===employeeProfile;
+ const account=`${identityAvatar}<span class="tv-account-copy"><strong>${portalEscape(accountLabel)}</strong><small>${suiteRoles[role]}</small></span>`;
+ const identity=`<a class="web-account${active?' selected':''}" href="#${role==='employee'?'profile':'account'}" aria-label="Profilo e impostazioni"${active?' aria-current="page"':''}>${account}</a>`;
  return `<aside class="web-sidebar" id="tv-navigation"><a class="web-brand" href="#${home}"><img src="logo.png" alt=""><strong>TimeVision</strong></a><nav aria-label="Navigazione principale">${lists.join('')}</nav>
  <div class="web-sidebar-bottom">${bottom}${identity}</div></aside><button class="tv-menu-dismiss" tabindex="-1" aria-label="Chiudi navigazione"></button>`;
 }
@@ -3911,6 +3915,32 @@ function controls(){
  return `<label class="tv-role"><span>Vista</span><select id="role" aria-label="Vista di lavoro">${Object.entries(suiteRoles).map(([id,label])=>`<option value="${id}" ${role===id?'selected':''}>${label}</option>`).join('')}</select></label>`+
  (staff.includes(role)?`<a class="icon-btn tv-bell" aria-label="Notifiche" href="#moduli/notifiche">${icon('bell')}</a>`:'');
 }
+function accountPage(tab){
+ const settings=TimeVision.snapshot().settings;
+ const active=tab==='preferenze'?'preferenze':'profilo';
+ const tabs=portalTabs('account',[['profilo','Profilo'],['preferenze','Preferenze']],active);
+ if(active==='profilo')return heading('Profilo e impostazioni')+tabs+specialPanel('Il tuo profilo',
+  '<dl class="portal-fields"><div><dt>Vista di lavoro</dt><dd>'+portalEscape(suiteRoles[role])+'</dd></div><div><dt>Organizzazione</dt><dd>AGIC</dd></div></dl><p class="portal-muted">Profilo dimostrativo della vista selezionata.</p>');
+ const select=(label,id,items,value)=>'<label>'+label+'<select data-account-setting="'+id+'">'+items.map(([id,text])=>'<option value="'+id+'" '+(String(id)===String(value)?'selected':'')+'>'+text+'</option>').join('')+'</select></label>';
+ return heading('Profilo e impostazioni')+tabs+specialPanel('Preferenze del portale',
+  '<div class="portal-form-fields">'+
+  select('Aspetto','appearance',[['system','Automatico (sistema)'],['light','Chiaro'],['dark','Scuro']],settings.appearance||'system')+
+  select('Lingua','language',[['it','Italiano'],['en','English'],['de','Deutsch']],settings.language||'it')+
+  select('Dimensione testo','textSize',[['standard','Standard'],['large','Grande'],['larger','Molto grande']],settings.textSize||'standard')+
+  '<p class="portal-muted">Le preferenze si applicano a questo browser.</p></div>');
+}
+document.addEventListener('change',event=>{
+ const key=event.target.dataset.accountSetting;
+ if(!['appearance','language','textSize'].includes(key))return;
+ const value=event.target.value;
+ const allowed=key==='appearance'?['system','light','dark']:key==='textSize'?['standard','large','larger']:['it','en','de'];
+ if(!allowed.includes(value))return;
+ const next=TimeVisionWorkspace.read();
+ const updated=structuredClone(next);
+ updated.settings[key]=value;
+ try{TimeVisionWorkspace.save(updated);window.dispatchEvent(new Event('timevision:preferences'));render();}
+ catch(error){event.target.value=next.settings[key]||'';peopleAnnounce(error.message);}
+});
 function nativeAllowed(base){return role==='employee'||base==='home';}
 function changeActor(value){if(Object.hasOwn(suiteRoles,value)){role=value;filter='pending';sessionStorage.setItem('timevision-actor',role);}}
 document.addEventListener('click',event=>{

@@ -214,3 +214,8 @@
 .desktop-web .tv-hr .panel > :is(.table-wrap,.desktop-table-scroll):has(.tv-record-row):nth-last-child(1 of :not([hidden])) tbody > tr:nth-last-child(1 of :not([hidden])) > :is(th,td){
  border-block-end:0;
 }
+
+.desktop-web .web-sidebar .web-account{display:flex;gap:12px;align-items:center;width:100%;min-width:0}
+.desktop-web .web-account>.avatar{flex:0 0 34px;width:34px;height:34px;display:grid;place-items:center}
+.desktop-web .web-account .tv-account-copy{display:grid;gap:4px;min-width:0;flex:1}
+.desktop-web .web-account .tv-account-copy :is(strong,small){display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.35}

@@ -225,6 +225,15 @@ const server=http.createServer(async (request,response)=>{
    assert.deepEqual(audit.unselected,[],actor+' unselected routes');
    assert.deepEqual(audit.missing,[],actor+' missing capabilities');
    assert.equal(await page.locator('#tv-navigation .tv-domains').count(),0);
+   await page.locator('#tv-navigation .web-account').click();
+   await page.locator('#content h1').waitFor();
+   assert.equal(await page.getByRole('heading',{name:'Accesso limitato'}).count(),0,actor+' account');
+   if(actor!=='employee'){
+    await page.getByRole('link',{name:'Preferenze',exact:true}).click();
+    await page.locator('[data-account-setting="appearance"]').selectOption('dark');
+    assert.equal(await page.locator('html').evaluate(el=>el.classList.contains('dark-mode')),true);
+    await page.locator('[data-account-setting="appearance"]').selectOption('light');
+   }
    checked+=audit.count;
   }
   console.log('Menu: '+roles.length+' ruoli, '+checked+' destinazioni verificate.');

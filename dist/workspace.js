@@ -154,3 +154,5 @@ window.addEventListener('popstate',()=>{
 document.querySelector('.skip').addEventListener('click',event=>{event.preventDefault();$('#content').focus();});
 let webChartResize=null;
 window.addEventListener('resize',()=>{clearTimeout(webChartResize);webChartResize=setTimeout(()=>{if(view==='stats'&&screen==='main'&&!document.querySelector('.picker-overlay'))refreshPerformance();},100);});
+
+window.addEventListener('timevision:preferences',()=>{applyAppearance();applyAccessibilityPreferences();localizeUI(document.body);});
