@@ -31,3 +31,11 @@ Il dataset usa ID stabili e una migrazione additiva per browser. Ricaricare la p
 Dati e azioni restano locali al browser, come nel portale esistente. Accessi, firme, paghe e pagamenti dimostrativi non eseguono operazioni nei sistemi aziendali.
 
 `tests/demo-data.cjs` controlla campi obbligatori, navigazione per tutti i ruoli, dettagli, assenza di errori JavaScript, idempotenza, conservazione delle modifiche e dieci transizioni operative sui nuovi dati.
+
+## Storico Timesheet marzo–dicembre 2026
+
+Da marzo a novembre ogni giorno lavorativo è coperto da 8 ore, includendo le assenze già approvate. Le 18 quindicine storiche sono elaborate; dicembre resta aperto con i giorni compilati fino al 2 dicembre. Ogni attività ha un'annotazione e ogni mese contiene due o tre note spese dimostrative.
+
+La chargeability mensile varia da circa 83% a 92%, con una media annua di circa 87,28%. Il consuntivo esclude i giorni futuri, comprese le ferie già approvate per fine dicembre. Le registrazioni generate e ancora intatte possono essere riclassificate tra ore cliente e ore interne; le attività inserite o modificate dall'utente conservano ore, cliente e note già compilate.
+
+Verifiche dedicate: `tests/timesheet-history.cjs` controlla copertura giornaliera, percentuali, annotazioni, spese, persistenza e ripristino; `tests/timesheet-history-ui.cjs` verifica i totali delle 18 quindicine e il grafico in Chrome.

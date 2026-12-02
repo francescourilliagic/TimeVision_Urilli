@@ -62,6 +62,56 @@ function addDecemberExamples(db){
  add('permissions',{id:'agic26-project-access',client:'tanks',project:'ta',manager:'Giulia Rossi',unlimited:false,period:'1–31 dicembre 2026',status:'Attiva',reason:'Presidio assistenza Finance BC · 26/0921'});
  db.agicDecemberDemoVersion=1;return true;
 }
+// Completed demo history through the presentation day. Only pristine generated rows
+// can be reclassified; user-created or modified activities retain their hours and client.
+function addTimesheetHistory(db,through='2026-12-02'){
+ if(db.timesheetHistoryDemoVersion===1)return false;
+ const baseline=new Map(seed().entries.map(row=>[row.id,row]));
+ const signature=row=>JSON.stringify([row.date,row.client,row.project,row.task,row.hours,row.note,Boolean(row.onsite),row.absenceId||null]);
+ const editable=new Set(db.entries.filter(row=>/^(period-demo-|state-demo-)/.test(row.id)&&baseline.has(row.id)&&signature(row)===signature(baseline.get(row.id))).map(row=>row.id));
+ const targets=[86,89,83,91,88,84,92,87,85,87.5];
+ const tasks=[['tanks','ta','analysis','Analisi requisiti Finance e confronto con il referente cliente'],['bionics','bc','mag','Configurazione magazzino e produzione; verifica scenari Operations'],['tanks','te','test','Test delle evolutive SW e documentazione degli esiti'],['bionics','bc','uat','Workshop UAT e raccolta evidenze per il rilascio'],['tanks','ta','development','Configurazione e risoluzione anomalie del progetto assistenza']];
+ for(let month=3;month<=12;month++){
+  const prefix='2026-'+String(month).padStart(2,'0'),end=month===12?Number(through.slice(8)):new Date(2026,month,0).getDate(),days=[];
+  for(let n=1;n<=end;n++){
+   const date=prefix+'-'+String(n).padStart(2,'0');
+   if([0,6].includes(dayDate(date).getDay()))continue;
+   days.push(date);
+   const missing=Math.max(0,8-dayAccounting(db,date).total);
+   if(missing){
+    const [client,project,task,note]=tasks[(n+month)%tasks.length],id='history26-work-'+date;
+    if(!db.entries.some(row=>row.id===id)){db.entries.push({id,date,client,project,task,hours:missing,note,onsite:n%4===0});editable.add(id);}
+   }
+   for(const row of db.entries.filter(row=>row.date===date&&!String(row.note||'').trim()))row.note=row.client==='agic'?'Allineamento interno, pianificazione e condivisione delle attività':'Analisi funzionale e verifica degli scenari di progetto';
+  }
+  const billing=days.map(date=>billingDay(db,date)),total=billing.reduce((sum,d)=>sum+d.total,0),charge=billing.reduce((sum,d)=>sum+d.chargeable,0);
+  let remaining=Math.max(0,charge-Math.round(total*targets[month-3]/100*2)/2);
+  const candidates=db.entries.filter(row=>row.date.startsWith(prefix)&&row.date<=through&&editable.has(row.id)&&category(row)==='chargeable').sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
+  // Spread internal work across the month in half-hour increments, preserving each activity ID.
+  for(let pass=0;pass<4&&remaining>0;pass++)for(const row of candidates){
+   const move=Math.min(remaining,1.5,Math.max(0,Number(row.hours)-.5));
+   if(!move)continue;
+   row.hours-=move;remaining-=move;
+   const id='history26-internal-'+row.date,existing=db.entries.find(item=>item.id===id);
+   if(existing)existing.hours+=move;
+   else{const training=Number(row.date.slice(8))%2===0;db.entries.push({id,date:row.date,client:'agic',project:training?'training':'meet',task:'default',hours:move,note:training?'Formazione autorizzata Microsoft: Finance BC, Operations e casi di test riutilizzabili':'Pianificazione delivery, revisione interna e confronto con il team AGIC',onsite:false});}
+  }
+  if(month<12)for(const first of [1,16]){
+   const start=prefix+'-'+String(first).padStart(2,'0');
+   if(!db.periodSubmissions[start])db.periodStates[start]='Elaborato';
+  }
+  const existingExpenses=db.expenses.filter(row=>row.date.startsWith(prefix)).length,target=month===12?2:month%2===0?3:2;
+  for(let index=existingExpenses;index<target;index++){
+   const date=days[Math.min(days.length-1,[3,10,17][index]??3)],[client,project,task]=tasks[(month+index)%tasks.length];
+   db.expenses.push({id:'history26-expense-'+prefix+'-'+index,date,client,project,task,category:index%2===0?'Pranzo di lavoro':'Trasferta',amount:index%2===0?22.5+(month%4)*2:65+(month%5)*8,trace:'yes',note:index%2===0?'Pranzo durante il workshop di analisi con il cliente · nota spese demo':'Trasferta tra sedi AGIC per workshop e test di progetto · nota spese demo',files:[],status:'Registrata'});
+  }
+ }
+ const originalExpense=seed().expenses.find(row=>row.id==='x1'),expense=db.expenses.find(row=>row.id==='x1');
+ if(expense&&JSON.stringify(expense)===JSON.stringify(originalExpense)){expense.status='Registrata';expense.note='Pranzo di lavoro durante il workshop Finance · nota spese demo';}
+ for(const expense of db.expenses)if(expense.date>='2026-03-01'&&expense.date<=through&&!String(expense.note||'').trim())expense.note=expense.category+' per attività e incontri di progetto · nota spese demo';
+ db.timesheetHistoryDemoVersion=1;
+ return true;
+}
 function initialize(referenceDay=today()){
  let storageAvailable=true, db, newWebInstall=false;
  try { const raw=localStorage.getItem(KEY);newWebInstall=!raw; db=raw?JSON.parse(raw):seed(); if(!Array.isArray(db.entries)||!Array.isArray(db.expenses)||!Array.isArray(db.absences)||!Array.isArray(db.permissions)||!db.settings) throw Error(); } catch { db=seed(); }
@@ -86,6 +136,7 @@ function initialize(referenceDay=today()){
   try{localStorage.setItem(KEY,JSON.stringify(db));}catch{storageAvailable=false;}
  }
  if(addDecemberExamples(db)){try{localStorage.setItem(KEY,JSON.stringify(db));}catch{storageAvailable=false;}}
+ if(addTimesheetHistory(db)){try{localStorage.setItem(KEY,JSON.stringify(db));}catch{storageAvailable=false;}}
  return {db,storageAvailable};
 }
 const states=['Aperto','In approvazione','Approvato','In errore','Elaborato','Stornato'];
@@ -130,7 +181,7 @@ function billingDay(db,day){
  }
  return {total:chargeable+nonChargeable,chargeable,unchargeable:nonChargeable};
 }
-function chargeability(db,year){
+function chargeability(db,year,asOf=today()){
  const byDay=new Map();
  for(const entry of db.entries){
   if(!entry.date?.startsWith(year+'-'))continue;
@@ -156,7 +207,9 @@ function chargeability(db,year){
    row.hours+=hours;
   }
   for(let d=new Date(year,month,1,12);d.getMonth()===month;d.setDate(d.getDate()+1)){
-   const day=toDay(d),account=accountWithEntries(db,day,byDay.get(day)||[]);
+   const day=toDay(d);
+   if(day>asOf)continue;
+   const account=accountWithEntries(db,day,byDay.get(day)||[]);
    for(const row of account.entries)add(row,day);
    if(account.absenceHours)add({syntheticAbsence:true,hours:account.absenceHours},day);
   }
@@ -171,6 +224,6 @@ function chargeability(db,year){
  },{chargeable:0,nonChargeable:0,unclassified:0}));
  return {annual,months};
 }
-window.TimeVisionData=Object.freeze({KEY,TODAY,people,clients,seed,initialize,today,dayDate,toDay,states,periodBounds,periodState,timeHours,
+window.TimeVisionData=Object.freeze({KEY,TODAY,people,clients,seed:()=>{const db=seed();addDecemberExamples(db);addTimesheetHistory(db);return db;},initialize,today,dayDate,toDay,states,periodBounds,periodState,timeHours,
  approvedDayAbsences,dayAccounting,billingDay,chargeability});
 })();
