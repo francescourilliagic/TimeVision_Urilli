@@ -68,6 +68,15 @@ const server=http.createServer(async (request,response)=>{
   await page.selectOption('#role','employee');
   await page.evaluate(()=>location.hash='stats');
   await page.locator('#home-performance').waitFor();
+  await page.evaluate(()=>location.hash='documenti');
+  const lastDoc=page.getByRole('link',{name:/Verbale di consegna dotazioni/});
+  await lastDoc.hover();
+  const bottomEdge=await lastDoc.evaluate(row=>[
+   row.closest('.panel').getBoundingClientRect().bottom-row.getBoundingClientRect().bottom,
+   getComputedStyle(row).borderBottomLeftRadius,
+   getComputedStyle(row).borderBottomWidth
+  ]);
+  assert.deepEqual(bottomEdge,[1,'13px','0px']);
   await page.evaluate(()=>location.hash='documenti/personali/contract');
   await page.getByRole('region',{name:'Dettaglio',exact:true}).getByRole('link',{name:/Apri PDF/}).waitFor();
   await page.getByRole('region',{name:'Elenco',exact:true}).getByRole('link',{name:/Contratto di lavoro/}).waitFor();
