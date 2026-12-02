@@ -26,6 +26,27 @@ const server=http.createServer(async (request,response)=>{
   page.setDefaultTimeout(6500);
   await page.goto(origin+'/index.html');
   await page.locator('#home-performance').waitFor();
+  const roleButton=page.locator('.tv-role .tv-select-trigger');
+  await roleButton.click();
+  await page.getByRole('listbox').getByRole('option',{name:'Responsabile',exact:true}).click();
+  await page.getByRole('heading',{name:'Il mio team',exact:true}).waitFor();
+  await roleButton.click();
+  await page.keyboard.press('Escape');
+  assert.equal(await roleButton.getAttribute('aria-expanded'),'false');
+  await roleButton.click();
+  await page.getByRole('listbox').getByRole('option',{name:'Dipendente',exact:true}).click();
+  await page.evaluate(()=>location.hash='moduli/carte');
+  await page.locator('[data-suite-create]').click();
+  const cardForm=page.locator('#suite-dialog');
+  await cardForm.locator('.tv-select-trigger').first().click();
+  await page.getByRole('listbox').getByRole('option',{name:'Virtuale di progetto',exact:true}).click();
+  await cardForm.locator('.tv-date-trigger:not(.tv-select-trigger)').click();
+  const calendar=cardForm.locator('.tv-calendar-popover');
+  await calendar.locator('[data-calendar-date]:not(:disabled)').first().click();
+  assert.ok(await cardForm.locator('input[name=due]').inputValue());
+  await cardForm.getByRole('button',{name:'Annulla'}).click();
+  await page.evaluate(()=>location.hash='stats');
+  await page.locator('#home-performance').waitFor();
   const base=await page.evaluate(()=>{
    const totals=TimeVisionData.chargeability(db,2026);
    return {total:totals.annual.percent,day:homeReferenceDay(),entries:db.entries.map(item=>item.id),nov:totals.months[10]};
@@ -90,7 +111,7 @@ const server=http.createServer(async (request,response)=>{
 
   await page.goto(origin+'/people/index.html#statistiche');
   await page.getByRole('heading',{name:'Ore e chargeability'}).waitFor();
-  await page.getByLabel('Mese chargeability').selectOption('10');
+  await page.locator('#charge-month').selectOption('10');
   const leave=page.locator('.charge-detail-layout').getByRole('link',{name:'Assenze approvate'});
   await leave.waitFor();
   await leave.click();

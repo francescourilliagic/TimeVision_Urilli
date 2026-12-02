@@ -22,3 +22,11 @@
 .tv-calendar-footer>button:first-child{font-weight:600;color:var(--accent)}
 .tv-calendar-footer>button:hover:not(:disabled){background:var(--soft)}
 .dark-mode .tv-calendar-popover{box-shadow:0 14px 38px #00000070}
+.tv-calendar-popover[popover]{margin:0;inset:auto;border:1px solid var(--line);box-sizing:border-box}
+.tv-original-select{position:absolute!important;width:1px!important;height:1px!important;opacity:0;pointer-events:none}
+.tv-select-popover{max-height:min(320px,calc(100dvh - 24px));padding:5px}
+.tv-select-popover button{display:block;width:100%;text-align:left;padding:9px 10px;border:0;border-radius:8px;background:transparent;color:var(--text-primary);font:inherit;font-size:14px;cursor:pointer}
+.tv-select-popover button[aria-selected=true]{background:var(--soft);color:var(--pink);font-weight:650}
+.tv-select-popover button:hover,.tv-select-popover button:focus-visible{background:var(--surface-secondary)}
+.tv-select-popover button:disabled{opacity:.55;cursor:default}
+.tv-role .tv-select-trigger{width:auto;min-height:36px;padding:6px 9px}

@@ -2,12 +2,12 @@
 languageRows.push(['Obbligatorio','Required','Erforderlich'],['Cancella','Clear','Löschen'],['Chiudi','Close','Schließen'],['Calendario','Calendar','Kalender'],['Scegli mese e anno','Choose month and year','Monat und Jahr wählen'],['Scegli anno','Choose year','Jahr wählen'],['Anno precedente','Previous year','Vorheriges Jahr'],['Anno successivo','Next year','Nächstes Jahr'],['Scegli una data valida.','Choose a valid date.','Wähle ein gültiges Datum.']);
 let tvCalendar=null;
 function tvCalendarAllowed(input,value){return !!value&&(!input.min||value>=input.min)&&(!input.max||value<=input.max);}
-function tvCalendarFocusField(input){const current=[...document.querySelectorAll('#app input[type="date"]')].find(x=>input.id?x.id===input.id:x.name===input.name);current?.tvDateButton?.focus({preventScroll:true});}
+function tvCalendarFocusField(input){const current=input.isConnected?input:[...document.querySelectorAll('#app input[type="date"]')].find(x=>input.id?x.id===input.id:input.name&&x.name===input.name);current?.tvDateButton?.focus({preventScroll:true});}
 function tvCloseCalendar(restore=true){const state=tvCalendar;if(!state)return;tvCalendar=null;state.panel.remove();state.trigger.setAttribute('aria-expanded','false');if(restore)tvCalendarFocusField(state.input);}
-function tvDateLabel(input){return input.closest('.field')?.querySelector(':scope>span')?.textContent||input.getAttribute('aria-label')||translateUI('Data');}
+function tvDateLabel(input){return input.closest('.field')?.querySelector(':scope>span')?.textContent||input.getAttribute('aria-label')||input.labels?.[0]?.firstChild?.textContent.trim()||translateUI('Data');}
 function tvUpdateDateButton(input){const button=input.tvDateButton;if(!button)return;const value=input.value?fmt(input.value,{day:'numeric',month:'long',year:'numeric'}):translateUI('Seleziona');button.innerHTML='<span>'+esc(value)+'</span>'+icon('calendar');button.setAttribute('aria-label',tvDateLabel(input)+': '+value+(input.dataset.calendarRequired==='true'?' · '+translateUI('Obbligatorio'):''));}
 function tvEnhanceDates(){
- document.querySelectorAll('#app input[type="date"]').forEach(input=>{
+ document.querySelectorAll('#app input[type="date"],.tv-hr dialog input[type="date"]').forEach(input=>{
   if(input.tvDateButton){tvUpdateDateButton(input);return;}
   input.dataset.calendarRequired=String(input.required);input.required=false;input.hidden=true;input.classList.add('tv-native-date');
   const button=document.createElement('button');button.type='button';button.className='tv-date-trigger';button.disabled=input.disabled;button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-expanded','false');
@@ -44,8 +44,8 @@ function tvOpenCalendar(input){
  if(input.disabled||document.querySelector('.picker-overlay,.draft-exit-overlay'))return;tvCloseCalendar(false);
  let chosen=input.value||homeReferenceDay();if(input.min&&chosen<input.min)chosen=input.min;if(input.max&&chosen>input.max)chosen=input.max;
  const day=dt(chosen),panel=document.createElement('section');panel.className='tv-calendar-popover';panel.tabIndex=-1;panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','false');panel.setAttribute('aria-labelledby','tv-calendar-title');
- tvCalendar={input,trigger:input.tvDateButton,panel,year:day.getFullYear(),month:day.getMonth(),view:'days'};input.tvDateButton.setAttribute('aria-expanded','true');document.body.append(panel);tvDrawCalendar();
- const rect=input.tvDateButton.getBoundingClientRect(),width=Math.min(336,innerWidth-24),height=Math.min(panel.scrollHeight,innerHeight-24);panel.style.width=width+'px';panel.style.left=Math.max(12,Math.min(rect.left,innerWidth-width-12))+'px';panel.style.top=Math.max(12,Math.min(rect.bottom+8,innerHeight-height-12))+'px';
+ tvCalendar={input,trigger:input.tvDateButton,panel,year:day.getFullYear(),month:day.getMonth(),view:'days'};input.tvDateButton.setAttribute('aria-expanded','true');panel.popover='manual';(input.closest('dialog')||document.body).append(panel);panel.showPopover();tvDrawCalendar();
+ const rect=input.tvDateButton.getBoundingClientRect(),width=Math.min(336,innerWidth-24),height=Math.min(panel.scrollHeight,innerHeight-24);panel.style.width=width+'px';panel.style.left=Math.max(12,Math.min(rect.left,innerWidth-width-12))+'px';panel.style.top=Math.max(12,Math.min(rect.bottom+height+20>innerHeight&&rect.top>height+12?rect.top-height-8:rect.bottom+8,innerHeight-height-12))+'px';
  panel.addEventListener('click',event=>{
   const button=event.target.closest('button');if(!button||button.disabled)return;const state=tvCalendar;if(!state)return;
   if(button.hasAttribute('data-calendar-close')){tvCloseCalendar();return;}
@@ -70,7 +70,7 @@ function tvOpenCalendar(input){
  queueMicrotask(()=>{if(tvCalendar?.panel===panel)(panel.querySelector('.tv-calendar-day[tabindex="0"]')||panel).focus({preventScroll:true});});
 }
 document.addEventListener('pointerdown',event=>{if(tvCalendar&&!tvCalendar.panel.contains(event.target)&&event.target!==tvCalendar.trigger&&!tvCalendar.trigger.contains(event.target))tvCloseCalendar(false);},true);
-document.addEventListener('submit',event=>{for(const input of event.target.querySelectorAll('input.tv-native-date')){if(input.disabled)continue;if((input.dataset.calendarRequired==='true'&&!input.value)||input.value&&!tvCalendarAllowed(input,input.value)){event.preventDefault();event.stopImmediatePropagation();input.tvDateButton.focus();toast('Scegli una data valida.');return;}}},true);
+document.addEventListener('submit',event=>{for(const input of event.target.querySelectorAll('input.tv-native-date')){if(input.disabled)continue;if((input.dataset.calendarRequired==='true'&&!input.value)||input.value&&!tvCalendarAllowed(input,input.value)){event.preventDefault();event.stopImmediatePropagation();input.tvDateButton.focus();const error=event.target.querySelector('.portal-error');if(error)error.textContent=translateUI('Scegli una data valida.');else toast('Scegli una data valida.');return;}}},true);
 window.addEventListener('resize',()=>tvCloseCalendar(false));
 const tvCalendarRender=render;
 render=function(){tvCloseCalendar(false);tvCalendarRender();tvEnhanceDates();};
