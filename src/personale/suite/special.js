@@ -130,7 +130,7 @@ function pollMetrics(row){
  const scores=row.data.scores||[];
  if(scores.length<row.data.threshold)return null;
  const positive=scores.filter(value=>value>=9).length,negative=scores.filter(value=>value<=6).length;
- return {answers:scores.length,enps:Math.round((positive-negative)/scores.length*100)};
+ return {answers:scores.length,enps:Math.round((positive-negative)/scores.length*100),average:Math.round(scores.reduce((sum,n)=>sum+n,0)/scores.length*10)/10};
 }
 defineScreen('sondaggi','23','Sondaggi ed eNPS',['hr',...demoPollAudience],id=>{
  const state=readSuite(),rows=ownRecords('sondaggi',state).filter(row=>role==='hr'||row.status==='Pubblicato');
@@ -144,7 +144,7 @@ defineScreen('sondaggi','23','Sondaggi ed eNPS',['hr',...demoPollAudience],id=>{
   row.status==='Pubblicato'?specialButton('Chiudi raccolta','poll-close',id):''):
   data.answered?.includes(role)?portalBadge('Risposta registrata','green'):specialButton('Rispondi','poll-vote',id,'primary');
  return specialPanel(portalEscape(data.title),`<p>${portalEscape(data.question)}</p><p>Scadenza ${portalDate(data.due)} · ${portalEscape(row.status)} · Aggregazione demo</p>
-  ${isHR?(metrics?suiteMetrics([['Risposte',metrics.answers],['eNPS',metrics.enps]]):'<p>Risultati non disponibili sotto la soglia configurata.</p>'):''}<div class="portal-actions">${actions}</div>`);
+  ${isHR?(metrics?suiteMetrics([['Risposte',metrics.answers],[data.kind==='rating'?'Valutazione media':'eNPS',data.kind==='rating'?chargeNumber.format(metrics.average)+' / 10':metrics.enps]]):'<p>Risultati non disponibili sotto la soglia configurata.</p>'):''}<div class="portal-actions">${actions}</div>`);
 });
 specialMutation('poll-new','Crea sondaggio eNPS',[
  field('title','Titolo'),field('question','Domanda 0–10','textarea'),field('due','Scadenza','date'),field('threshold','Soglia minima','number',{min:3,max:5,integer:true})
@@ -172,10 +172,10 @@ specialMutation('poll-vote','Rispondi al sondaggio',[field('score','Valutazione 
   return {message:'Risposta registrata nella simulazione.'};
  });
 const reportKinds={
- charge:'Chargeability personale',people:'Percorsi d’ingresso',finance:'Consuntivo economico'
+ charge:'Chargeability personale',team:'Organico del team',people:'Percorsi d’ingresso',finance:'Consuntivo economico'
 };
 const reportAccess={
- charge:['employee'],people:['hr'],finance:['finance','director']
+ charge:['employee'],team:['manager'],people:['hr'],finance:['finance','director']
 };
 function reportAllowed(row,actor=role){
  return (row.owner===actor||row.data.recipient===actor)&&reportAccess[row.data.dataset]?.includes(actor);
@@ -186,6 +186,10 @@ function reportData(row,state){
  if(dataset==='charge'){
   const month=TimeVision.chargeability(Number(period.slice(0,4))).months[Number(period.slice(5))-1];
   return {metric:'Ore classificate',result:hoursLabel(month.classified),extra:month.percent===null?'Nessuna percentuale disponibile':percentLabel(month.percent),source:'Timesheet locale'};
+ }
+ if(dataset==='team'){
+  const team=portalPeople.filter(person=>person.manager==='giulia');
+  return {metric:'Riporti diretti',result:team.length,extra:'Business Central · '+[...new Set(team.map(person=>person.location))].join(', '),source:'Organigramma AGIC demo'};
  }
  if(dataset==='people'){
   const journeys=ownRecords('ingressi',state).filter(item=>item.data.date?.startsWith(period));

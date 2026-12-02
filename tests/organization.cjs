@@ -39,7 +39,7 @@ const result=evalJS(`(async()=>{
  await assert.rejects(()=>suiteCommit(s=>orgSaveContacts(s,contacts,1)));
  const structure={person:'giulia',date:'2026-12-01',manager:'elena',reason:'Riorganizzazione'};
  const change=await create('struttura',structure);await act('struttura',change,'Confermata');
- assert.equal(orgPersonAt('giulia','2026-11-30').manager,null);assert.equal(orgPersonAt('giulia','2026-12-02').manager,'elena');
+ assert.equal(orgPersonAt('giulia','2026-11-30').manager,'bc-partner');assert.equal(orgPersonAt('giulia','2026-12-02').manager,'elena');
  await assert.rejects(()=>create('struttura',{...structure,person:'elena',date:'2026-11-20',manager:'francesco'}),/ciclo/);
  assert.equal(ownRecords('performance')[0].data.frozenReviewer,'giulia');
  await assert.rejects(()=>act('posizioni','demo-posizione-bc','Archiviata'),/assegnazioni/);
@@ -55,7 +55,7 @@ const result=evalJS(`(async()=>{
  assert.equal(professionRulesAt(job,'2026-11-18').get('Competenze').at(-1).data.value,'Modellazione dati');
  assert.equal(professionRulesAt(job,'2026-12-01').get('Competenze').at(-1).data.value,'Configurazione ERP');
  assert.match(professionRulesTable(job,'2026-12-01',readSuite()),/Superata nel nodo/);
- assert.match(professionTree(),/demo-posizione-bc/);
+ assert.match(professionTree('demo-posizione-bc'),/Consulente Business Central/);
  return 'OK — decorrenza, decisioni, recapiti, accessi, organigramma, cicli, assegnazioni, albero e aspettative ereditate';
 })()`);
 result.then(console.log).catch(err=>{console.error(err);process.exitCode=1;});

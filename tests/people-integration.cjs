@@ -96,7 +96,8 @@ const server=http.createServer(async (request,response)=>{
   await page.getByRole('heading',{name:'Quale modalità di lavoro preferisci?'}).waitFor();
   assert.equal(await page.locator('[data-project-survey-search]').inputValue(),'Clima');
   await page.getByRole('link',{name:'Formazione',exact:true}).click();
-  await page.getByText('Aggiungi un’assegnazione attiva', {exact:false}).waitFor();
+  await page.locator('.table-wrap[aria-label="Sviluppo delle persone assegnate"]').waitFor();
+  await page.getByText('Viola Greco',{exact:true}).first().waitFor();
   await page.selectOption('#role','employee');
   await page.evaluate(()=>location.hash='stats');
   await page.locator('#home-performance').waitFor();
@@ -189,9 +190,9 @@ const server=http.createServer(async (request,response)=>{
   await page.getByRole('link',{name:'Cerca funzioni',exact:true}).click();
   await page.selectOption('#role','hr');
   await page.evaluate(()=>location.hash='moduli/albero-professionale');
-  for(const name of ['Delivery ERP','Consulente Business Central','Specialist']){
+  for(const name of ['Business Central','Consulente Business Central','Consultant']){
    await page.locator('.tv-profession-tree .tv-org-children').getByRole('button',{name:new RegExp(name)}).first().click();
-   if(name==='Delivery ERP')await page.locator('.tv-profession-tree .tv-org-children').getByRole('button',{name:/Delivery ERP/}).click();
+   if(name==='Business Central')await page.locator('.tv-profession-tree .tv-org-children').getByRole('button',{name:/Finance e Operations/}).click();
   }
   await page.getByRole('link',{name:'Apri profilo professionale'}).click();
   await page.getByRole('heading',{name:'Aspettative e provenienza'}).waitFor();

@@ -1,7 +1,7 @@
 (function(){
 const KEY = 'timevision-demo-v1';
 const TODAY = '2026-11-11';
-const people=['Alessio Cona','Franco Belli','Amedeo Tatone'];
+const people=['Giulia Rossi','Paolo Ferri','Elena Riva'];
 const deliveryTasks=[
  {id:'analysis',name:'Analisi e progettazione',code:'200'},
  {id:'development',name:'Sviluppo e configurazione',code:'300'},
@@ -24,7 +24,7 @@ const clients = [
 function periodDemoEntries(){return Array.from({length:15},(_,i)=>i+1).filter(d=>![0,6].includes(new Date(2026,9,d,12).getDay())).map(d=>({id:`period-demo-oct-${d}`,date:`2026-10-${String(d).padStart(2,'0')}`,client:'tanks',project:'ta',task:'a',hours:d===15?4:8,note:'Dati dimostrativi · quindicina ottobre',onsite:false}));}
 const demoPeriodStates={'2026-10-16':'Elaborato','2026-09-16':'Elaborato','2026-09-01':'Elaborato','2026-08-16':'Elaborato','2026-08-01':'Elaborato'};
 function stateDemoEntries(){return Object.entries(demoPeriodStates).flatMap(([start,status])=>{const year=Number(start.slice(0,4)),month=Number(start.slice(5,7)),first=Number(start.slice(8)),last=first===1?15:new Date(year,month,0).getDate();return Array.from({length:last-first+1},(_,i)=>first+i).filter(day=>![0,6].includes(new Date(year,month-1,day,12).getDay())).map((day,i)=>({id:`state-demo-${start}-${day}`,date:`${start.slice(0,8)}${String(day).padStart(2,'0')}`,client:'tanks',project:'ta',task:'a',hours:status==='In errore'&&i===0?4:8,note:'Attività dimostrativa',onsite:false}));});}
-function addAbsenceExamples(data){if(!data.absences.some(x=>x.from<='2026-11-19'&&(x.to||x.from)>='2026-11-19')&&!data.entries.some(x=>x.date==='2026-11-19'))data.absences.push({id:'absence-demo-vacation',type:'Ferie',from:'2026-11-19',to:'2026-11-19',status:'Approvata',approver:'Alessio Cona',cc:'',note:'Giornata di ferie approvata'});if(!data.entries.some(x=>x.date==='2026-11-18')&&data.absences.some(x=>x.from==='2026-11-18'&&x.status==='Approvata'&&x.type==='Permesso'))data.entries.push({id:'absence-demo-work',date:'2026-11-18',client:'tanks',project:'ta',task:'a',hours:6,note:'Analisi funzionale',onsite:false});data.absenceTimesheetDemoVersion=1;return data;}
+function addAbsenceExamples(data){if(!data.absences.some(x=>x.from<='2026-11-19'&&(x.to||x.from)>='2026-11-19')&&!data.entries.some(x=>x.date==='2026-11-19'))data.absences.push({id:'absence-demo-vacation',type:'Ferie',from:'2026-11-19',to:'2026-11-19',status:'Approvata',approver:'Giulia Rossi',cc:'',note:'Giornata di ferie approvata'});if(!data.entries.some(x=>x.date==='2026-11-18')&&data.absences.some(x=>x.from==='2026-11-18'&&x.status==='Approvata'&&x.type==='Permesso'))data.entries.push({id:'absence-demo-work',date:'2026-11-18',client:'tanks',project:'ta',task:'a',hours:6,note:'Analisi funzionale',onsite:false});data.absenceTimesheetDemoVersion=1;return data;}
 const seed = () => addAbsenceExamples({
  entries:[
  ...periodDemoEntries(),...stateDemoEntries(),
@@ -34,14 +34,34 @@ const seed = () => addAbsenceExamples({
  {id:'e4',date:TODAY,client:'agic',project:'meet',task:'default',hours:1,note:'Riunione di progetto',onsite:false},
  ...['2026-11-09','2026-11-10'].map((date,i)=>({id:'past'+i,date,client:'tanks',project:'ta',task:'a',hours:8,note:'Analisi funzionale e confronto con il team',onsite:false}))],
  expenses:[{id:'x1',date:TODAY,client:'tanks',project:'ta',task:'a',category:'Pranzo di lavoro',amount:24.5,trace:'yes',note:'',files:[],status:'Bozza'},{id:'x2',date:'2026-11-10',client:'bionics',project:'bc',task:'mag',category:'Trasferta',amount:92,trace:'yes',note:'Trasferta di progetto',files:[],status:'Registrata'},{id:'x3',date:'2026-11-09',client:'tanks',project:'ta',task:'a',category:'Parcheggio',amount:30,trace:'no',note:'',files:[],status:'Registrata'}],
- absences:[{id:'l1',type:'Ferie',from:'2026-11-23',to:'2026-11-24',status:'In approvazione',approver:'Alessio Cona',cc:'',note:''},{id:'l2',type:'Permesso',from:'2026-11-18',to:'2026-11-18',start:'14:00',end:'16:00',status:'Approvata',approver:'Franco Belli',cc:'',note:''},{id:'l3',type:'Permesso',from:'2026-11-06',to:'2026-11-06',start:'09:00',end:'10:00',status:'Respinta',approver:'Amedeo Tatone',note:'',reason:'Esempio: concordare una fascia oraria alternativa con il responsabile.'}],
- permissions:[{id:'p1',client:'tanks',project:'ta',manager:'Franco Belli',unlimited:false,period:'1–30 novembre 2026',status:'Attiva',reason:''},{id:'p2',client:'bionics',project:'bc',manager:'Alessio Cona',unlimited:true,period:'',status:'Attiva',reason:''},{id:'p3',client:'tanks',project:'te',manager:'Amedeo Tatone',unlimited:false,period:'16–30 novembre 2026',status:'In approvazione',reason:'Supporto ai test'}],
+ absences:[{id:'l1',type:'Ferie',from:'2026-11-23',to:'2026-11-24',status:'In approvazione',approver:'Giulia Rossi',cc:'',note:''},{id:'l2',type:'Permesso',from:'2026-11-18',to:'2026-11-18',start:'14:00',end:'16:00',status:'Approvata',approver:'Paolo Ferri',cc:'',note:''},{id:'l3',type:'Permesso',from:'2026-11-06',to:'2026-11-06',start:'09:00',end:'10:00',status:'Respinta',approver:'Elena Riva',note:'',reason:'Esempio: concordare una fascia oraria alternativa con il responsabile.'}],
+ permissions:[{id:'p1',client:'tanks',project:'ta',manager:'Paolo Ferri',unlimited:false,period:'1–30 novembre 2026',status:'Attiva',reason:''},{id:'p2',client:'bionics',project:'bc',manager:'Giulia Rossi',unlimited:true,period:'',status:'Attiva',reason:''},{id:'p3',client:'tanks',project:'te',manager:'Elena Riva',unlimited:false,period:'16–30 novembre 2026',status:'In approvazione',reason:'Supporto ai test'}],
  settings:{weekends:false},periodSubmissions:{},periodStates:{...demoPeriodStates},periodStatesDemoVersion:1,processedHistoryDemoVersion:1,periodDemoVersion:1
 });
 
 const dayDate = day => new Date(day+'T12:00:00');
 const toDay = day => [day.getFullYear(), String(day.getMonth()+1).padStart(2,'0'), String(day.getDate()).padStart(2,'0')].join('-');
 const today = () => toDay(new Date());
+function addDecemberExamples(db){
+ if(db.agicDecemberDemoVersion)return false;
+ const demoNames={'Alessio Cona':'Giulia Rossi','Franco Belli':'Paolo Ferri','Amedeo Tatone':'Elena Riva'};
+ for(const row of db.absences)if(demoNames[row.approver])row.approver=demoNames[row.approver];
+ for(const row of db.permissions)if(demoNames[row.manager])row.manager=demoNames[row.manager];
+ const add=(table,row)=>{if(!db[table].some(item=>item.id===row.id))db[table].push(row);};
+ for(const [date,client,project,task,note] of [['2026-12-01','bionics','bc','mag','UAT magazzino e produzione · scenari validati'],['2026-12-02','tanks','ta','a','Workshop Finance · riconciliazioni e analisi requisiti']]){
+  const existing=dayAccounting(db,date).total,available=Math.max(0,8-existing);
+  if(available){const internal=Math.min(1,available),external=available-internal;
+   if(external)add('entries',{id:'agic26-hours-'+date,date,client,project,task,hours:external,note,onsite:true});
+   add('entries',{id:'agic26-training-'+date,date,client:'agic',project:'training',task:'default',hours:internal,note:'Preparazione MB-800 e condivisione casi di test BC',onsite:false});
+  }
+ }
+ add('expenses',{id:'agic26-expense',date:'2026-12-01',client:'bionics',project:'bc',task:'mag',category:'Trasferta',amount:85,trace:'yes',note:'Trasferta Roma–Bologna per workshop Operations · ricevuta dimostrativa',files:[],status:'Registrata'});
+ add('expenses',{id:'agic26-expense-draft',date:'2026-12-02',client:'tanks',project:'ta',task:'a',category:'Pranzo di lavoro',amount:22.5,trace:'yes',note:'Workshop Finance · giustificativo da allegare',files:[],status:'Bozza'});
+ add('absences',{id:'agic26-absence',type:'Ferie',from:'2026-12-28',to:'2026-12-30',status:'Approvata',approver:'Giulia Rossi',cc:'',note:'Piano ferie concordato per chiusura anno.'});
+ add('absences',{id:'agic26-permission',type:'Permesso',from:'2026-12-11',to:'2026-12-11',start:'15:00',end:'17:00',status:'In approvazione',approver:'Giulia Rossi',cc:'',note:'Richiesta personale dimostrativa.'});
+ add('permissions',{id:'agic26-project-access',client:'tanks',project:'ta',manager:'Giulia Rossi',unlimited:false,period:'1–31 dicembre 2026',status:'Attiva',reason:'Presidio assistenza Finance BC · 26/0921'});
+ db.agicDecemberDemoVersion=1;return true;
+}
 function initialize(referenceDay=today()){
  let storageAvailable=true, db, newWebInstall=false;
  try { const raw=localStorage.getItem(KEY);newWebInstall=!raw; db=raw?JSON.parse(raw):seed(); if(!Array.isArray(db.entries)||!Array.isArray(db.expenses)||!Array.isArray(db.absences)||!Array.isArray(db.permissions)||!db.settings) throw Error(); } catch { db=seed(); }
@@ -53,7 +73,7 @@ function initialize(referenceDay=today()){
  if(!db.processedHistoryDemoVersion){for(const start of Object.keys(db.periodStates)){if(start<'2026-11-01')db.periodStates[start]='Elaborato';}for(const start of Object.keys(db.periodSubmissions)){if(start<'2026-11-01')db.periodSubmissions[start].status='Elaborato';}db.periodStates['2026-11-01']='Aperto';delete db.periodSubmissions['2026-11-01'];db.processedHistoryDemoVersion=1;try{localStorage.setItem(KEY,JSON.stringify(db));}catch{storageAvailable=false;}}
  if(!db.absenceTimesheetDemoVersion){addAbsenceExamples(db);try{localStorage.setItem(KEY,JSON.stringify(db));}catch{storageAvailable=false;}}
  if(!db.directoryDemoVersion){
-  db.absences.forEach(x=>{if(x.approver==='Responsabile di progetto')x.approver='Alessio Cona';});
+  db.absences.forEach(x=>{if(x.approver==='Responsabile di progetto')x.approver='Giulia Rossi';});
   db.permissions.forEach((x,i)=>{if(['Responsabile di commessa','Responsabile di progetto'].includes(x.manager))x.manager=people[i%people.length];});
   db.directoryDemoVersion=1;try{localStorage.setItem(KEY,JSON.stringify(db));}catch{storageAvailable=false;}
  }
@@ -65,6 +85,7 @@ function initialize(referenceDay=today()){
   }
   try{localStorage.setItem(KEY,JSON.stringify(db));}catch{storageAvailable=false;}
  }
+ if(addDecemberExamples(db)){try{localStorage.setItem(KEY,JSON.stringify(db));}catch{storageAvailable=false;}}
  return {db,storageAvailable};
 }
 const states=['Aperto','In approvazione','Approvato','In errore','Elaborato','Stornato'];

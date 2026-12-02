@@ -9,9 +9,9 @@ const growthQuizzes = {
   answers:['Con un link pubblico','Attraverso un canale autorizzato','Inviandolo a un account personale'],correct:1
  }
 };
-function learningEditions(state,course){
- return state.preferences.learning?.francesco?.[course.id] || [{
-  id:'prima',version:'1',lessons:course.lessons.map(([id])=>id).filter(id=>peopleStore.lessons?.[course.id]?.includes(id)),
+function learningEditions(state,course,person='francesco'){
+ return state.preferences.learning?.[person]?.[course.id] || [{
+  id:'prima',version:'1',lessons:course.lessons.map(([id])=>id).filter(id=>person==='francesco'&&peopleStore.lessons?.[course.id]?.includes(id)),
   due:course.due,attempts:[],certificate:null
  }];
 }
@@ -37,7 +37,7 @@ function gradeLearningQuiz(edition,course,answer){
  if(passed){
   const expiry=new Date(day+'T12:00:00Z');
   expiry.setUTCDate(expiry.getUTCDate()+365);
-  edition.certificate={id:suiteId(),title:course.title,person:portalPerson('francesco').name,version:edition.version,issued:day,expires:expiry.toISOString().slice(0,10)};
+  edition.certificate={id:suiteId(),title:'Attestato interno · '+course.title,person:portalPerson('francesco').name,version:edition.version,issued:day,expires:expiry.toISOString().slice(0,10)};
  }
  return passed;
 }
@@ -68,7 +68,7 @@ function learningCourses(id){
  }).join('');
  let quizBody='';
  if(edition.certificate)quizBody=courseCertificate(course,edition);
- else quizBody=specialPanel('Quiz finale','<p>Una domanda. Una risposta corretta rilascia un attestato valido 365 giorni.</p>'+
+ else quizBody=specialPanel('Quiz finale','<p>Verifica interna AGIC: il quiz rilascia un attestato dimostrativo di completamento, valido 365 giorni. Per la certificazione Microsoft occorre sostenere l’esame ufficiale.</p>'+
   (edition.attempts.length?'<p>Ultimo tentativo del '+portalDate(edition.attempts.at(-1).date)+' · Da ripetere</p>':'')+
   (allDone?learningControl('quiz',edition.attempts.length?'Riprova quiz':'Inizia quiz',course,edition):'<p>Completa le lezioni per accedere al quiz.</p>'));
  const renewal=learningState(edition)==='Scaduto'?specialPanel('Rinnovo',learningControl('renew','Richiedi rinnovo',course,edition)):'';

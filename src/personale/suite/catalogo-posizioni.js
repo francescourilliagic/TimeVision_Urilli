@@ -82,7 +82,9 @@ function professionTree(id){
  const node=(path,label,caption,current=false)=>`<button type="button" class="tv-org-node" data-profession-path="${portalEscape(JSON.stringify(path))}" ${current?'aria-current="true"':''}><span class="tv-org-node-name"><small>${portalEscape(caption)}</small><strong>${portalEscape(label)}</strong></span></button>`;
  const ancestors=selected.map((value,index)=>node(selected.slice(0,index+1),value,professionDepth[index],index===depth-1));
  const root=node([],'Percorsi professionali','Struttura professionale',depth===0);
- const children=[...groups].map(([value,rows])=>node([...selected,value],value,professionDepth[depth]+' · '+rows.length+' '+(rows.length===1?'posizione':'posizioni')));
+ const levelOrder=['Junior','Experienced Analyst','Consultant','Team Leader','Manager','Partner','Senior Partner'];
+ const orderedGroups=[...groups].sort(([a],[b])=>depth===3?(levelOrder.includes(a)?levelOrder.indexOf(a):99)-(levelOrder.includes(b)?levelOrder.indexOf(b):99):a.localeCompare(b,'it'));
+ const children=orderedGroups.map(([value,rows])=>node([...selected,value],value,professionDepth[depth]+' · '+rows.length+' '+(rows.length===1?'posizione':'posizioni')));
  const leaf=depth===4?subset[0]:null;
  const tree=`<div class="tv-org-tree tv-profession-tree"><div class="tv-org-ancestors">${depth?root+ancestors.slice(0,-1).join(''):''}</div><div class="tv-org-current">${depth?ancestors.at(-1):root}</div>
  ${children.length?'<div class="tv-org-branch"><h3>'+professionDepth[depth]+'</h3><div class="tv-org-children">'+children.join('')+'</div></div>':''}

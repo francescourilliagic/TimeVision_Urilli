@@ -12,7 +12,7 @@ function orgBaseline(id) {
  const seed=portalPeople.find(person=>person.id===id);
  if(!seed)return null;
  const alias=seed.name.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,'').replaceAll(' ','.');
- return {...seed,entity:'AGIC Technology',contact:alias+'@agic.example',workHours:40,level:id==='francesco'?'Specialist':null,positionId:id==='francesco'?'demo-posizione-bc':null};
+ return {...seed,entity:'AGIC Technology',contact:alias+'@agic.example',workHours:40,level:seed.level||'Consultant',positionId:seed.positionId||(id==='francesco'?'demo-posizione-bc':null)};
 }
 function orgVersions(state) {
  const changes=[];
@@ -96,7 +96,7 @@ function orgCheckHierarchy(state,person,date,patch) {
 defineFlow('struttura','03','Assegnazioni organizzative',{
  view:['hr'],create:['hr'],item:'assegnazione',display:['person','date','team'],
  description:'Aggiorna team, sede, responsabile o posizione con una decorrenza. La conferma aggiorna rapporto e organigramma.',
- fields:[personField,effectiveDate,choice('team','Nuovo team',['Business Central','People','IT'],{optional:true}),choice('manager','Nuovo responsabile',orgManagerOptions,{optional:true}),choice('site','Nuova sede',['Roma','Milano'],{optional:true}),choice('position','Nuova posizione',orgPositions,{optional:true}),decisionReason],
+ fields:[personField,effectiveDate,choice('team','Nuovo team',[...new Set(portalPeople.map(person=>person.team))],{optional:true}),choice('manager','Nuovo responsabile',orgManagerOptions,{optional:true}),choice('site','Nuova sede',['Roma','Milano','Bologna'],{optional:true}),choice('position','Nuova posizione',orgPositions,{optional:true}),decisionReason],
  describe:row=>portalPerson(row.data.person)?.name||'Assegnazione',
  beforeCreate(data,state){
   const patch=orgAssignmentPatch(data,state),current=orgCheckVersion(state,data.person,data.date,patch);

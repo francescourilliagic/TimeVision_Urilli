@@ -3,7 +3,7 @@ const projectGrowthPath='area/crescita/';
 const projectPollTabs=[['riepilogo','Riepilogo'],['questionario','Questionario'],['risultati','Risultati']];
 const projectClimatePoll={
  id:'clima-lavoro',status:'Pubblicato',
- data:{title:'Clima e modalità di lavoro',question:'Quale modalità di lavoro preferisci?',due:'2027-01-31',threshold:5},
+ data:{title:'Clima e modalità di lavoro',question:'Quale modalità di lavoro preferisci?',due:'2026-12-22',threshold:5},
  categories:[['Ibrida',11],['Da remoto',5],['In sede',2]]
 };
 let projectPollFilter={search:'',status:''};
@@ -92,8 +92,7 @@ function projectTrainingWorkspace(tab){
    const evidence=ownRecords('evidenze',state).filter(row=>(row.data.person||'francesco')===person.id&&row.status==='Verificata');
    return [[name,portalEscape(person.job),String(evidence.length)]];
   }
-  if(person.id!=='francesco')return tab==='formazione'?[[name,'Nessun corso registrato','—']]:[];
-  return portalCourses.flatMap(course=>learningEditions(state,course).flatMap(edition=>{
+  return portalCourses.filter(course=>state.preferences.learning?.[person.id]?.[course.id]||person.id==='francesco').flatMap(course=>learningEditions(state,course,person.id).flatMap(edition=>{
    if(tab==='certificazioni')return edition.certificate?[[name,portalEscape(edition.certificate.title),portalDate(edition.certificate.expires),portalEscape(learningState(edition))]]:[];
    return [[name,portalEscape(course.title),edition.lessons.length+' / '+course.lessons.length]];
   }));

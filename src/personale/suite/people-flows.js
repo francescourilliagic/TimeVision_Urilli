@@ -52,7 +52,7 @@ defineFlow('turni','06','Turni e copertura',{
  view:['employee','manager','hr','facilities'],create:teamActors,item:'turno',display:['date','person','from','to','site'],
  description:'Il piano conserva le bozze. Solo i turni pubblicati entrano nel calendario personale.',
  canSee:(row,actor)=>actor!=='employee'||(row.status==='Pubblicato'&&row.data.person==='francesco'),
- fields:[field('title','Nome turno'),personField,effectiveDate,field('from','Inizio','time'),field('to','Fine','time'),choice('site','Sede',['Roma','Milano'])],
+ fields:[field('title','Nome turno'),personField,effectiveDate,field('from','Inizio','time'),field('to','Fine','time'),choice('site','Sede',['Roma','Milano','Bologna'])],
  beforeCreate(data){shiftInterval(data.date,data.from,data.to);},
  steps:[step('Bozza','Pubblicato','Pubblica turno',teamActors,{apply(row,data,state){
   const d=row.data,slot=shiftInterval(d.date,d.from,d.to);
@@ -103,7 +103,7 @@ defineFlow('variazioni-assenze','08','Variazioni di assenze approvate',{
 defineFlow('assegnazioni','10','Assegnazioni di commessa',{
  view:['manager','project','finance'],create:['project'],item:'assegnazione',display:['title','person','from','to'],
  description:'Definisci perimetro e validità. L’abilitazione nel motore TimeVision segue il flusso Commesse.',
- fields:[choice('title','Commessa',['26/0921 · Progetto assistenza','26/1217 · Implementazione BC','26/0940 · Evolutive Shopware']),personField,
+ fields:[choice('title','Commessa',['26/0921 · Progetto assistenza','24/1183 · Implementazione BC Fase 2','26/0940 · Evolutive SW']),personField,
  choice('scope','Ruolo',['Consulente','Project manager','Approvatore commessa']),field('from','Valida dal','date'),field('to','Valida al','date')],
  beforeCreate(data){if(data.from>data.to)throw Error('Intervallo di validità non valido.');},
  steps:[step('Bozza','Attiva','Conferma assegnazione',['project']),step('Attiva','Revocata','Registra revoca',['project'],{fields:[decisionReason],apply:remember()})]
@@ -162,7 +162,7 @@ defineFlow('evidenze','18','Evidenze di competenza',{
  fields:[choice('title','Competenza',['Processi ERP','Business Central']),effectiveDate,field('evidence','Evidenza dimostrativa','textarea')],
  steps:[step('Proposta','Verificata','Valida evidenza',teamActors),step('Proposta','Respinta','Respingi evidenza',teamActors,{fields:[decisionReason],apply:remember()})]
 });
-const trainingSeats=['Fondamenti di Business Central','Sicurezza digitale'];
+const trainingSeats=portalCourses.map(course=>course.title);
 defineFlow('richieste-formazione','19','Richieste e iscrizioni formazione',{
  view:peopleRoles,create:['employee'],own:['employee'],item:'richiesta',display:['title','date','fee'],
  fields:[choice('title','Corso',trainingSeats),effectiveDate,field('fee','Costo simulato','money',{min:0}),field('motivation','Motivazione','textarea')],

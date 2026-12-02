@@ -65,6 +65,8 @@ function presencePage(){
  <p class="portal-muted">Le timbrature sono salvate nel browser. Per imputare ore a cliente e commessa, apri il <a class="portal-inline-link" href="#timesheet">Timesheet</a>.</p></section>`);
 }
 const portalSpaces=[
+ {id:'bologna-torri',name:'Sala Due Torri',place:'Bologna',capacity:10,equipment:'Schermo, videocamera e lavagna'},
+ {id:'bologna-portici',name:'Scrivania Portici',place:'Bologna',capacity:1,equipment:'Monitor e docking station'},
  {id:'roma-atlas',name:'Sala Atlas',place:'Roma',capacity:6,equipment:'Schermo e videocamera'},
  {id:'roma-aurora',name:'Scrivania Aurora',place:'Roma',capacity:1,equipment:'Monitor e docking station'},
  {id:'milano-darsena',name:'Sala Darsena',place:'Milano',capacity:8,equipment:'Schermo e lavagna'},

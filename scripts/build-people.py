@@ -6,7 +6,7 @@ src = root / "src/personale"
 scripts = [
     "timevision-bridge", "app", "people-data", "people", "operations", "chargeability",
     "suite/catalog", "suite/core", "suite/people-flows", "suite/finance-flows",
-    "suite/admin-flows", "suite/special", "suite/fixtures", "suite/organizzazione", "suite/catalogo-posizioni", "suite/journeys-documents", "suite/crescita", "suite/ui", "suite/project-growth", "navigation", "integration",
+    "suite/admin-flows", "suite/special", "suite/fixtures", "suite/organizzazione", "suite/catalogo-posizioni", "suite/journeys-documents", "suite/crescita", "suite/ui", "suite/project-growth", "navigation", "suite/demo-december", "integration",
 ]
 parts = [f"// {name}\n" + (src / f"{name}.js").read_text() for name in scripts]
 (root / "dist/people-workspace.js").write_text("(() => {\n" + "\n".join(parts) + "\n})();\n")
