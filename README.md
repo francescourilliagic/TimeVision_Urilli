@@ -70,3 +70,7 @@ Facilities vede sedi, spazi e prenotazioni future di tutte le persone. La vista 
 Verifica browser: creazione carta per Luca, approvazione, consultazione prenotazione altrui, nessun errore JS o overflow a 390 px.
 
 La vista 3D degli spazi è stata rimossa su richiesta: sono ripristinati elenco e prenotazioni standard.
+
+## Home operative per ruolo
+Le home di Direzione, Recruiter, HR, Procurement, IT, Amministratore e Tutor ora mostrano indicatori specifici, pratiche con azioni autorizzate, date operative e registri sintetici. Il piano assunzioni espone FTE approvati e costo annuo previsto. IT include la coda assistenza; i processi distinguono attività disponibili e in attesa di prerequisiti. Le home mantengono le autorizzazioni dei flussi, i record e la persistenza esistenti. Preassunto e Gestore canale conservano le proprie viste dedicate.
+Verifica Chrome: sette ruoli, quattro indicatori ciascuno, 99 destinazioni complessive senza accesso limitato, layout 390px senza overflow, nessun errore JavaScript; controllo visivo desktop e mobile. Le date del catalogo posizioni sono escluse dall’agenda operativa.

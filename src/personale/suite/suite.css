@@ -105,3 +105,4 @@
  .suite-metrics {gap:12px}
  .topbar #role {max-width:min(156px,43vw)}
 }
+.role-state-summary{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 16px}.role-state-summary span{font-size:12px;padding:7px 10px;background:var(--soft);border-radius:8px;color:var(--ink)}.role-state-summary b{margin-left:7px;font-variant-numeric:tabular-nums}.role-register>p{font-size:13px;color:var(--muted);line-height:1.6}.role-shortcuts{display:grid;gap:10px}.role-dashboard .stack{display:grid;gap:16px;min-width:0}.role-dashboard .row-content{min-width:0;overflow-wrap:anywhere}.role-dashboard .role-register .section-line{flex-wrap:wrap;gap:10px}
