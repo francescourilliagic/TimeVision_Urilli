@@ -210,8 +210,15 @@ defineScreen('report','36','Report e condivisione',['employee','manager','hr','f
    ${row.owner===role?specialButton(row.data.recipient?'Cambia destinatario':'Condividi report','report-share',id):''}
    ${row.owner===role&&row.data.recipient?specialButton('Revoca condivisione','report-revoke',id):''}</div>`);
  }
- return (role==='employee'?specialPanel('Ore e chargeability','<p>Analisi personale basata sul Timesheet.</p><a class="text-link" href="#statistiche">Apri il dettaglio ore →</a>'):'')+
-  specialPanel('Libreria report',suiteList(rows.map(item=>recordLink('report',item,item.data.title+' · '+item.data.period))),
+ if(role==='employee'){
+  const {annual,months}=TimeVision.chargeability(chargeYear),month=months[chargeMonth];
+  const saved=rows.slice().sort((a,b)=>(b.data.period||'').localeCompare(a.data.period||''));
+  return `<div class="report-dashboard"><section class="report-hero"><div><span class="eyebrow">REPORT PERSONALE · ${chargeYear}</span><h2>Le tue ore, in sintesi.</h2><p>Chargeability calcolata dalle registrazioni del Timesheet, con il target di riferimento demo.</p><a class="primary" href="#statistiche">Apri dettaglio ore ${icon('arrow')}</a></div><div class="report-highlight"><span>Chargeability annua</span><strong>${percentLabel(annual.percent)}</strong><small>${hoursLabel(annual.chargeable)} chargeable su ${hoursLabel(annual.classified)} classificate</small></div></section>
+  <div class="report-metrics"><a href="#statistiche"><span>${portalEscape(chargeMonthName(chargeMonth))} · Chargeable</span><strong>${hoursLabel(month.chargeable)}</strong><small>${percentLabel(month.percent)} delle ore classificate</small></a><a href="#statistiche"><span>Non chargeable</span><strong>${hoursLabel(month.nonChargeable)}</strong><small>Nel mese selezionato</small></a><a href="#statistiche"><span>Target annuo demo</span><strong>${percentLabel(chargeTarget)}</strong><small>${annual.unclassified?hoursLabel(annual.unclassified)+' da classificare':'Ore classificate dal Timesheet'}</small></a></div>
+  <section class="panel report-actions-panel"><div class="section-line"><div><span class="eyebrow">AZIONE SUCCESSIVA</span><h2>Vai direttamente al flusso</h2></div></div><div class="report-shortcuts"><a href="#statistiche">Esplora andamento e periodi ${icon('chevron')}</a><a href="#timesheet">Apri il Timesheet ${icon('chevron')}</a><a href="#commesse">Consulta le commesse ${icon('chevron')}</a></div></section>
+  ${saved.length?`<details class="panel report-saved"><summary>Report salvati <span>${saved.length}</span></summary>${suiteList(saved.map(item=>recordLink('report',item,item.data.title+' · '+item.data.period)))}</details>`:''}</div>`;
+ }
+ return specialPanel('Libreria report',suiteList(rows.map(item=>recordLink('report',item,item.data.title+' · '+item.data.period))),
   Object.values(reportAccess).some(list=>list.includes(role))?specialButton('Crea report','report-new','','primary'):'');
 });
 specialMutation('report-new','Definisci report',[

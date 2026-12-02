@@ -229,8 +229,36 @@ function workspaceHome(){
   recruiter:'Selezione e posizioni',procurement:'Acquisti',director:'Controllo e decisioni',project:'Commesse e opportunità',facilities:'Sedi e copertura',tutor:'Percorsi assegnati'};
  const queues=modules.flatMap(module=>module.steps?ownRecords(module.id,state)
   .filter(row=>module.steps.some(action=>canAct(module,row,action))).map(row=>[module,row]):[]);
+ if(role==='project')return projectWorkspaceHome(modules,state,queues);
  return `${heading(titles[role]||suiteRoles[role],'Contesto '+suiteRoles[role]+' · Dati dimostrativi')}
  <div class="suite-content">${specialPanel('Pratiche da gestire',queues.length?
   suiteList(queues.slice(0,8).map(([module,row])=>recordLink(module.id,row,module.title+' · '+flowTitle(module,row)))):portalEmpty('Nessuna pratica richiede un’azione.'))}</div>`;
+}
+function projectWorkspaceHome(modules,state,queues){
+ const assignments=ownRecords('assegnazioni',state).filter(row=>canSeeRecord(findSuiteModule('assegnazioni'),row));
+ const activeAssignments=assignments.filter(row=>row.status==='Attiva');
+ const actionable=queues.filter(([module,row])=>module.id!=='assegnazioni'||row.status!=='Attiva');
+ const opportunities=ownRecords('vendite',state),openOpportunities=opportunities.filter(row=>!['Vinta','Persa','Bozza contabile richiesta'].includes(row.status));
+ const value=openOpportunities.reduce((total,row)=>total+Number(row.data.value||0),0);
+ const today=TimeVision.today,limit=new Date(today+'T12:00:00');limit.setDate(limit.getDate()+30);const cutoff=limit.toISOString().slice(0,10);
+ const deadlines=[...activeAssignments.map(row=>({module:findSuiteModule('assegnazioni'),row,date:row.data.to})),
+  ...openOpportunities.map(row=>({module:findSuiteModule('vendite'),row,date:row.data.offerSnapshot?.valid||row.data.due}))]
+  .filter(item=>item.date&&item.date>=today&&item.date<=cutoff).sort((a,b)=>a.date.localeCompare(b.date));
+ const priority=[...actionable.map(([module,row])=>({module,row})),...deadlines.map(({module,row})=>({module,row}))]
+  .filter((item,index,all)=>all.findIndex(candidate=>candidate.row.id===item.row.id)===index).slice(0,5);
+ const priorityRows=priority.map(({module,row})=>{
+  const date=row.data.to||row.data.offerSnapshot?.valid||row.data.due;
+  const context=date?'Scadenza '+portalDate(date):row.data.client||'Passaggio disponibile nel flusso';
+  const tint=module.id==='assegnazioni'?'pink':'orange';
+  return actionRow(module.id==='assegnazioni'?'briefcase':'growth',tint,portalEscape(module.title+' · '+flowTitle(module,row)),portalEscape(context),flowBadge(row.status),'moduli/'+module.id+'/'+row.id);
+ }).join('');
+ const opportunityLinks=openOpportunities.slice(0,3).map(row=>`<a class="project-opportunity" href="#moduli/vendite/${portalEscape(row.id)}"><span><strong>${portalEscape(flowTitle(findSuiteModule('vendite'),row))}</strong><small>${portalEscape(row.data.client||'Cliente demo')} · ${portalEscape(row.status)}</small></span><b>${cash(row.data.value||0)}</b>${icon('chevron')}</a>`).join('');
+ const nearest=deadlines[0];
+ return `${heading('Commesse e opportunità','Assegnazioni attive, scadenze e pipeline commerciale in un’unica vista.')}
+ <div class="project-dashboard"><section class="role-hero"><div><span class="eyebrow">PROJECT MANAGER · PORTAFOGLIO</span><h2>Fai avanzare il lavoro.</h2><p>Le pratiche prioritarie portano direttamente al punto in cui intervenire.</p></div><a class="primary" href="#moduli/vendite">Apri le opportunità ${icon('arrow')}</a></section>
+ <div class="role-metrics"><a href="#moduli/assegnazioni"><span>Assegnazioni attive</span><strong>${activeAssignments.length}</strong><small>Persone e commesse assegnate</small></a><a href="#moduli/vendite"><span>Opportunità da far avanzare</span><strong>${actionable.filter(([module])=>module.id==='vendite').length}</strong><small>Con passaggio disponibile</small></a><a href="#moduli/vendite"><span>Opportunità aperte</span><strong>${openOpportunities.length}</strong><small>Proposta e qualificazione</small></a><a href="#moduli/vendite"><span>Valore previsto</span><strong>${cash(value)}</strong><small>Totale delle opportunità aperte</small></a></div>
+ <div class="role-dashboard-grid"><section class="panel role-priorities"><div class="section-line"><div><span class="eyebrow">PRIORITÀ E SCADENZE</span><h2>Prossime azioni</h2></div><a class="text-link" href="#moduli/assegnazioni">Tutte le assegnazioni ${icon('arrow')}</a></div><div class="rows">${priorityRows||portalEmpty('Non ci sono attività urgenti in questo momento.')}</div></section>
+ <div class="stack"><section class="panel"><div class="section-line"><div><span class="eyebrow">PIPELINE COMMERCIALE</span><h2>Opportunità da seguire</h2></div><a class="text-link" href="#moduli/vendite">Apri pipeline</a></div><div class="project-opportunities">${opportunityLinks||portalEmpty('Nessuna opportunità aperta.')}</div></section>
+ <section class="panel project-next"><span class="eyebrow">PROSSIMA SCADENZA</span>${nearest?`<a href="#moduli/${nearest.module.id}/${portalEscape(nearest.row.id)}"><strong>${portalEscape(flowTitle(nearest.module,nearest.row))}</strong><span>${portalDate(nearest.date)} · ${portalEscape(nearest.module.title)}</span>${icon('arrow')}</a>`:'<p>Nessuna scadenza imminente.</p>'}</section></div></div></div>`;
 }
 peoplePages.moduli=suitePage;

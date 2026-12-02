@@ -2235,8 +2235,15 @@ defineScreen('report','36','Report e condivisione',['employee','manager','hr','f
    ${row.owner===role?specialButton(row.data.recipient?'Cambia destinatario':'Condividi report','report-share',id):''}
    ${row.owner===role&&row.data.recipient?specialButton('Revoca condivisione','report-revoke',id):''}</div>`);
  }
- return (role==='employee'?specialPanel('Ore e chargeability','<p>Analisi personale basata sul Timesheet.</p><a class="text-link" href="#statistiche">Apri il dettaglio ore →</a>'):'')+
-  specialPanel('Libreria report',suiteList(rows.map(item=>recordLink('report',item,item.data.title+' · '+item.data.period))),
+ if(role==='employee'){
+  const {annual,months}=TimeVision.chargeability(chargeYear),month=months[chargeMonth];
+  const saved=rows.slice().sort((a,b)=>(b.data.period||'').localeCompare(a.data.period||''));
+  return `<div class="report-dashboard"><section class="report-hero"><div><span class="eyebrow">REPORT PERSONALE · ${chargeYear}</span><h2>Le tue ore, in sintesi.</h2><p>Chargeability calcolata dalle registrazioni del Timesheet, con il target di riferimento demo.</p><a class="primary" href="#statistiche">Apri dettaglio ore ${icon('arrow')}</a></div><div class="report-highlight"><span>Chargeability annua</span><strong>${percentLabel(annual.percent)}</strong><small>${hoursLabel(annual.chargeable)} chargeable su ${hoursLabel(annual.classified)} classificate</small></div></section>
+  <div class="report-metrics"><a href="#statistiche"><span>${portalEscape(chargeMonthName(chargeMonth))} · Chargeable</span><strong>${hoursLabel(month.chargeable)}</strong><small>${percentLabel(month.percent)} delle ore classificate</small></a><a href="#statistiche"><span>Non chargeable</span><strong>${hoursLabel(month.nonChargeable)}</strong><small>Nel mese selezionato</small></a><a href="#statistiche"><span>Target annuo demo</span><strong>${percentLabel(chargeTarget)}</strong><small>${annual.unclassified?hoursLabel(annual.unclassified)+' da classificare':'Ore classificate dal Timesheet'}</small></a></div>
+  <section class="panel report-actions-panel"><div class="section-line"><div><span class="eyebrow">AZIONE SUCCESSIVA</span><h2>Vai direttamente al flusso</h2></div></div><div class="report-shortcuts"><a href="#statistiche">Esplora andamento e periodi ${icon('chevron')}</a><a href="#timesheet">Apri il Timesheet ${icon('chevron')}</a><a href="#commesse">Consulta le commesse ${icon('chevron')}</a></div></section>
+  ${saved.length?`<details class="panel report-saved"><summary>Report salvati <span>${saved.length}</span></summary>${suiteList(saved.map(item=>recordLink('report',item,item.data.title+' · '+item.data.period)))}</details>`:''}</div>`;
+ }
+ return specialPanel('Libreria report',suiteList(rows.map(item=>recordLink('report',item,item.data.title+' · '+item.data.period))),
   Object.values(reportAccess).some(list=>list.includes(role))?specialButton('Crea report','report-new','','primary'):'');
 });
 specialMutation('report-new','Definisci report',[
@@ -3591,9 +3598,37 @@ function workspaceHome(){
   recruiter:'Selezione e posizioni',procurement:'Acquisti',director:'Controllo e decisioni',project:'Commesse e opportunità',facilities:'Sedi e copertura',tutor:'Percorsi assegnati'};
  const queues=modules.flatMap(module=>module.steps?ownRecords(module.id,state)
   .filter(row=>module.steps.some(action=>canAct(module,row,action))).map(row=>[module,row]):[]);
+ if(role==='project')return projectWorkspaceHome(modules,state,queues);
  return `${heading(titles[role]||suiteRoles[role],'Contesto '+suiteRoles[role]+' · Dati dimostrativi')}
  <div class="suite-content">${specialPanel('Pratiche da gestire',queues.length?
   suiteList(queues.slice(0,8).map(([module,row])=>recordLink(module.id,row,module.title+' · '+flowTitle(module,row)))):portalEmpty('Nessuna pratica richiede un’azione.'))}</div>`;
+}
+function projectWorkspaceHome(modules,state,queues){
+ const assignments=ownRecords('assegnazioni',state).filter(row=>canSeeRecord(findSuiteModule('assegnazioni'),row));
+ const activeAssignments=assignments.filter(row=>row.status==='Attiva');
+ const actionable=queues.filter(([module,row])=>module.id!=='assegnazioni'||row.status!=='Attiva');
+ const opportunities=ownRecords('vendite',state),openOpportunities=opportunities.filter(row=>!['Vinta','Persa','Bozza contabile richiesta'].includes(row.status));
+ const value=openOpportunities.reduce((total,row)=>total+Number(row.data.value||0),0);
+ const today=TimeVision.today,limit=new Date(today+'T12:00:00');limit.setDate(limit.getDate()+30);const cutoff=limit.toISOString().slice(0,10);
+ const deadlines=[...activeAssignments.map(row=>({module:findSuiteModule('assegnazioni'),row,date:row.data.to})),
+  ...openOpportunities.map(row=>({module:findSuiteModule('vendite'),row,date:row.data.offerSnapshot?.valid||row.data.due}))]
+  .filter(item=>item.date&&item.date>=today&&item.date<=cutoff).sort((a,b)=>a.date.localeCompare(b.date));
+ const priority=[...actionable.map(([module,row])=>({module,row})),...deadlines.map(({module,row})=>({module,row}))]
+  .filter((item,index,all)=>all.findIndex(candidate=>candidate.row.id===item.row.id)===index).slice(0,5);
+ const priorityRows=priority.map(({module,row})=>{
+  const date=row.data.to||row.data.offerSnapshot?.valid||row.data.due;
+  const context=date?'Scadenza '+portalDate(date):row.data.client||'Passaggio disponibile nel flusso';
+  const tint=module.id==='assegnazioni'?'pink':'orange';
+  return actionRow(module.id==='assegnazioni'?'briefcase':'growth',tint,portalEscape(module.title+' · '+flowTitle(module,row)),portalEscape(context),flowBadge(row.status),'moduli/'+module.id+'/'+row.id);
+ }).join('');
+ const opportunityLinks=openOpportunities.slice(0,3).map(row=>`<a class="project-opportunity" href="#moduli/vendite/${portalEscape(row.id)}"><span><strong>${portalEscape(flowTitle(findSuiteModule('vendite'),row))}</strong><small>${portalEscape(row.data.client||'Cliente demo')} · ${portalEscape(row.status)}</small></span><b>${cash(row.data.value||0)}</b>${icon('chevron')}</a>`).join('');
+ const nearest=deadlines[0];
+ return `${heading('Commesse e opportunità','Assegnazioni attive, scadenze e pipeline commerciale in un’unica vista.')}
+ <div class="project-dashboard"><section class="role-hero"><div><span class="eyebrow">PROJECT MANAGER · PORTAFOGLIO</span><h2>Fai avanzare il lavoro.</h2><p>Le pratiche prioritarie portano direttamente al punto in cui intervenire.</p></div><a class="primary" href="#moduli/vendite">Apri le opportunità ${icon('arrow')}</a></section>
+ <div class="role-metrics"><a href="#moduli/assegnazioni"><span>Assegnazioni attive</span><strong>${activeAssignments.length}</strong><small>Persone e commesse assegnate</small></a><a href="#moduli/vendite"><span>Opportunità da far avanzare</span><strong>${actionable.filter(([module])=>module.id==='vendite').length}</strong><small>Con passaggio disponibile</small></a><a href="#moduli/vendite"><span>Opportunità aperte</span><strong>${openOpportunities.length}</strong><small>Proposta e qualificazione</small></a><a href="#moduli/vendite"><span>Valore previsto</span><strong>${cash(value)}</strong><small>Totale delle opportunità aperte</small></a></div>
+ <div class="role-dashboard-grid"><section class="panel role-priorities"><div class="section-line"><div><span class="eyebrow">PRIORITÀ E SCADENZE</span><h2>Prossime azioni</h2></div><a class="text-link" href="#moduli/assegnazioni">Tutte le assegnazioni ${icon('arrow')}</a></div><div class="rows">${priorityRows||portalEmpty('Non ci sono attività urgenti in questo momento.')}</div></section>
+ <div class="stack"><section class="panel"><div class="section-line"><div><span class="eyebrow">PIPELINE COMMERCIALE</span><h2>Opportunità da seguire</h2></div><a class="text-link" href="#moduli/vendite">Apri pipeline</a></div><div class="project-opportunities">${opportunityLinks||portalEmpty('Nessuna opportunità aperta.')}</div></section>
+ <section class="panel project-next"><span class="eyebrow">PROSSIMA SCADENZA</span>${nearest?`<a href="#moduli/${nearest.module.id}/${portalEscape(nearest.row.id)}"><strong>${portalEscape(flowTitle(nearest.module,nearest.row))}</strong><span>${portalDate(nearest.date)} · ${portalEscape(nearest.module.title)}</span>${icon('arrow')}</a>`:'<p>Nessuna scadenza imminente.</p>'}</section></div></div></div>`;
 }
 peoplePages.moduli=suitePage;
 
@@ -4133,10 +4168,27 @@ function title(path){
 }
 function roleHome(){
  if(role!=='manager')return workspaceHome();
- const requests=TimeVision.reviewRequests().filter(row=>managerBusinessUnit==='Business Central'&&row.status==='In approvazione');
- return heading('Il mio team')+specialPanel('Richieste in attesa',requests.length?
-  portalRows(requests.map(row=>actionRow('checklist','',portalEscape(row.type),portalEscape(row.summary),flowBadge(row.status),'approvazioni/'+row.kind+'/'+row.id))):
-  portalEmpty('Tutte le richieste del team sono state gestite.'));
+ const state=readSuite();
+ const requests=managerBusinessUnit==='Business Central'?TimeVision.reviewRequests().filter(row=>row.status==='In approvazione'):[];
+ const modules=[...new Map(availableWorkspaces().flatMap(item=>item.paths).filter(path=>path.startsWith('moduli/'))
+  .map(path=>findSuiteModule(path.split('/')[1])).filter(module=>module?.steps&&canViewModule(module)).map(module=>[module.id,module])).values()];
+ const queues=modules.flatMap(module=>ownRecords(module.id,state).filter(row=>module.steps.some(action=>canAct(module,row,action))).map(row=>[module,row]));
+ const isoDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value);
+ const priorities=[...requests.map(row=>({title:row.type+' · Francesco Urilli',detail:row.summary,href:'approvazioni/'+row.kind+'/'+row.id,icon:'checklist',status:row.status,kind:'review'})),
+  ...queues.map(([module,row])=>{const dueDate=[row.data.due,row.data.deadline,row.data.to,row.data.valid,row.data.date].find(isoDate);return {title:module.title+' · '+flowTitle(module,row),detail:dueDate?'Scadenza '+portalDate(dueDate):row.data.person?portalPerson(row.data.person)?.name||'Attività del team':'Pratica con un passaggio disponibile',href:'moduli/'+module.id+'/'+row.id,icon:module.id==='assegnazioni'?'briefcase':'growth',status:row.status,kind:'flow'};})];
+ const today=TimeVision.today,limit=new Date(today+'T12:00:00');limit.setDate(limit.getDate()+30);
+ const due=modules.flatMap(module=>ownRecords(module.id,state).filter(row=>canSeeRecord(module,row)).map(row=>{
+  const date=[row.data.due,row.data.deadline,row.data.to,row.data.valid,row.data.date].find(isoDate);
+  return date&&date>=today&&date<=limit.toISOString().slice(0,10)?{module,row,date}:null;
+ }).filter(Boolean)).sort((a,b)=>a.date.localeCompare(b.date));
+ const people=managedPeople();
+ const priorityLinks=priorities.slice(0,5).map(item=>actionRow(item.icon,item.kind==='review'?'orange':'pink',portalEscape(item.title),portalEscape(item.detail),flowBadge(item.status),item.href)).join('');
+ const dueLinks=due.slice(0,3).map(({module,row,date})=>`<a class="manager-agenda-item" href="#moduli/${module.id}/${portalEscape(row.id)}"><span class="manager-date"><small>${new Intl.DateTimeFormat('it-IT',{month:'short'}).format(new Date(date+'T12:00:00'))}</small><strong>${date.slice(8,10)}</strong></span><span><strong>${portalEscape(flowTitle(module,row))}</strong><small>${portalEscape(module.title)} · scade ${portalDate(date)}</small></span>${icon('chevron')}</a>`).join('');
+ return heading('Il tuo team','Una vista sintetica delle richieste, delle attività e delle prossime scadenze.')+
+  `<div class="role-dashboard manager-dashboard"><section class="role-hero"><div><span class="eyebrow">${portalEscape(managerBusinessUnit.toUpperCase())} · TEAM</span><h2>Le priorità del tuo team.</h2><p>Apri una pratica per controllarla e proseguire nel flusso.</p></div><a class="primary" href="#approvazioni">Apri le approvazioni ${icon('arrow')}</a></section>
+  <div class="role-metrics"><a href="#persone/organigramma"><span>Collaboratori nel perimetro</span><strong>${people.length}</strong><small>${portalEscape(managerBusinessUnit)} · inclusi i team leader</small></a><a href="#approvazioni"><span>Richieste TimeVision</span><strong>${requests.length}</strong><small>In attesa della tua decisione</small></a><a href="#moduli/attivita"><span>Pratiche da far avanzare</span><strong>${queues.length}</strong><small>Azioni disponibili nei flussi</small></a><a href="#moduli/obiettivi-team"><span>Scadenze nei prossimi 30 giorni</span><strong>${due.length}</strong><small>Valutazioni, obiettivi e validità</small></a></div>
+  <div class="role-dashboard-grid"><section class="panel role-priorities"><div class="section-line"><div><span class="eyebrow">DA GESTIRE</span><h2>Richieste e attività in attesa</h2></div><a class="text-link" href="#approvazioni">Centro approvazioni ${icon('arrow')}</a></div><div class="rows">${priorityLinks||portalEmpty('Non ci sono pratiche da gestire in questo momento.')}</div></section>
+  <div class="stack"><section class="panel"><div class="section-line"><div><span class="eyebrow">IN SCADENZA</span><h2>Prossime 30 giornate</h2></div></div>${dueLinks||portalEmpty('Nessuna scadenza imminente.')}</section><a class="quick" href="#moduli/obiettivi-team">${icon('growth')}Obiettivi del team ${icon('arrow')}</a></div></div></div>`;
 }
 function approvals(){
  if(section&&detail)return reviewDetail(section,detail);

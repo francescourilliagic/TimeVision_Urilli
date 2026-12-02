@@ -39,10 +39,27 @@ function title(path){
 }
 function roleHome(){
  if(role!=='manager')return workspaceHome();
- const requests=TimeVision.reviewRequests().filter(row=>managerBusinessUnit==='Business Central'&&row.status==='In approvazione');
- return heading('Il mio team')+specialPanel('Richieste in attesa',requests.length?
-  portalRows(requests.map(row=>actionRow('checklist','',portalEscape(row.type),portalEscape(row.summary),flowBadge(row.status),'approvazioni/'+row.kind+'/'+row.id))):
-  portalEmpty('Tutte le richieste del team sono state gestite.'));
+ const state=readSuite();
+ const requests=managerBusinessUnit==='Business Central'?TimeVision.reviewRequests().filter(row=>row.status==='In approvazione'):[];
+ const modules=[...new Map(availableWorkspaces().flatMap(item=>item.paths).filter(path=>path.startsWith('moduli/'))
+  .map(path=>findSuiteModule(path.split('/')[1])).filter(module=>module?.steps&&canViewModule(module)).map(module=>[module.id,module])).values()];
+ const queues=modules.flatMap(module=>ownRecords(module.id,state).filter(row=>module.steps.some(action=>canAct(module,row,action))).map(row=>[module,row]));
+ const isoDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value);
+ const priorities=[...requests.map(row=>({title:row.type+' · Francesco Urilli',detail:row.summary,href:'approvazioni/'+row.kind+'/'+row.id,icon:'checklist',status:row.status,kind:'review'})),
+  ...queues.map(([module,row])=>{const dueDate=[row.data.due,row.data.deadline,row.data.to,row.data.valid,row.data.date].find(isoDate);return {title:module.title+' · '+flowTitle(module,row),detail:dueDate?'Scadenza '+portalDate(dueDate):row.data.person?portalPerson(row.data.person)?.name||'Attività del team':'Pratica con un passaggio disponibile',href:'moduli/'+module.id+'/'+row.id,icon:module.id==='assegnazioni'?'briefcase':'growth',status:row.status,kind:'flow'};})];
+ const today=TimeVision.today,limit=new Date(today+'T12:00:00');limit.setDate(limit.getDate()+30);
+ const due=modules.flatMap(module=>ownRecords(module.id,state).filter(row=>canSeeRecord(module,row)).map(row=>{
+  const date=[row.data.due,row.data.deadline,row.data.to,row.data.valid,row.data.date].find(isoDate);
+  return date&&date>=today&&date<=limit.toISOString().slice(0,10)?{module,row,date}:null;
+ }).filter(Boolean)).sort((a,b)=>a.date.localeCompare(b.date));
+ const people=managedPeople();
+ const priorityLinks=priorities.slice(0,5).map(item=>actionRow(item.icon,item.kind==='review'?'orange':'pink',portalEscape(item.title),portalEscape(item.detail),flowBadge(item.status),item.href)).join('');
+ const dueLinks=due.slice(0,3).map(({module,row,date})=>`<a class="manager-agenda-item" href="#moduli/${module.id}/${portalEscape(row.id)}"><span class="manager-date"><small>${new Intl.DateTimeFormat('it-IT',{month:'short'}).format(new Date(date+'T12:00:00'))}</small><strong>${date.slice(8,10)}</strong></span><span><strong>${portalEscape(flowTitle(module,row))}</strong><small>${portalEscape(module.title)} · scade ${portalDate(date)}</small></span>${icon('chevron')}</a>`).join('');
+ return heading('Il tuo team','Una vista sintetica delle richieste, delle attività e delle prossime scadenze.')+
+  `<div class="role-dashboard manager-dashboard"><section class="role-hero"><div><span class="eyebrow">${portalEscape(managerBusinessUnit.toUpperCase())} · TEAM</span><h2>Le priorità del tuo team.</h2><p>Apri una pratica per controllarla e proseguire nel flusso.</p></div><a class="primary" href="#approvazioni">Apri le approvazioni ${icon('arrow')}</a></section>
+  <div class="role-metrics"><a href="#persone/organigramma"><span>Collaboratori nel perimetro</span><strong>${people.length}</strong><small>${portalEscape(managerBusinessUnit)} · inclusi i team leader</small></a><a href="#approvazioni"><span>Richieste TimeVision</span><strong>${requests.length}</strong><small>In attesa della tua decisione</small></a><a href="#moduli/attivita"><span>Pratiche da far avanzare</span><strong>${queues.length}</strong><small>Azioni disponibili nei flussi</small></a><a href="#moduli/obiettivi-team"><span>Scadenze nei prossimi 30 giorni</span><strong>${due.length}</strong><small>Valutazioni, obiettivi e validità</small></a></div>
+  <div class="role-dashboard-grid"><section class="panel role-priorities"><div class="section-line"><div><span class="eyebrow">DA GESTIRE</span><h2>Richieste e attività in attesa</h2></div><a class="text-link" href="#approvazioni">Centro approvazioni ${icon('arrow')}</a></div><div class="rows">${priorityLinks||portalEmpty('Non ci sono pratiche da gestire in questo momento.')}</div></section>
+  <div class="stack"><section class="panel"><div class="section-line"><div><span class="eyebrow">IN SCADENZA</span><h2>Prossime 30 giornate</h2></div></div>${dueLinks||portalEmpty('Nessuna scadenza imminente.')}</section><a class="quick" href="#moduli/obiettivi-team">${icon('growth')}Obiettivi del team ${icon('arrow')}</a></div></div></div>`;
 }
 function approvals(){
  if(section&&detail)return reviewDetail(section,detail);
