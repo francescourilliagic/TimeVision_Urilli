@@ -116,3 +116,19 @@
 .tv-project-poll-bars meter::-webkit-meter-bar{background:var(--surface-secondary);border:0}
 .tv-project-poll-bars meter::-webkit-meter-optimum-value{background:var(--pink)}
 @media(max-width:850px){.tv-project-surveys{grid-template-columns:minmax(0,1fr)}}
+
+.desktop-web .tv-hr .tv-operational-tabs{flex-wrap:nowrap;scrollbar-width:thin}
+.tv-operational-tabs a{flex:none;white-space:nowrap}
+.tv-operational-detail{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,42%);gap:20px;align-items:start}
+.tv-operational-list,.tv-operational-inspector{min-width:0}
+.tv-operational-inspector{border-left:1px solid var(--line);padding-left:20px}
+.tv-operational-inspector .suite-detail-grid{grid-template-columns:minmax(0,1fr)}
+.tv-inspector-header{display:flex;justify-content:flex-end;margin-bottom:12px}
+.tv-operational-list .portal-filters{flex-wrap:wrap}
+.tv-operational-list a[aria-current=page]{color:var(--pink);font-weight:650}
+@media(max-width:850px){
+ .tv-operational-detail{grid-template-columns:minmax(0,1fr)}
+ .tv-operational-inspector{grid-row:1;border-left:0;padding-left:0}
+}
+.tv-contextual-tabs{margin-bottom:14px}
+.desktop-web .tv-contextual-tabs .portal-tabs{margin-bottom:0}

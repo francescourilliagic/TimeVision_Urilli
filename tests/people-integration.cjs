@@ -60,6 +60,13 @@ const server=http.createServer(async (request,response)=>{
   await page.selectOption('#role','employee');
   await page.evaluate(()=>location.hash='stats');
   await page.locator('#home-performance').waitFor();
+  await page.evaluate(()=>location.hash='documenti/personali/contract');
+  await page.getByRole('region',{name:'Dettaglio',exact:true}).getByRole('link',{name:/Apri PDF/}).waitFor();
+  await page.getByRole('region',{name:'Elenco',exact:true}).getByRole('link',{name:/Contratto di lavoro/}).waitFor();
+  await page.getByRole('link',{name:'Chiudi dettaglio',exact:true}).click();
+  assert.equal(await page.locator('.tv-operational-inspector').count(),0);
+  await page.evaluate(()=>location.hash='stats');
+  await page.locator('#home-performance').waitFor();
   const base=await page.evaluate(()=>{
    const totals=TimeVisionData.chargeability(db,2026);
    return {total:totals.annual.percent,day:homeReferenceDay(),entries:db.entries.map(item=>item.id),nov:totals.months[10]};

@@ -9,6 +9,7 @@ const domainIcons={personale:'checklist',lavoro:'clock',hr:'users',crescita:'gro
 const domainNames={...suiteGroups,personale:'Attività personali',lavoro:'Gestione del lavoro',hr:'Organizzazione e personale',crescita:'Sviluppo e formazione',azienda:'Servizi aziendali'};
 const nativeNames={stats:'Home',timesheet:'Timesheet',expenses:'Spese',absences:'Assenze',permissions:'Abilitazioni commesse',profile:'Profilo',settings:'Impostazioni',support:'Guida e assistenza'};
 const nativeAliases={home:'stats',spese:'expenses',assenze:'absences',commesse:'permissions',profilo:'profile',impostazioni:'settings',supporto:'support'};
+let workspaceGroup='';
 const sessionRole=sessionStorage.getItem('timevision-actor');
 if(Object.hasOwn(suiteRoles,sessionRole))role=sessionRole;
 
@@ -50,19 +51,63 @@ function approvals(){
  if(section&&detail)return reviewDetail(section,detail);
  return heading('Approvazioni')+`<div class="filterbar"><button data-tv-review-filter="pending" aria-pressed="${filter!=='all'}">In attesa</button><button data-tv-review-filter="all" aria-pressed="${filter==='all'}">Tutte</button></div>`+reviewList();
 }
-function areaPage(group){
- const entries=domainEntries(group);
- const source=readSuite();
- const pending=[];
- for(const mod of suiteWorkflows.values()){
-  if(!entries.has('#moduli/'+mod.id))continue;
-  for(const row of ownRecords(mod.id,source)){
-   if(canSeeRecord(mod,row)&&mod.steps.some(s=>canAct(mod,row,s)))pending.push({mod,row});
-  }
+function areaDestination(path){
+ const [base,group]=path.split('/');
+ if(base==='area'&&Object.hasOwn(domainNames,group)&&!(role==='project'&&group==='crescita')){
+  workspaceGroup=group;
+  return domainEntries(group).keys().next().value?.slice(1)||path;
  }
- return heading(domainNames[group])+`<div class="tv-area-layout">${specialPanel('Funzioni',portalRows([...entries].map(([href,item])=>
-  `<a class="tv-domain-row" href="${href}"><strong>${portalEscape(item.label)}</strong>${icon('chevron')}</a>`)))}
- ${specialPanel('Da gestire',pending.length?suiteList(pending.map(({mod,row})=>recordLink(mod.id,row,flowTitle(mod,row))+'<small>'+portalEscape(row.status)+'</small>')):portalEmpty('Nessuna pratica richiede una tua azione.'))}</div>`;
+ if(workspaceGroup&&!domainTabKey(path,workspaceGroup))workspaceGroup='';
+ return path;
+}
+function domainTabKey(path,group){
+ const normalized=value=>{const [key,...rest]=value.split('/');return [nativeAliases[key]||key,...rest].join('/');};
+ return [...domainEntries(group).keys()].filter(href=>{
+  const key=normalized(href.slice(1)),current=normalized(path);
+  return current===key||current.startsWith(key+'/');
+ }).sort((a,b)=>b.length-a.length)[0];
+}
+function contextualTabs(path){
+ return workspaceGroup&&domainTabKey(path,workspaceGroup)&&!path.startsWith('moduli/')?
+  '<div class="tv-hr tv-contextual-tabs">'+operationalTabs(path,workspaceGroup)+'</div>':'';
+}
+function operationalTabs(path,group){
+ const choices=[...domainEntries(group)];
+ const selected=domainTabKey(path,group);
+ if(choices.length<2)return '';
+ return `<nav class="portal-tabs tv-operational-tabs" aria-label="${portalEscape(domainNames[group])}">${choices.map(([href,{label}])=>{
+  const active=href===selected;
+  return `<a href="${href}" ${active?'aria-current="page"':''}>${portalEscape(label)}</a>`;
+ }).join('')}</nav>`;
+}
+function detailWorkspace(list,body,listPath){
+ const contents=document.createElement('template');
+ contents.innerHTML=list;
+ const path=[page,section,detail].filter(Boolean).join('/');
+ for(const link of contents.content.querySelectorAll('a[href^="#"]')){
+  if(link.getAttribute('href')==='#'+path)link.setAttribute('aria-current','page');
+ }
+ return `<div class="tv-operational-detail"><section class="tv-operational-list" aria-label="Elenco" data-list-path="${portalEscape(listPath)}">${contents.innerHTML}</section>
+ <section class="tv-operational-inspector" aria-label="Dettaglio"><header class="tv-inspector-header"><a class="outline" href="#${portalEscape(listPath)}">Chiudi dettaglio</a></header>${body}</section></div>`;
+}
+function peopleDetailWorkspace(){
+ const draw=peoplePages[page];
+ if(!draw)return '';
+ const body=draw(section,detail);
+ if(!detail||!['persone','documenti','crescita','servizi'].includes(page))return body;
+ const path=page+'/'+section;
+ const list=document.createElement('template');
+ const inspector=document.createElement('template');
+ list.innerHTML=draw(section,'');
+ inspector.innerHTML=body;
+ inspector.content.querySelector('.intro')?.remove();
+ inspector.content.querySelector('.portal-tabs')?.remove();
+ inspector.content.querySelector('.portal-back')?.remove();
+ const header=list.content.querySelector('.intro')?.outerHTML||'';
+ const tabs=list.content.querySelector('.portal-tabs')?.outerHTML||'';
+ list.content.querySelector('.intro')?.remove();
+ list.content.querySelector('.portal-tabs')?.remove();
+ return header+tabs+detailWorkspace(list.innerHTML,inspector.innerHTML,path);
 }
 function content(path){
  [page,section='',detail='']=path.split('/');
@@ -70,12 +115,12 @@ function content(path){
  if(!permits(path))body=suiteNoAccess();
  else if(role==='project'&&page==='area'&&section==='crescita'){const [,,,id]=path.split('/');body=projectGrowthWorkspace(detail,id||'');}
  else if(role==='project'&&page==='moduli'&&section==='sondaggi')body=projectGrowthWorkspace('sondaggi',detail);
- else if(page==='area')body=areaPage(section);
+ else if(page==='area')body=heading(domainNames[section])+portalEmpty('Nessuna vista disponibile per questo ruolo.');
  else if(page==='home')body=roleHome();
- else if(page==='approvazioni')body=approvals();
+ else if(page==='approvazioni')body=detail?heading('Approvazioni')+detailWorkspace(reviewList(),reviewDetail(section,detail),'approvazioni'):approvals();
  else if(page==='statistiche')body=chargeabilityPage();
- else body=peoplePages[page]?.(section,detail);
- return '<div class="tv-hr" id="main" data-workspace-route="'+portalEscape(path)+'">'+(body||suiteNoAccess())+(permits(path)?suitePageLinks(page,section):'')+'</div>';
+ else body=peopleDetailWorkspace();
+ return '<div class="tv-hr" id="main" data-workspace-route="'+portalEscape(path)+'">'+contextualTabs(path)+(body||suiteNoAccess())+(permits(path)?suitePageLinks(page,section):'')+'</div>';
 }
 function render(){
  const host=document.querySelector('#main.tv-hr');
@@ -110,8 +155,8 @@ function sidebar(current,avatar){
    ...(role==='it'?[link('servizi/ticket','Assistenza interna','help',base==='servizi')]:[])]);
  }
  const domains=Object.keys(domainNames).filter(k=>domainEntries(k).size);
- const isDomain=base==='area';
- lists.push(`<details class="tv-domains" ${isDomain?'open':''}><summary>${icon('book')}<span>Aree di lavoro</span>${icon('chevron')}</summary>${domains.map(k=>link('area/'+k,domainNames[k],domainIcons[k],current==='area/'+k)).join('')}</details>`);
+ const isDomain=base==='area'||!!workspaceGroup;
+ lists.push(`<details class="tv-domains" ${isDomain?'open':''}><summary>${icon('book')}<span>Aree di lavoro</span>${icon('chevron')}</summary>${domains.map(k=>link('area/'+k,domainNames[k],domainIcons[k],current==='area/'+k||workspaceGroup===k)).join('')}</details>`);
  lists.push(link('moduli','Cerca funzioni','search',current==='moduli'));
  const bottom=role==='employee'?link('settings','Impostazioni','settings',current==='settings'):'';
  return `<aside class="web-sidebar" id="tv-navigation"><a class="web-brand" href="#${home}"><img src="logo.png" alt=""><strong>TimeVision</strong></a><nav aria-label="Navigazione principale">${lists.join('')}</nav>
@@ -134,4 +179,4 @@ document.addEventListener('click',event=>{
  if(button){filter=button.dataset.tvReviewFilter;render();}
 });
 filter='pending';
-window.TimeVisionHR={content,sidebar,controls,relatedNative,homeTasks,actor:()=>role,changeActor,nativeAllowed,permits,title,handles:key=>Object.hasOwn(basePages,key)};
+window.TimeVisionHR={content,sidebar,controls,relatedNative,homeTasks,actor:()=>role,changeActor,nativeAllowed,permits,title,areaDestination,contextualTabs,handles:key=>Object.hasOwn(basePages,key)};

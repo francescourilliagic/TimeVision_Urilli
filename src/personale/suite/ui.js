@@ -182,19 +182,21 @@ function suitePage(id,rowId){
  if(!id)return suiteCatalog();
  const module=findSuiteModule(id);
  if(!canViewModule(module))return suiteNoAccess();
- const detailRoute=rowId?portalBack('moduli/'+id,'Torna a '+module.title.toLowerCase()):portalBack('area/'+suiteAreas.find(a=>a.id===module.area).group,domainNames[suiteAreas.find(a=>a.id===module.area).group]);
- const related=relatedLinks([module.area],'#moduli/'+id);
+ const group=suiteAreas.find(area=>area.id===module.area)?.group;
+ const listPath='moduli/'+id;
+ const tabs=group?operationalTabs(listPath,group):'';
  let body;
  if(suiteWorkflows.has(id)){
   const records=ownRecords(id).filter(row=>canSeeRecord(module,row));
-  if(rowId){
-   const current=records.find(row=>row.id===rowId);
-   const siblings=records.map(row=>`<a href="#moduli/${id}/${portalEscape(row.id)}" ${row.id===rowId?'aria-current="page"':''}><strong>${portalEscape(flowTitle(module,row))}</strong>${flowBadge(row.status)}</a>`).join('');
-   body=current?`<div class="tv-register-detail"><aside class="tv-register-index"><h2>${portalEscape(module.title)}</h2>${siblings}</aside>${flowDetail(module,current)}</div>`:suiteNoAccess();
-  }else body=flowList(module,records);
- }else body=module.draw(rowId);
- return `${heading(module.title,module.description||'Contesto '+suiteRoles[role]+' · Dati demo')}
-  ${detailRoute}<div class="suite-content">${body}${related?`<nav class="suite-shortcuts" aria-label="Funzioni collegate">${related}</nav>`:''}</div>`;
+  const list=flowList(module,records);
+  const current=records.find(row=>row.id===rowId);
+  body=rowId?(current?detailWorkspace(list,flowDetail(module,current),listPath):suiteNoAccess()):list;
+ }else{
+  const result=module.draw(rowId);
+  const detailScreens=['matrice-competenze','esecuzioni','sondaggi','report','articoli','import','canale','dati-personalizzati','rapporto','struttura','regole-professionali'];
+  body=rowId&&detailScreens.includes(id)?detailWorkspace(module.draw(''),result,listPath):result;
+ }
+ return heading(module.title,module.description||'')+tabs+`<div class="suite-content">${body}</div>`;
 }
 document.addEventListener('click',event=>{
  const control=event.target.closest('[data-suite-create],[data-suite-edit],[data-suite-transition],[data-suite-command]');

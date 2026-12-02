@@ -17,7 +17,7 @@ function normalizedRoute(path){
 function webRoute(){if(view==='personale')return hrPath;if(screen==='form'&&draft.kind==='permission'||screen==='detail'&&db.permissions.some(x=>x.id===editId))return 'permissions';return ['permissions','settings','text-settings','app-info','demo-settings','notification-settings','support'].includes(screen)?screen:view;}
 const routeNames={stats:'Home',timesheet:'Timesheet',expenses:'Spese',absences:'Assenze',profile:'Profilo',permissions:'Abilitazioni commesse',settings:'Impostazioni'};
 function webNavigate(path){
- const route=normalizedRoute(path);
+ const route=normalizedRoute(TimeVisionHR.areaDestination(path));
  const [base,day]=route.split('/');
  if(route==='stats'&&TimeVisionHR.actor()!=='employee'){webNavigate('home');return;}
  if(base==='timesheet'&&day&&/^\d{4}-\d{2}-\d{2}$/.test(day)&&iso(dt(day))===day){
@@ -75,6 +75,7 @@ render=function(){
  $('#web-topbar').insertAdjacentHTML('afterbegin','<button type="button" class="tv-menu-toggle icon-btn" aria-label="Apri navigazione" aria-controls="tv-navigation" aria-expanded="false">'+icon('menu')+'</button>');
  document.documentElement.classList.remove('tv-menu-open');
  const scroller=$('.screen');scroller.id='content';
+ if(view!=='personale'&&screen==='main')scroller.insertAdjacentHTML('afterbegin',TimeVisionHR.contextualTabs(route));
  if(view==='timesheet'&&screen==='main')document.querySelector('.web-period>.row')?.insertAdjacentHTML('beforeend','<button class="text-btn" data-action="timesheet-today">Oggi</button>');
  if(location.hash.slice(1)!==route&&!webHistoryPopping)history.pushState({route},'','#'+route);
  if(view==='timesheet'&&returnToPeriod){$('.web-heading')?.insertAdjacentHTML('beforebegin','<button class="period-return" data-action="period-return">'+icon('left')+' Torna al controllo quindicina</button>');}
@@ -113,7 +114,14 @@ function routeClick(event){
  const path=link.hash.slice(1);
  if(!path)return;
  event.preventDefault();
- guardWorkspaceNavigation(()=>{webNavigate(path);document.querySelector('#content')?.focus({preventScroll:true});});
+ guardWorkspaceNavigation(()=>{
+  const previous=webRoute();
+  const closing=!!link.closest('.tv-inspector-header');
+  webNavigate(path);
+  const target=closing?[...document.querySelectorAll('#content a[href^="#"]')].find(row=>row.hash==='#'+previous):
+   document.querySelector('.tv-operational-inspector .tv-inspector-header a');
+  (target||document.querySelector('#content'))?.focus({preventScroll:true});
+ });
 }
 document.addEventListener('click',routeClick);
 document.addEventListener('change',event=>{

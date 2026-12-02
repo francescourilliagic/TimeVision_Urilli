@@ -25,6 +25,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
    for(const [name,value] of Object.entries(values)){
     const input=dialog.locator(`[name="${name}"]`);
     if(await input.evaluate(control=>control.tagName)==='SELECT')await input.selectOption(String(value));
+    else if(await input.getAttribute('type')==='date')await input.evaluate((control,date)=>{control.value=date;control.dispatchEvent(new Event('input',{bubbles:true}));},String(value));
     else await input.fill(String(value));
    }
   }
