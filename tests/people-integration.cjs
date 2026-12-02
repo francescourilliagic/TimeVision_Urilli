@@ -248,6 +248,16 @@ const server=http.createServer(async (request,response)=>{
   await page.selectOption('#role','employee');
   await page.goto(origin+'/index.html?day=2026-11-23#timesheet');
   await page.locator('.web-timesheet-table').waitFor();
+  for(const width of [1440,1920,2560]){
+   await page.setViewportSize({width,height:990});
+   const edges=await page.locator('.desktop-timesheet-workspace').evaluate(grid=>{
+    const screen=grid.closest('.screen').getBoundingClientRect();
+    const box=grid.getBoundingClientRect();
+    return [innerWidth-screen.right,box.left-screen.left,screen.right-box.right];
+   });
+   assert.deepEqual(edges,[0,20,20],width+' px');
+  }
+  await page.setViewportSize({width:1440,height:900});
   const overtime=await page.evaluate(()=>({day:date,billing:tvDayHourTotals(date),absence:dayAccounting(date).absenceHours}));
   assert.deepEqual(overtime,{day:'2026-11-23',billing:{total:8,chargeable:0,unchargeable:8},absence:8});
   assert.ok(await page.locator('.desktop-approved-absence').count()>0);

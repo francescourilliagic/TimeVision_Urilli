@@ -1,6 +1,6 @@
 /* A landscape workspace, keeping TimeVision's AGIC identity. */
 .desktop-web{--desktop-rail:216px;--desktop-bar:64px;--desktop-pad:32px;--desktop-pane:420px;--accent:var(--pink)}
-.desktop-web #app>.screen{position:absolute;margin:0;left:var(--desktop-rail);top:var(--desktop-bar);width:calc(100% - var(--desktop-rail));height:calc(100dvh - var(--desktop-bar));padding:28px var(--desktop-pad)!important;scrollbar-gutter:stable}
+.desktop-web #app>.screen{position:absolute;margin:0;max-width:none;left:var(--desktop-rail);top:var(--desktop-bar);width:calc(100% - var(--desktop-rail));height:calc(100dvh - var(--desktop-bar));padding:28px var(--desktop-pad)!important;scrollbar-gutter:stable}
 .desktop-web #web-topbar{position:fixed;top:0;right:0;left:var(--desktop-rail);height:var(--desktop-bar);padding:0 var(--desktop-pad);display:flex;justify-content:space-between;align-items:center;z-index:12;background:var(--surface);border-bottom:1px solid var(--line)}
 .desktop-web.dark-mode{--page:#171719;--soft:#302129}
 .desktop-web .web-sidebar{width:var(--desktop-rail);padding:24px 14px 14px}
