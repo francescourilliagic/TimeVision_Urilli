@@ -1,0 +1,3647 @@
+(() => {
+// timevision-bridge
+(function(){
+ const data=TimeVisionData;
+ let db=TimeVisionWorkspace.read();
+ const {dayDate:dt,toDay:iso,timeHours}=data;
+ const accounting=day=>data.dayAccounting(db,day);
+ const periodLocked=day=>data.periodState(db,day)!=='Aperto';
+ const formatDate=(day,options)=>dt(day).toLocaleDateString('it-IT',options);
+ function label(start,end){return Number(start.slice(8))+'–'+formatDate(end,{day:'numeric',month:'long',year:'numeric'});}
+ function write(next){
+  TimeVisionWorkspace.save(next);
+  db=next;
+  window.dispatchEvent(new Event('timevision:change'));
+ }
+ function refresh(){
+  db=TimeVisionWorkspace.read();
+  window.dispatchEvent(new Event('timevision:change'));
+ }
+ addEventListener('timevision:sync',refresh);
+ addEventListener('pageshow',event=>{if(event.persisted)refresh();});
+ function period(anchor=data.today()){
+  const {start,end}=data.periodBounds(anchor),days=[];
+  for(let date=dt(start);date<=dt(end);date.setDate(date.getDate()+1)){
+   const day=iso(date),expected=[0,6].includes(date.getDay())?0:8,recorded=accounting(day).total;
+   days.push({date:day,expected,recorded,complete:expected>0&&recorded>=expected});
+  }
+  const working=days.filter(day=>day.expected),status=data.periodState(db,start);
+  const missingNotes=db.entries.filter(entry=>entry.date>=start&&entry.date<=end&&Number(entry.hours)>0&&!entry.absenceId&&!String(entry.note||'').trim());
+  return {start,end,days,status,missingNotes,label:label(start,end),
+   sent:db.periodSubmissions?.[start]||(status!=='Aperto'?{status}:null),working:working.length,
+   complete:working.filter(day=>day.complete).length,expected:working.reduce((sum,day)=>sum+day.expected,0),
+   recorded:days.reduce((sum,day)=>sum+day.recorded,0),missing:working.reduce((sum,day)=>sum+Math.max(0,day.expected-day.recorded),0)};
+ }
+ function reviewRequests(){
+  const periods=Object.values(db.periodSubmissions).map(row=>({
+   id:row.start,kind:'period',type:'Timesheet',summary:label(row.start,row.end||data.periodBounds(row.start).end)+' · '+row.hours+' ore',status:row.status,reviewedAt:row.reviewedAt,reason:row.reviewReason
+  }));
+  const absences=db.absences.map(row=>({
+   id:row.id,kind:'absence',type:row.type,summary:row.type==='Permesso'?`${row.from} · ${row.start}–${row.end}`:`${row.from} → ${row.to||row.from}`,
+   status:row.status,note:row.note,reviewedAt:row.reviewedAt,reason:row.reason
+  }));
+  const permissions=db.permissions.map(row=>{
+   const project=data.clients.find(client=>client.id===row.client)?.projects.find(project=>project.id===row.project);
+   return {id:row.id,kind:'permission',type:'Abilitazione',summary:project?project.name+' · '+project.code:'Commessa',status:row.status,note:row.reason,reviewedAt:row.reviewedAt,reason:row.reviewReason};
+  });
+  return [...periods,...absences,...permissions];
+ }
+ function checkDays(start,end,check){
+  let count=0;
+  for(let date=dt(start),last=dt(end);date<=last;date.setDate(date.getDate()+1)){
+   if([0,6].includes(date.getDay()))continue;
+   count++;
+   const day=iso(date);
+   if(periodLocked(day))throw Error('La data '+day+' appartiene a una quindicina chiusa.');
+   check?.(day);
+  }
+  return count;
+ }
+ function checkCapacity(row,day){
+  const account=accounting(day),others=account.absences.filter(item=>item.id!==row.id);
+  const hours=row.type==='Ferie'?8:timeHours(row.start,row.end);
+  const worked=account.entries.filter(item=>item.absenceId!==row.id).reduce((n,item)=>n+Number(item.hours),0);
+  const overlap=others.some(item=>row.type==='Ferie'||item.type==='Ferie'||row.start<item.end&&item.start<row.end);
+  if(overlap||worked+others.reduce((n,item)=>n+item.hours,0)+hours>8)throw Error('Conflitto con ore o assenze approvate del '+day+'.');
+ }
+ function decideReview(kind,id,approve,reason=''){
+  if(!approve&&!reason.trim())throw Error('Indica il motivo del rifiuto.');
+  db=data.initialize().db;
+  const next=structuredClone(db);
+  const row=kind==='period'?next.periodSubmissions[id]:kind==='absence'?next.absences.find(item=>item.id===id):kind==='permission'?next.permissions.find(item=>item.id===id):null;
+  if(row?.status!=='In approvazione')throw Error('La richiesta è già stata gestita.');
+  if(approve&&kind==='absence'&&!checkDays(row.from,row.to||row.from,day=>checkCapacity(row,day)))throw Error('La richiesta deve riguardare un giorno lavorativo.');
+  if(kind==='period')row.status=approve?'Approvato':'In errore';
+  if(kind==='absence'){row.status=approve?'Approvata':'Respinta';row.reason=reason.trim();}
+  if(kind==='permission')row.status=approve?'Attiva':'Respinta';
+  row.reviewedAt=new Date().toISOString();
+  row.reviewReason=reason.trim();row.reviewedBy='Responsabile';
+  write(next);
+ }
+ function applyAbsenceVariation(requestId,id,original,change,from,to){
+  db=TimeVisionWorkspace.read();
+  if(db.absenceChanges?.[requestId])return;
+  const row=db.absences.find(item=>item.id===id);
+  if(row?.status!=='Approvata'||row.from!==original.from||(row.to||row.from)!==original.to)throw Error('L’assenza originale è cambiata.');
+  checkDays(original.from,original.to);
+  if(change==='Spostamento'){
+   if(row.type==='Permesso'&&from!==to)throw Error('Un permesso orario riguarda una sola giornata.');
+   if(!checkDays(from,to,day=>checkCapacity(row,day)))throw Error('Scegli almeno un giorno lavorativo.');
+  }
+  const next=structuredClone(db),target=next.absences.find(item=>item.id===id);
+  if(change==='Spostamento')Object.assign(target,{from,to});else target.status='Annullata';
+  next.entries=next.entries.filter(entry=>entry.absenceId!==id);
+  (next.absenceChanges||={})[requestId]={at:new Date().toISOString(),absence:id,change};
+  write(next);
+ }
+ window.TimeVision={
+  get today(){return data.today();}, snapshot:()=>structuredClone(db), accounting,period,
+  chargeability:year=>data.chargeability(db,year),reviewRequests,decideReview,applyAbsenceVariation
+ };
+})();
+
+// app
+const paths={home:'m3 10 9-7 9 7v10H3z M9 20v-7h6v7',clock:'M12 8v5l3 2 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',calendar:'M4 5h16v16H4z M8 3v4 M16 3v4 M4 10h16 M8 14h2 M14 14h2',receipt:'M5 3h14v18l-3-2-4 2-4-2-3 2z M9 7h6 M9 11h6 M9 15h3',briefcase:'M3 7h18v13H3z M8 7V3h8v4 M3 12h18 M10 12v3h4v-3',users:'M16 21v-3a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v3 M13 6a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M17 3a4 4 0 0 1 0 8 M22 21v-3a4 4 0 0 0-3-4',check:'m5 12 4 4L19 6',checklist:'M8 5h13 M8 12h13 M8 19h13 M2 5h1 M2 12h1 M2 19h1',file:'M5 2h9l5 5v15H5z M14 2v6h5 M9 12h6 M9 16h6',growth:'M4 20V4 M4 20h17 M7 15l5-6 4 3 5-8',help:'M9 9a3 3 0 0 1 6 0c0 2-3 2-3 5 M12 18h.01 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',bell:'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9 M10 21h4',close:'m6 6 12 12 M6 18 18 6',arrow:'M5 12h14 m-5-5 5 5-5 5',chevron:'m9 5 7 7-7 7',plus:'M12 5v14 M5 12h14',book:'M12 5c-3-2-6-2-10-1v15c4-1 7-1 10 1 3-2 6-2 10-1V4c-4-1-7-1-10 1z M12 5v15',settings:'M4 6h16 M4 12h16 M4 18h16 M8 3v6 M16 9v6 M10 15v6',cup:'M6 3h12v5a6 6 0 0 1-12 0z M6 5H2v3a4 4 0 0 0 5 4 M18 5h4v3a4 4 0 0 1-5 4 M12 14v6 M7 21h10'};
+function icon(n){return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[n]||paths.file}"/></svg>`}
+function hydrate(){document.querySelectorAll('.tv-hr [data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon))}
+let role='employee',page='home',section='',detail='',filter='all';
+
+function heading(title,sub='',extra=''){
+ return `<header class="intro"><div><h1>${title}</h1>${sub?'<p>'+sub+'</p>':''}</div>${extra}</header>`;
+}
+function actionRow(i,color,title,sub,end,href){return `<a class="action-row" href="#${href}"><span class="icon-tile ${color}">${icon(i)}</span><span class="row-content"><strong>${title}</strong><small>${sub}</small></span><span class="row-tail">${end}${icon('chevron')}</span></a>`}
+function reviewList(){
+ const rows=TimeVision.reviewRequests().filter(row=>filter==='all'||row.status==='In approvazione');
+ return `<section class="panel portal-reviews"><h2>Richieste dal portale</h2>${rows.length?portalRows(rows.map(row=>actionRow('checklist','',portalEscape(row.type),portalEscape(row.summary),portalBadge(row.status,row.status==='In approvazione'?'amber':''),'approvazioni/'+row.kind+'/'+row.id))):portalEmpty('Nessuna richiesta in questa vista.')}</section>`;
+}
+function reviewDetail(kind,id){
+ const row=TimeVision.reviewRequests().find(item=>item.kind===kind&&item.id===id);
+ return `${heading('Dettaglio richiesta','Vista Responsabile · dati locali')}${portalBack('approvazioni','Torna alle approvazioni')}${row?`<section class="panel portal-detail">
+ <div class="section-line"><h2>${portalEscape(row.type)}</h2>${portalBadge(row.status,row.status==='In approvazione'?'amber':'')}</div>
+ <p>Francesco Urilli · ${portalEscape(row.summary)}</p>${row.note?`<p class="portal-preserve">${portalEscape(row.note)}</p>`:''}
+ ${row.reviewedAt?'<p>Decisione del responsabile · '+portalLabelDate(row.reviewedAt)+'</p>':''}
+ ${row.reason?`<p>Motivo della decisione · ${portalEscape(row.reason)}</p>`:''}
+ ${row.status==='In approvazione'?`<div class="portal-actions"><button type="button" class="primary" data-review-decision="approve">Approva</button><button type="button" class="outline" data-review-decision="reject">Respingi</button></div>`:''}</section>`:portalEmpty('La richiesta non è disponibile.')}`;
+}
+
+document.addEventListener('click',event=>{
+ const decision=event.target.closest('[data-review-decision]')?.dataset.reviewDecision;
+ if(role!=='manager' || !decision || page!=='approvazioni')return;
+ const kind=section,id=detail,approve=decision==='approve';
+ showPeopleForm(approve?'Conferma approvazione':'Motiva il rifiuto',approve?'<p class="portal-muted">La decisione aggiorna la richiesta nei dati locali del portale.</p>':'<label>Motivo<textarea name="reason" rows="4" required maxlength="500"></textarea></label>',
+  approve?'Conferma approvazione':'Conferma rifiuto',async form=>{
+   if(role!=='manager')throw Error('Passa alla vista Responsabile.');
+   const save=()=>TimeVision.decideReview(kind,id,approve,form.get('reason')||'');
+   await (navigator.locks?.request('timevision-review',save)||Promise.resolve().then(save));
+   return {message:approve?'Richiesta approvata.':'Richiesta respinta.'};
+  });
+});
+
+// people-data
+const portalPeople = [
+ {id:'francesco',name:'Francesco Urilli',job:'Consulente Business Central',team:'Business Central',location:'Roma',manager:'giulia',skills:['Processi ERP','Business Central'],tint:0},
+ {id:'giulia',name:'Giulia Rossi',job:'Responsabile Business Central',team:'Business Central',location:'Roma',manager:null,skills:['Delivery','Gestione progetti'],tint:1},
+ {id:'luca',name:'Luca Bianchi',job:'Consulente funzionale',team:'Business Central',location:'Milano',manager:'giulia',skills:['Finance','Business Central'],tint:2},
+ {id:'marco',name:'Marco Conti',job:'Sviluppatore ERP',team:'Business Central',location:'Milano',manager:'giulia',skills:['AL','Integrazioni'],tint:3},
+ {id:'sara',name:'Sara De Luca',job:'Consulente junior',team:'Business Central',location:'Roma',manager:'giulia',skills:['Test funzionali','Business Central'],tint:4},
+ {id:'elena',name:'Elena Riva',job:'People Operations',team:'People',location:'Roma',manager:null,skills:['Onboarding','Formazione'],tint:2},
+ {id:'davide',name:'Davide Costa',job:'Supporto IT',team:'IT',location:'Milano',manager:null,skills:['Accessi','Dotazioni'],tint:1}
+];
+const portalDocuments = [
+ {id:'contract',title:'Contratto di lavoro',tab:'personali',type:'Rapporto di lavoro',file:'contratto-esempio.pdf',version:'1.0',date:'2026-09-01'},
+ {id:'regulations',title:'Regolamento aziendale',tab:'aziendali',type:'Procedure interne',file:'regolamento-esempio.pdf',version:'2026',date:'2026-10-01',action:'read'},
+ {id:'equipment',title:'Verbale di consegna dotazioni',tab:'personali',type:'Dotazioni IT',file:'dotazione-esempio.pdf',version:'1.0',date:'2026-11-11',action:'accept'},
+ {id:'october',title:'Cedolino · Ottobre 2026',tab:'cedolini',type:'Cedolino',file:'cedolino-2026-10.pdf',version:'1.0',date:'2026-11-10'},
+ {id:'september',title:'Cedolino · Settembre 2026',tab:'cedolini',type:'Cedolino',file:'cedolino-2026-09.pdf',version:'1.0',date:'2026-10-10'}
+];
+const portalOnboarding = [
+ {id:'welcome',title:'Incontra il tuo referente',detail:'Fai un primo incontro con Giulia Rossi per concordare responsabilità e modalità di lavoro.'},
+ {id:'profile',title:'Controlla il tuo profilo',detail:'Verifica nome e azienda dal profilo TimeVision.',href:'#profilo'},
+ {id:'rules',title:'Leggi il regolamento aziendale',detail:'Apri il documento e registra la presa visione.',href:'#documenti/aziendali/regulations',document:'regulations'},
+ {id:'it',title:'Verifica la consegna delle dotazioni',detail:'Confronta il materiale ricevuto con il verbale di consegna.',href:'#documenti/personali/equipment',document:'equipment'},
+ {id:'course',title:'Completa la formazione iniziale',detail:'Segui i moduli introduttivi del percorso Business Central.',href:'#crescita/formazione/bc-foundations',course:'bc-foundations'}
+];
+const portalCourses = [
+ {id:'bc-foundations',title:'Fondamenti di Business Central',type:'Percorso assegnato',due:'2026-12-15',
+  lessons:[['processi','Processi ERP','Ripassa il ciclo acquisti e il ciclo vendite.'],['contabilita','Contabilità','Rivedi registrazioni, dimensioni e periodi contabili.'],['test','Test funzionali','Definisci dati, prerequisiti ed esito atteso per ogni caso.'],['rilascio','Preparazione al rilascio','Documenta validazione, rollback e consegna.']]},
+ {id:'security',title:'Sicurezza digitale',type:'Percorso assegnato',due:'2026-12-04',
+  lessons:[['accessi','Gestione degli accessi','Usa l’autenticazione a più fattori e segnala richieste di accesso inattese.'],['dati','Protezione dei dati','Condividi documenti attraverso i canali aziendali autorizzati.']]}
+];
+const portalGoals = [
+ {id:'cases',title:'Documentare i casi di test BC',unit:'casi',start:4,target:16,initial:9,due:'2026-12-18',description:'Condividi nel team casi di test riutilizzabili per gli scenari di progetto.'},
+ {id:'reviewtime',title:'Ridurre i tempi di revisione',unit:'giorni',start:10,target:6,initial:8,due:'2026-12-18',description:'Misura il tempo medio tra consegna del caso di test e chiusura della revisione.'}
+];
+const portalAssets = [
+ {id:'laptop',title:'Notebook di lavoro',serial:'DEMO-NB-001',date:'2026-11-11'},
+ {id:'headset',title:'Cuffie',serial:'DEMO-AU-002',date:'2026-11-11'},
+ {id:'charger',title:'Alimentatore USB-C',serial:'DEMO-AL-003',date:'2026-11-11'}
+];
+const portalArticles = [
+ {id:'hours',title:'Compilare la quindicina',category:'Timesheet',body:'Apri la quindicina, verifica i giorni lavorativi e registra le attività scegliendo cliente, commessa e task. Completa le note mancanti dal riepilogo, poi controlla e invia il periodo.',href:'#timesheet'},
+ {id:'access',title:'Chiedere accesso a una commessa',category:'Commesse',body:'Apri Commesse e cerca le abilitazioni attive. Per accedere a una nuova commessa, crea una richiesta indicando cliente e progetto e segui lo stato dal portale.',href:'#commesse'},
+ {id:'equipment',title:'Gestire la consegna delle dotazioni',category:'Supporto IT',body:'Controlla le dotazioni assegnate e consulta il verbale. Se trovi un dato errato, apri una richiesta di supporto indicando articolo e codice inventario.',href:'#servizi/dotazioni'}
+];
+const portalEvent = {title:'Incontro della community Business Central',date:'2026-11-20',time:'12:00',place:'Online',body:'Il team condivide un caso di test riutilizzabile e discute le novità del progetto.'};
+
+// people
+const peopleKey='timevision-people-demo-v1';
+const newPeopleStore=()=>({
+ documents:{},onboarding:['welcome'],lessons:{'bc-foundations':['processi','contabilita']},goals:{},
+ meetings:[],tickets:[],bookings:[],punches:[],eventAttendance:false
+});
+function readPeopleStore(){
+ try {
+  const saved=JSON.parse(localStorage.getItem(peopleKey));
+  return saved && saved.version===1 ? {...newPeopleStore(),...saved} : newPeopleStore();
+ } catch {
+  return newPeopleStore();
+ }
+}
+let peopleStore=readPeopleStore();
+const portalEscape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const portalDate=value=>new Intl.DateTimeFormat('it-IT',{day:'numeric',month:'short',year:'numeric'}).format(new Date(value+'T12:00:00'));
+const portalLabelDate=timestamp=>new Intl.DateTimeFormat('it-IT',{dateStyle:'short',timeStyle:'short'}).format(new Date(timestamp));
+const portalBadge=(label,tone='')=>`<span class="badge ${tone}">${portalEscape(label)}</span>`;
+const portalTabs=(root,items,active)=>`<nav class="portal-tabs" aria-label="Sezioni">${items.map(([id,label])=>`<a href="#${root}/${id}" ${active===id?'aria-current="page"':''}>${label}</a>`).join('')}</nav>`;
+const portalEmpty=message=>`<p class="portal-empty">${message}</p>`;
+const portalBack=(href,label)=>`<a class="text-link portal-back" href="#${href}"><span aria-hidden="true">‹</span> ${label}</a>`;
+const portalButton=(action,label,id='',style='outline')=>`<button class="${style}" type="button" data-people-action="${action}" data-people-id="${id}">${label}</button>`;
+const portalProgress=(value,max,label)=>`<progress class="portal-progress" max="${max}" value="${value}" aria-label="${label}"></progress>`;
+const portalPerson=id=>portalPeople.find(person=>person.id===id);
+const portalInitials=name=>name.split(' ').slice(0,2).map(part=>part[0]).join('');
+const portalAvatar=person=>`<span class="avatar portal-avatar tone-${person.tint}" aria-hidden="true">${portalInitials(person.name)}</span>`;
+const portalRows=rows=>`<div class="rows">${rows.join('')}</div>`;
+const portalSearch=(label,placeholder)=>`<label class="portal-search"><span>${label}</span><input type="search" data-people-search placeholder="${placeholder}" autocomplete="off"></label>`;
+function setPeopleState(next,message){
+ try {
+  localStorage.setItem(peopleKey,JSON.stringify({...next,version:1}));
+ } catch {
+  throw Error('Il browser non ha salvato la modifica. Verifica lo spazio disponibile e riprova.');
+ }
+ peopleStore=next;
+ return message;
+}
+function updatePeopleState(mutate){
+ // Re-read before writing, so separate open tabs can work from the latest saved demo state.
+ const next=readPeopleStore();
+ const message=mutate(next);
+ return setPeopleState(next,message);
+}
+let peopleFeedbackTimer;
+function peopleAnnounce(message){
+ const feedback=document.querySelector('#people-feedback');
+ clearTimeout(peopleFeedbackTimer);
+ feedback.textContent=message;
+ peopleFeedbackTimer=setTimeout(()=>{feedback.textContent='';},4500);
+}
+function peopleWorkspace(title,description,tabs,body){
+ return `${heading(title,description)}${tabs}<div id="people-content" class="people-content">${body}</div>`;
+}
+function showPerson(person){
+ if(!person)return portalEmpty('Questa scheda collega non è disponibile.');
+ const manager=portalPerson(person.manager);
+ const reports=portalPeople.filter(row=>row.manager===person.id);
+ return `${portalBack('persone/directory','Torna alla directory')}<section class="panel people-profile">
+ <div class="person-heading">${portalAvatar(person)}<div><h2>${person.name}</h2><p>${person.job}</p></div></div>
+ <dl class="portal-fields"><div><dt>Team</dt><dd>${person.team}</dd></div><div><dt>Sede</dt><dd>${person.location}</dd></div><div><dt>Responsabile</dt><dd>${manager?`<a class="portal-inline-link" href="#persone/directory/${manager.id}">${manager.name}</a>`:'—'}</dd></div></dl>
+ <h3>Competenze</h3><div class="portal-badges">${person.skills.map(skill=>portalBadge(skill)).join('')}</div>
+ ${reports.length?`<h3>Riporti diretti</h3>${portalRows(reports.map(row=>actionRow('users','',row.name,row.job,'','persone/directory/'+row.id)))}`:''}</section>`;
+}
+function directory(){
+ return `<section class="panel"><div class="section-line"><h2>Directory</h2>${portalBadge(portalPeople.length+' persone')}</div>
+ <div class="portal-filters">${portalSearch('Cerca colleghi','Nome, ruolo o competenza')}
+ <label>Team<select data-people-filter="team"><option value="">Tutti</option>${[...new Set(portalPeople.map(row=>row.team))].map(team=>`<option>${team}</option>`).join('')}</select></label>
+ <label>Sede<select data-people-filter="location"><option value="">Tutte</option>${[...new Set(portalPeople.map(row=>row.location))].map(location=>`<option>${location}</option>`).join('')}</select></label></div>
+ ${portalRows(portalPeople.map(row=>`<a class="action-row" data-people-result data-team="${row.team}" data-location="${row.location}" data-match="${row.name} ${row.job} ${row.skills.join(' ')}" href="#persone/directory/${row.id}">${portalAvatar(row)}<span class="row-content"><strong>${row.name}</strong><small>${row.job} · ${row.team} · ${row.location}</small></span>${icon('chevron')}</a>`))}
+ <p class="portal-empty" data-people-no-results hidden>Nessun collega corrisponde ai filtri.</p></section>`;
+}
+function orgChart(){
+ return `<section class="panel"><h2>Organigramma</h2><div class="portal-org">${portalPeople.filter(row=>!row.manager).map(lead=>{
+  const reports=portalPeople.filter(row=>row.manager===lead.id);
+  return `<details ${lead.id==='giulia'?'open':''}><summary>${lead.team} <small>${reports.length+1} ${reports.length?'persone':'persona'}</small></summary>
+  ${portalRows([lead,...reports].map(row=>actionRow('users','',row.name,row.job,'','persone/directory/'+row.id)))}</details>`;
+ }).join('')}</div></section>`;
+}
+function completedLessons(course,state=peopleStore){
+ return course.lessons.filter(([id])=>state.lessons[course.id]?.includes(id)).length;
+}
+function onboardingComplete(item,state=peopleStore){
+ if(item.document)return Boolean(receiptAt(documentInfo(item.document),state));
+ if(item.course){
+  const course=portalCourses.find(row=>row.id===item.course);
+  return course && courseHasCertificate(course);
+ }
+ return state.onboarding.includes(item.id);
+}
+function onboarding(itemId){
+ const completed=portalOnboarding.filter(item=>onboardingComplete(item)).length;
+ const item=portalOnboarding.find(row=>row.id===itemId);
+ if(item){
+  return `${portalBack('persone/onboarding','Torna al percorso')}<section class="panel portal-detail"><div class="section-line"><h2>${item.title}</h2>${onboardingComplete(item)?portalBadge('Completata','green'):portalBadge('Da completare','amber')}</div><p>${item.detail}</p>
+   <div class="portal-actions">${item.href?`<a class="outline" href="${item.href}">Apri risorsa</a>`:''}${!item.document&&!item.course&&!onboardingComplete(item)?portalButton('onboard','Segna come completata',item.id,'primary'):''}</div></section>`;
+ }
+ return `${employeeHireLinks()}<section class="panel"><div class="section-line"><h2>Il mio percorso</h2>${portalBadge(`${completed} di ${portalOnboarding.length} completate`)}</div>
+ <p class="portal-muted">Referente <a class="portal-inline-link" href="#persone/directory/giulia">Giulia Rossi</a></p>${portalProgress(completed,portalOnboarding.length,'Avanzamento onboarding')}
+ ${portalRows(portalOnboarding.map(item=>actionRow('checklist','',item.title,item.detail,portalBadge(onboardingComplete(item)?'Completata':'Da fare',onboardingComplete(item)?'green':'amber'),'persone/onboarding/'+item.id)))}</section>`;
+}
+function community(){
+ return `<section class="panel portal-detail"><h2>${portalEvent.title}</h2><p>${portalDate(portalEvent.date)} · ${portalEvent.time} · ${portalEvent.place}</p><p>${portalEvent.body}</p>
+ <div class="portal-actions">${peopleStore.eventAttendance?portalBadge('Partecipazione confermata','green'):''}${portalButton('event',peopleStore.eventAttendance?'Annulla partecipazione':'Partecipa','','primary')}</div></section>`;
+}
+function peoplePage(section,id){
+ const tabs=[['directory','Directory'],['organigramma','Organigramma'],['onboarding','Onboarding'],['community','Community']];
+ const active=tabs.some(([key])=>key===section)?section:'directory';
+ const body={directory:()=>id?showPerson(portalPerson(id)):directory(),organigramma:orgChart,onboarding:()=>onboarding(id),community}[active]();
+ return peopleWorkspace('Persone','Colleghi, team e attività in azienda.',portalTabs('persone',tabs,active),body);
+}
+function documentState(doc){
+ const entry=receiptAt(doc);
+ if(entry)return portalBadge(doc.action==='read'?'Presa visione':'Confermato in demo','green');
+ if(doc.action)return portalBadge(doc.action==='read'?'Da leggere':'Da confermare','amber');
+ return portalBadge('Disponibile');
+}
+function documentsPage(section,id){
+ const tabs=[['personali','Personali'],['aziendali','Aziendali'],['cedolini','Cedolini']];
+ const active=tabs.some(([key])=>key===section)?section:'personali';
+ const docs=portalDocuments.filter(doc=>doc.tab===active);
+ const doc=docs.find(row=>row.id===id);
+ if(id&&!doc)return suiteNoAccess();
+ const version=doc&&activeVersion(doc),receipt=doc&&receiptAt(doc);
+ const versionHistory=doc&&publishedVersions(doc);
+ const body=doc?`${portalBack('documenti/'+active,'Torna ai documenti')}<section class="panel portal-detail">
+ <div class="section-line"><h2>${doc.title}</h2>${documentState(doc)}</div>
+ <dl class="portal-fields"><div><dt>Categoria</dt><dd>${doc.type}</dd></div><div><dt>Versione</dt><dd>${portalEscape(version.version)}</dd></div><div><dt>Data</dt><dd>${portalDate(version.date)}</dd></div></dl>
+ <p>${version.base?'Facsimile PDF':'Documento PDF pubblicato da HR'}</p>
+ <div class="portal-actions">${documentFile(doc,version)}${documentFile(doc,version,true)}
+ ${doc.action&&!receipt?portalButton('document',doc.action==='read'?'Registra presa visione':'Conferma consegna',doc.id,'primary').replace('<button ','<button data-document-version="'+portalEscape(version.version)+'" '):''}</div>
+ ${receipt?`<p class="portal-muted">Registrazione del ${portalLabelDate(receipt)} · versione ${portalEscape(version.version)}</p>`:''}
+ ${doc.action==='accept'?'<p class="portal-muted">La conferma di consegna viene salvata nell’anteprima.</p>' :''}</section>${documentEnvelopes(doc)}${versionHistory.length>1?specialPanel('Storico versioni',suiteList(versionHistory.slice().reverse().map(item=>'<strong>Versione '+portalEscape(item.version)+'</strong><span>'+portalDate(item.date)+'</span>'+(receiptAt(doc,peopleStore,item.version)?portalBadge('Confermata','green'):'')+documentFile(doc,item)))):''}`:
+ `<section class="panel"><h2>${tabs.find(([key])=>key===active)[1]}</h2>${portalRows(docs.map(doc=>actionRow('file','',doc.title,`${doc.type} · ${portalDate(doc.date)}`,documentState(doc),`documenti/${active}/${doc.id}`)))}</section>`;
+ return peopleWorkspace('Documenti','Consulta documenti, procedure e cedolini dimostrativi.',portalTabs('documenti',tabs,active),body);
+}
+function training(id){
+ const course=portalCourses.find(row=>row.id===id);
+ if(!course)return `<section class="panel"><h2>La mia formazione</h2>${portalRows(portalCourses.map(item=>actionRow('book','',item.title,`${completedLessons(item)} di ${item.lessons.length} moduli · Scadenza ${portalDate(item.due)}`,portalBadge(item.type),'crescita/formazione/'+item.id)))}</section>`;
+ const done=completedLessons(course);
+ return `${portalBack('crescita/formazione','Torna alla formazione')}<section class="panel portal-detail">
+ <div class="section-line"><h2>${course.title}</h2>${portalBadge(`${done} di ${course.lessons.length} moduli`)}</div>
+ <p>Scadenza ${portalDate(course.due)}</p>${portalProgress(done,course.lessons.length,'Moduli completati')}
+ <div class="portal-org">${course.lessons.map(([id,title,description])=>{
+  const complete=peopleStore.lessons[course.id]?.includes(id);
+  return `<details ${!complete&&course.lessons.find(([key])=>!peopleStore.lessons[course.id]?.includes(key))?.[0]===id?'open':''}><summary>${title} ${complete?portalBadge('Completato','green'):''}</summary><div class="portal-lesson"><p>${description}</p>
+  ${complete?'':portalButton('lesson','Completa modulo',course.id+'|'+id)}</div></details>`;
+ }).join('')}</div></section>`;
+}
+function goalValue(goal){return peopleStore.goals[goal.id]?.at(-1)?.value??goal.initial;}
+const goalProgress=(goal,value)=>goal.start===goal.target?(value===goal.target?100:0):Math.max(0,(value-goal.start)/(goal.target-goal.start)*100);
+function goals(id){
+ const goal=portalGoals.find(row=>row.id===id);
+ if(!goal)return `<section class="panel"><h2>I miei obiettivi</h2>${portalRows(portalGoals.map(row=>actionRow('growth','',row.title,`Scadenza ${portalDate(row.due)}`,portalBadge(percentLabel(goalProgress(row,goalValue(row)))),'crescita/obiettivi/'+row.id)))}</section>`;
+ const value=goalValue(goal),progress=goalProgress(goal,value);
+ return `${portalBack('crescita/obiettivi','Torna agli obiettivi')}<section class="panel portal-detail"><div class="section-line"><h2>${goal.title}</h2>${portalBadge(progress>=100?'Raggiunto':TimeVision.today>goal.due?'Scaduto':'In corso',progress>=100?'green':'')}</div>
+ <p>${goal.description}</p><p>Scadenza ${portalDate(goal.due)}</p><dl class="portal-fields"><div><dt>Valore iniziale</dt><dd>${goal.start} ${goal.unit}</dd></div><div><dt>Valore attuale</dt><dd>${value} ${goal.unit}</dd></div><div><dt>Target</dt><dd>${goal.target} ${goal.unit}</dd></div></dl>
+ ${portalProgress(Math.min(progress,100),100,'Avanzamento obiettivo')}<p>Avanzamento ${percentLabel(progress)}</p>
+ ${portalButton('goal-form','Registra misura',goal.id,'primary')}
+ <h3>Cronologia</h3><ul class="portal-history">${(peopleStore.goals[goal.id]||[]).slice().reverse().map(row=>`<li><strong>${row.value} ${goal.unit}</strong> · ${portalLabelDate(row.at)}${row.note?`<p>${portalEscape(row.note)}</p>`:''}</li>`).join('')}<li><strong>${goal.initial} ${goal.unit}</strong> · Misura dimostrativa iniziale</li></ul></section>`;
+}
+function meetings(id){
+ const meeting=peopleStore.meetings.find(row=>row.id===id);
+ if(meeting)return `${portalBack('crescita/incontri','Torna agli incontri')}<section class="panel portal-detail"><div class="section-line"><h2>1:1 con ${portalPerson(meeting.person).name}</h2>${portalBadge(meeting.closed?'Concluso':'Pianificato',meeting.closed?'green':'')}</div>
+ <p>${portalDate(meeting.date)} · ${meeting.time}</p><h3>Punti da discutere</h3><p class="portal-preserve">${portalEscape(meeting.agenda)}</p>
+ ${meeting.closed?'':portalButton('meeting-close','Concludi incontro',meeting.id)}</section>`;
+ return `<section class="panel"><div class="section-line"><h2>I miei incontri</h2>${portalButton('meeting-form','Prepara 1:1','','primary')}</div>
+ ${peopleStore.meetings.length?portalRows(peopleStore.meetings.slice().sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).map(row=>actionRow('users','','1:1 con '+portalPerson(row.person).name,`${portalDate(row.date)} · ${row.time}`,portalBadge(row.closed?'Concluso':'Pianificato'),'crescita/incontri/'+row.id))):portalEmpty('Nessun incontro pianificato.')}</section>`;
+}
+function growthPage(section,id){
+ const tabs=[['formazione','Formazione'],['obiettivi','Obiettivi'],['competenze','Competenze'],['incontri','Incontri 1:1']];
+ const active=tabs.some(([key])=>key===section)?section:'formazione';
+ const body={formazione:training,obiettivi:goals,incontri:meetings,competenze:()=>`<section class="panel portal-detail"><h2>Le mie competenze</h2><p>${portalPerson('francesco').job}</p><ul class="portal-history"><li><strong>Processi ERP</strong><p>Attesa di ruolo: saper descrivere acquisti e vendite e identificarne le eccezioni.</p></li><li><strong>Business Central</strong><p>Attesa di ruolo: configurare e verificare i flussi concordati.</p><a class="text-link" href="#crescita/formazione/bc-foundations">Apri il percorso formativo ${icon('arrow')}</a></li></ul></section>`}[active](id);
+ return peopleWorkspace('Crescita e obiettivi','Segui formazione, competenze e obiettivi di sviluppo.',portalTabs('crescita',tabs,active),body);
+}
+function tickets(id) {
+ const ticket=peopleStore.tickets.find(row=>row.id===id);
+ const manager=['manager','it'].includes(role);
+ if(ticket)return `${portalBack('servizi/ticket','Torna alle richieste')}<section class="panel portal-detail">
+ <div class="section-line"><h2>${portalEscape(ticket.title)}</h2>${portalBadge(ticket.status,ticket.status==='Risolto'?'green':'amber')}</div>
+ <p>${portalEscape(ticket.category)} · ${portalLabelDate(ticket.created)} · ${portalEscape(ticket.reference)}</p><p class="portal-preserve">${portalEscape(ticket.description)}</p>
+ <h3>Cronologia</h3><ul class="portal-history">${ticket.events.map(event=>`<li><strong>${portalEscape(event.label)}</strong> · ${portalLabelDate(event.at)}${event.note?`<p class="portal-preserve">${portalEscape(event.note)}</p>`:''}</li>`).join('')}</ul>
+ <div class="portal-actions">${manager&&ticket.status==='Aperto'?portalButton('ticket-assign','Prendi in carico',ticket.id,'primary'):''}${manager&&ticket.status==='In lavorazione'?portalButton('ticket-resolve-form','Risolvi richiesta',ticket.id,'primary'):''}${ticket.status!=='Risolto'?portalButton('ticket-reply-form','Aggiungi risposta',ticket.id):''}</div></section>`;
+ return `<section class="panel"><div class="section-line"><h2>${manager?'Coda assistenza demo':'Le mie richieste'}</h2>${manager?'':portalButton('ticket-form','Nuova richiesta','','primary')}</div>
+ ${peopleStore.tickets.length?portalRows(peopleStore.tickets.slice().reverse().map(row=>actionRow('help','',portalEscape(row.title),`${portalEscape(row.category)} · ${portalEscape(row.reference)}`,portalBadge(row.status,row.status==='Risolto'?'green':'amber'),'servizi/ticket/'+row.id))):portalEmpty('Nessuna richiesta di supporto.')}</section>`;
+}
+function assets(id){
+ const asset=portalAssets.find(row=>row.id===id);
+ if(asset)return `${portalBack('servizi/dotazioni','Torna alle dotazioni')}<section class="panel portal-detail"><h2>${asset.title}</h2>
+ <dl class="portal-fields"><div><dt>Inventario</dt><dd>${asset.serial}</dd></div><div><dt>Consegna</dt><dd>${portalDate(asset.date)}</dd></div><div><dt>Assegnato a</dt><dd>Francesco Urilli</dd></div></dl>
+ <div class="portal-actions"><a class="outline" href="#documenti/personali/equipment">Apri verbale di consegna</a>${portalButton('ticket-form','Chiedi assistenza',asset.id)}</div></section>`;
+ return `<section class="panel"><h2>Le mie dotazioni</h2>${portalRows(portalAssets.map(row=>actionRow('briefcase','',row.title,row.serial,portalBadge('In dotazione'),'servizi/dotazioni/'+row.id)))}</section>`;
+}
+function handbook(id){
+ const item=portalArticles.find(row=>row.id===id);
+ if(item)return `${portalBack('servizi/procedure','Torna alle procedure')}<section class="panel portal-detail"><h2>${item.title}</h2><p>${item.category} · Versione 1</p><p>${item.body}</p><a class="outline" href="${item.href}">Vai alla funzione</a></section>`;
+ return `<section class="panel"><h2>Procedure</h2><div class="portal-filters">${portalSearch('Cerca una procedura','Titolo o argomento')}</div>${portalRows(portalArticles.map(row=>`<div data-people-result data-match="${row.title} ${row.category}">${actionRow('book','',row.title,row.category,'','servizi/procedure/'+row.id)}</div>`))}<p class="portal-empty" data-people-no-results hidden>Nessuna procedura corrisponde alla ricerca.</p></section>`;
+}
+function servicesPage(section,id){
+ const tabs=[['ticket','Assistenza'],['dotazioni','Dotazioni'],['spazi','Sale e scrivanie'],['procedure','Procedure']];
+ const active=tabs.some(([key])=>key===section)?section:'ticket';
+ const visible=tabs.filter(([target])=>canOpenBase('servizi',target));
+ return peopleWorkspace('Servizi e supporto','Richieste di assistenza, strumenti e procedure di lavoro.',portalTabs('servizi',visible,active),{ticket:tickets,dotazioni:assets,spazi:spaces,procedure:handbook}[active](id));
+}
+const peoplePages={persone:peoplePage,documenti:documentsPage,crescita:growthPage,servizi:servicesPage};
+
+function filterPeople(){
+ const root=document.querySelector('#people-content');
+ const normalize=value=>value.toLocaleLowerCase('it').normalize('NFD').replace(/\p{Diacritic}/gu,'');
+ const words=normalize(root.querySelector('[data-people-search]')?.value||'').trim().split(/\s+/);
+ const filters=[...root.querySelectorAll('[data-people-filter]')];
+ let shown=0;
+ for(const node of root.querySelectorAll('[data-people-result]')){
+  node.hidden=!(words.every(word=>normalize(node.dataset.match).includes(word))&&filters.every(filter=>!filter.value||node.dataset[filter.dataset.peopleFilter]===filter.value));
+  if(!node.hidden)shown++;
+ }
+ root.querySelector('[data-people-no-results]').hidden=shown>0;
+}
+document.addEventListener('input',event=>{if(event.target.matches('[data-people-search]'))filterPeople();});
+document.addEventListener('change',event=>{if(event.target.matches('[data-people-filter]'))filterPeople();});
+
+const peopleDialog=document.querySelector('#people-dialog');
+const peopleForm=document.querySelector('#people-form');
+let peopleDialogSubmit=null;
+function showPeopleForm(title,fields,label,save){
+ peopleDialog.querySelector('h2').textContent=title;
+ peopleForm.querySelector('.portal-form-fields').innerHTML=fields;
+ peopleForm.querySelector('[type="submit"]').textContent=label;
+ peopleForm.querySelector('.portal-error').textContent='';
+ peopleDialogSubmit=save;
+ peopleDialog.showModal();
+}
+function refreshPeople(message,selector){
+ render();
+ const target=(selector && document.querySelector(selector)) || document.querySelector('#people-content h2,.portal-detail h2');
+ if(target){
+  if(target.tagName==='H2')target.tabIndex=-1;
+  target.focus({preventScroll:true});
+ }
+ peopleAnnounce(message);
+}
+function savePeopleAndOpen(mutate,path){
+ const message=updatePeopleState(mutate);
+ return {message,path};
+}
+function configurePeopleForm(action,id){
+ if(action==='goal-form'){
+  const goal=portalGoals.find(row=>row.id===id);
+  showPeopleForm('Registra misura',`<label>Valore misurato (${goal.unit})<input type="number" name="value" required min="0" step="${goal.unit==='casi'?'1':'0.01'}" value="${goalValue(goal)}"></label><label>Nota facoltativa<textarea name="note" maxlength="500" rows="3"></textarea></label>`,'Salva misura',form=>savePeopleAndOpen(next=>{
+   (next.goals[id]||=[]).push({value:Number(form.get('value')),note:form.get('note').trim(),at:new Date().toISOString()});
+   return 'Misura salvata.';
+  }));
+ }
+ if(action==='meeting-form'){
+  const options=portalPeople.filter(row=>row.id!=='francesco').map(row=>`<option value="${row.id}">${row.name}</option>`).join('');
+  showPeopleForm('Prepara incontro 1:1',`<label>Collega<select name="person" required><option value="">Scegli una persona</option>${options}</select></label><div class="portal-form-pair"><label>Data<input type="date" name="date" min="${TimeVision.today}" required></label><label>Ora<input type="time" name="time" required></label></div><label>Punti da discutere<textarea name="agenda" required maxlength="1000" rows="4"></textarea></label>`,'Salva incontro',form=>{
+   const meetingId=crypto.randomUUID();
+   return savePeopleAndOpen(next=>{
+    const agenda=form.get('agenda').trim();
+    if(!agenda)throw Error('Inserisci almeno un punto da discutere.');
+    const date=form.get('date'),time=form.get('time');
+    if(next.meetings.some(row=>!row.closed&&row.date===date&&row.time===time))throw Error('Hai già un incontro pianificato a quest’ora.');
+    next.meetings.push({id:meetingId,person:form.get('person'),date,time,agenda,closed:false});
+    return 'Incontro salvato nel portale demo.';
+   },'crescita/incontri/'+meetingId);
+  });
+ }
+ if(action==='ticket-form'){
+  const asset=portalAssets.find(row=>row.id===id);
+  showPeopleForm('Nuova richiesta di assistenza',`<label>Categoria<select name="category" required><option value="">Scegli categoria</option><option ${asset?'selected':''}>Dotazioni</option><option>Accessi e applicazioni</option><option>Portale TimeVision</option></select></label>
+  <label>Oggetto<input name="title" maxlength="100" required value="${asset?'Assistenza · '+asset.title:''}"></label><label>Descrizione<textarea name="description" maxlength="1500" rows="4" required>${asset?'Dotazione '+asset.serial+'\n':''}</textarea></label>`,'Crea richiesta',form=>{
+   const ticketId=crypto.randomUUID();
+   return savePeopleAndOpen(next=>{
+    const title=form.get('title').trim(),description=form.get('description').trim();
+    if(!title || !description)throw Error('Compila oggetto e descrizione.');
+    const created=new Date().toISOString(),reference='IT-'+String(next.tickets.length+1).padStart(3,'0');
+    next.tickets.push({id:ticketId,title,description,reference,category:form.get('category'),created,status:'Aperto',events:[{label:'Richiesta creata',at:created}]});
+    return 'Richiesta '+reference+' creata nella coda demo.';
+   },'servizi/ticket/'+ticketId);
+  });
+ }
+ if(action==='ticket-reply-form'||action==='ticket-resolve-form'){
+  const resolve=action==='ticket-resolve-form';
+  showPeopleForm(resolve?'Risolvi richiesta':'Aggiungi risposta',`<label>${resolve?'Esito':'Risposta'}<textarea name="note" maxlength="1500" rows="4" required></textarea></label>`,resolve?'Registra risoluzione':'Salva risposta',form=>savePeopleAndOpen(next=>{
+   const ticket=next.tickets.find(row=>row.id===id);
+   if(!ticket||ticket.status==='Risolto'||(resolve&&(!['manager','it'].includes(role)||ticket.status!=='In lavorazione')))throw Error('Lo stato è cambiato. Riapri la richiesta.');
+   const note=form.get('note').trim();
+   if(!note)throw Error('Inserisci un testo.');
+   if(resolve)ticket.status='Risolto';
+   ticket.events.push({label:resolve?'Richiesta risolta':['manager','it'].includes(role)?'Risposta assistenza':'Risposta dipendente',note,at:new Date().toISOString()});
+   return resolve?'Richiesta risolta.':'Risposta salvata.';
+  }));
+ }
+}
+function applyPeopleAction(action,id,expectedVersion){
+ const now=new Date().toISOString();
+ return updatePeopleState(next=>{
+  switch(action){
+   case 'onboard':
+    if(!next.onboarding.includes(id))next.onboarding.push(id);
+    return 'Attività di onboarding completata.';
+   case 'event':
+    next.eventAttendance=!next.eventAttendance;
+    return next.eventAttendance?'Partecipazione confermata.':'Partecipazione annullata.';
+   case 'document': {
+    const doc=documentInfo(id),version=doc&&activeVersion(doc).version;
+    if(role!=='employee'||!doc?.action||version!==expectedVersion)throw Error('Il documento è cambiato. Riapri la versione attuale.');
+    if(!receiptAt(doc,next,version)){
+     const ledger=next.documentReceipts||={};
+     (ledger[id]||=[]).push({person:'francesco',version,at:now});
+     if(version===doc.version)next.documents[id] ||= now;
+    }
+    return 'Conferma registrata nel portale demo.';
+   }
+   case 'lesson': {
+    const [course,lesson]=id.split('|');
+    const lessons=next.lessons[course] ||= [];
+    if(!lessons.includes(lesson))lessons.push(lesson);
+    return 'Modulo completato.';
+   }
+   case 'meeting-close': {
+    const meeting=next.meetings.find(row=>row.id===id);
+    if(!meeting||meeting.closed)throw Error('L’incontro è già concluso.');
+    meeting.closed=true;
+    return 'Incontro concluso.';
+   }
+   case 'ticket-assign': {
+    const ticket=next.tickets.find(row=>row.id===id);
+    if(!['manager','it'].includes(role)||!ticket||ticket.status!=='Aperto')throw Error('La richiesta non è più disponibile per la presa in carico.');
+    ticket.status='In lavorazione';
+    ticket.events.push({label:'Presa in carico dall’assistenza demo',at:now});
+    return 'Richiesta presa in carico.';
+   }
+   default: throw Error('Azione non disponibile.');
+  }
+ });
+}
+document.addEventListener('click',event=>{
+ const control=event.target.closest('[data-people-action]');
+ if(!control)return;
+ const {peopleAction:action,peopleId:id}=control.dataset;
+ try{
+  if(action.endsWith('-form'))configurePeopleForm(action,id);
+  else refreshPeople(applyPeopleAction(action,id,control.dataset.documentVersion),`[data-people-action="${action}"][data-people-id="${id}"]`);
+ }catch(error){peopleAnnounce(error.message);}
+});
+peopleForm.addEventListener('submit',async event=>{
+ event.preventDefault();
+ try{
+  const submit=peopleForm.querySelector('[type="submit"]');
+  if(submit.disabled)return;
+  submit.disabled=true;
+  let result;try{result=await peopleDialogSubmit(new FormData(peopleForm));}finally{submit.disabled=false;}
+  const {message,path}=result;
+  peopleDialog.close();
+  if(path)location.hash=path;
+  else refreshPeople(message);
+  if(path)peopleAnnounce(message);
+ }catch(error){peopleForm.querySelector('.portal-error').textContent=error.message;}
+});
+peopleDialog.querySelectorAll('[data-people-cancel]').forEach(button=>button.addEventListener('click',()=>peopleDialog.close()));
+window.addEventListener('storage',event=>{
+ if(event.key!==peopleKey)return;
+ peopleStore=readPeopleStore();
+ if(peoplePages[page]&&!peopleDialog.open)render();
+});
+
+// operations
+const presenceTransitions={
+ 'In servizio':[['pause','Inizia pausa'],['out','Registra uscita']],
+ 'In pausa':[['resume','Riprendi lavoro']],
+ 'Fuori servizio':[['in','Registra entrata']]
+};
+const presenceLabels={in:'Entrata',pause:'Inizio pausa',resume:'Fine pausa',out:'Uscita'};
+const localPortalDay=date=>{
+ const parts=new Intl.DateTimeFormat('it-IT',{timeZone:'Europe/Rome',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date);
+ const part=type=>parts.find(item=>item.type===type).value;
+ return [part('year'),part('month'),part('day')].join('-');
+};
+function presenceStatus(punches){
+ const last=punches.at(-1)?.type;
+ return last==='pause'?'In pausa':last==='in'||last==='resume'?'In servizio':'Fuori servizio';
+}
+function savePunch(type){
+ return updatePeopleState(next=>{
+  const state=presenceStatus(next.punches);
+  if(!presenceTransitions[state].some(([action])=>action===type))throw Error('Lo stato della timbratura è cambiato.');
+  const now=new Date();
+  if(next.punches.length&&now<new Date(next.punches.at(-1).at))throw Error('L’orario attuale precede l’ultima timbratura.');
+  next.punches.push({type,at:now.toISOString()});
+  return presenceLabels[type]+' registrata.';
+ });
+}
+const romeHourMinute=new Intl.DateTimeFormat('it-IT',{timeZone:'Europe/Rome',hour:'2-digit',minute:'2-digit'});
+const romeOffset=new Intl.DateTimeFormat('en',{timeZone:'Europe/Rome',timeZoneName:'longOffset'});
+function correctedPunches(rows,state){
+ const changes=new Map(ownRecords('rettifiche-presenza',state).filter(row=>row.status==='Accolta').reverse()
+  .map(row=>[row.data.punchKey,row.data.correctedAt]));
+ return rows.map(raw=>({...raw,originalAt:raw.at,at:changes.get(raw.type+'|'+raw.at)||raw.at}));
+}
+function revisedPunch(d,type,state){
+ const punches=correctedPunches(peopleStore.punches,state);
+ const matches=punches.map((event,index)=>({event,index})).filter(({event})=>{
+  const time=new Date(event.at);
+  return localPortalDay(time)===d.date&&romeHourMinute.format(time)===d.before&&presenceLabels[event.type]===type;
+ });
+ if(matches.length!==1)throw Error('L’orario deve identificare una registrazione univoca del registro.');
+ const {event,index}=matches[0];
+ const offset=romeOffset.formatToParts(new Date(event.at)).find(part=>part.type==='timeZoneName').value.replace('GMT','')||'Z';
+ const next=new Date(d.date+'T'+d.after+':00'+offset);
+ if(!Number.isFinite(next.getTime())||localPortalDay(next)!==d.date||romeHourMinute.format(next)!==d.after)throw Error('Orario non valido per il fuso di Roma.');
+ if(next>new Date())throw Error('La rettifica non può indicare un orario futuro.');
+ if((punches[index-1]&&next<=new Date(punches[index-1].at))||(punches[index+1]&&next>=new Date(punches[index+1].at)))throw Error('La rettifica altera l’ordine delle timbrature.');
+ return {punchKey:event.type+'|'+event.originalAt,correctedAt:next.toISOString()};
+}
+function presencePage(){
+ const punches=correctedPunches(peopleStore.punches,readSuite()),state=presenceStatus(punches);
+ const today=localPortalDay(new Date());
+ const displayTime=new Intl.DateTimeFormat('it-IT',{timeZone:'Europe/Rome',dateStyle:'short',timeStyle:'medium'});
+ const netMs=punches.reduce((sum,row,index)=>{
+  if(row.type!=='out'&&row.type!=='pause')return sum;
+  const previous=punches[index-1];
+  if(!previous)return sum;
+  const start=new Date(previous.at),end=new Date(row.at);
+  if(localPortalDay(end)!==today)return sum;
+  return sum+Math.max(0,end-start);
+ },0);
+ const minutes=Math.floor(netMs/60000);
+ return peopleWorkspace('Presenze','Registra entrata, pausa e uscita nella demo locale.','',`<section class="panel portal-detail"><div class="section-line"><h2>Timbratura</h2>${portalBadge(state,state==='In servizio'?'green':'')}</div>
+ <p>${portalDate(today)} · Fuso orario di Roma</p><div class="portal-actions">${presenceTransitions[state].map(([type,title])=>`<button class="outline" type="button" data-punch="${type}">${title}</button>`).join('')}</div></section>
+ <section class="panel portal-reviews"><div class="section-line"><h2>Registro presenze</h2>${portalBadge(`${Math.floor(minutes/60)} h ${minutes%60} min chiusi oggi`)}</div>
+ ${punches.length?`<ul class="portal-history">${punches.slice().reverse().map(row=>`<li><strong>${presenceLabels[row.type]}</strong> · ${displayTime.format(new Date(row.at))}${row.originalAt!==row.at?' · Rettifica approvata':''}</li>`).join('')}</ul>`:portalEmpty('Nessuna timbratura registrata.')}
+ <p class="portal-muted">Le timbrature sono salvate nel browser. Per imputare ore a cliente e commessa, apri il <a class="portal-inline-link" href="#timesheet">Timesheet</a>.</p></section>`);
+}
+const portalSpaces=[
+ {id:'roma-atlas',name:'Sala Atlas',place:'Roma',capacity:6,equipment:'Schermo e videocamera'},
+ {id:'roma-aurora',name:'Scrivania Aurora',place:'Roma',capacity:1,equipment:'Monitor e docking station'},
+ {id:'milano-darsena',name:'Sala Darsena',place:'Milano',capacity:8,equipment:'Schermo e lavagna'},
+ {id:'milano-isola',name:'Scrivania Isola',place:'Milano',capacity:1,equipment:'Monitor e docking station'}
+];
+const bookingActor=()=>role==='employee'?'francesco':role;
+const bookingOwner=row=>row.owner||'francesco';
+function lockedBooking(mutate,path){
+ const save=()=>savePeopleAndOpen(mutate,path);
+ return navigator.locks?.request('timevision-spazi',save)||Promise.resolve().then(save);
+}
+function spaces(id){
+ const mine=peopleStore.bookings.filter(row=>bookingOwner(row)===bookingActor());
+ const booking=mine.find(row=>row.id===id);
+ if(booking){
+  const room=portalSpaces.find(row=>row.id===booking.space);
+  return `${portalBack('servizi/spazi','Torna alle prenotazioni')}<section class="panel portal-detail"><div class="section-line"><h2>${room.name}</h2>${portalBadge(booking.cancelled?'Annullata':'Prenotata',booking.cancelled?'':'green')}</div>
+  <p>${room.place} · ${portalDate(booking.date)} · ${booking.start}–${booking.end}</p><p>${room.equipment}</p>
+  ${booking.cancelled?'':`<button class="outline" data-booking-cancel="${booking.id}">Annulla prenotazione</button>`}</section>`;
+ }
+ return `<section class="panel portal-detail"><div class="section-line"><h2>Sale e scrivanie</h2><button type="button" class="primary" data-booking-create>Prenota spazio</button></div>
+ ${portalRows(portalSpaces.map(room=>`<div class="action-row"><span class="row-content"><strong>${room.name}</strong><small>${room.place} · ${room.equipment}</small></span>${portalBadge(room.capacity===1?'1 posto':room.capacity+' posti')}</div>`))}
+ </section><section class="panel portal-reviews"><h2>Le mie prenotazioni</h2>${mine.length?portalRows(mine.slice().reverse().map(row=>{
+  const room=portalSpaces.find(item=>item.id===row.space);
+  return actionRow('calendar','',room.name,portalDate(row.date)+' · '+row.start+'–'+row.end,portalBadge(row.cancelled?'Annullata':'Prenotata',row.cancelled?'':'green'),'servizi/spazi/'+row.id);
+ })):portalEmpty('Nessuna prenotazione.')}</section>`;
+}
+function showBookingForm(){
+ const today=localPortalDay(new Date());
+ const options=portalSpaces.map(room=>`<option value="${room.id}">${room.place} · ${room.name}</option>`).join('');
+ showPeopleForm('Prenota spazio',`<label>Spazio<select name="space" required><option value="">Scegli sala o scrivania</option>${options}</select></label>
+ <label>Data<input type="date" name="date" required min="${today}"></label>
+ <div class="portal-form-pair"><label>Dalle<input name="start" type="time" required></label><label>Alle<input name="end" type="time" required></label></div>`,'Conferma prenotazione',form=>{
+  const {space,date,start,end}=Object.fromEntries(form),id=crypto.randomUUID();
+  return lockedBooking(next=>{
+   if(date<localPortalDay(new Date())||end<=start)throw Error('Scegli un orario finale successivo all’inizio e una data valida.');
+   if(!portalSpaces.some(item=>item.id===space))throw Error('Seleziona uno spazio disponibile.');
+   const overlaps=next.bookings.filter(row=>!row.cancelled&&row.date===date&&start<row.end&&row.start<end);
+   if(overlaps.some(row=>bookingOwner(row)===bookingActor()))throw Error('Hai già una prenotazione in questa fascia. Scegli un altro orario.');
+   if(overlaps.some(row=>row.space===space)){
+    const free=portalSpaces.filter(item=>!overlaps.some(row=>row.space===item.id)).map(item=>item.name);
+    throw Error('Spazio occupato.'+(free.length?' Disponibili in questa fascia: '+free.join(', ')+'.':' Scegli un altro orario.'));
+   }
+   next.bookings.push({id,owner:bookingActor(),space,date,start,end,cancelled:false});
+   return 'Prenotazione salvata nel portale demo.';
+  },'servizi/spazi/'+id);
+ });
+}
+document.addEventListener('click',event=>{
+ const punch=event.target.closest('[data-punch]')?.dataset.punch;
+ const booking=event.target.closest('[data-booking-cancel]')?.dataset.bookingCancel;
+ try {
+  if(punch)refreshPeople(savePunch(punch));
+  if(event.target.closest('[data-booking-create]'))showBookingForm();
+  if(booking)showPeopleForm('Annulla prenotazione','<p class="portal-muted">Lo spazio tornerà disponibile nella demo.</p>','Conferma annullamento',()=>lockedBooking(next=>{
+   const row=next.bookings.find(item=>item.id===booking);
+   if(!row||bookingOwner(row)!==bookingActor()||row.cancelled)throw Error('La prenotazione è già annullata.');
+   row.cancelled=true;
+   return 'Prenotazione annullata.';
+  }));
+ }catch(error){peopleAnnounce(error.message);}
+});
+peoplePages.presenze=presencePage;
+
+// chargeability
+const chargeTarget = 85;
+const referenceYear = Number(TimeVision.today.slice(0,4));
+let chargeYear = referenceYear;
+let chargeMonth = Number(TimeVision.today.slice(5,7))-1;
+const chargeNumber = new Intl.NumberFormat('it-IT',{maximumFractionDigits:2});
+const chargeMonthName = (month,style='long') => new Intl.DateTimeFormat('it-IT',{month:style}).format(new Date(referenceYear,month,1));
+const percentLabel = value => value===null ? '—' : chargeNumber.format(value)+'%';
+const hoursLabel = value => chargeNumber.format(value)+' h';
+
+function chargeability(){
+ const report=TimeVision.chargeability(chargeYear);
+ const {annual,months}=report;
+ const month=months[chargeMonth];
+ const years=new Set([referenceYear,referenceYear-1,chargeYear,...TimeVision.snapshot().entries.map(e=>Number(e.date?.slice(0,4))).filter(y=>y>=1900&&y<=9999)]);
+ const gap=annual.percent===null?null:Math.round((annual.percent-chargeTarget)*100)/100;
+ return `<section class="panel charge-panel" aria-labelledby="charge-title">
+ <div class="section-line"><h2 id="charge-title">Chargeability</h2><select id="charge-year" aria-label="Anno chargeability">${[...years].sort((a,b)=>b-a).map(year=>`<option${year===chargeYear?' selected':''}>${year}</option>`).join('')}</select></div>
+ <div class="charge-kpis"><div><span>Chargeability annua</span><strong data-annual-rate>${percentLabel(annual.percent)}</strong></div><div><span>Obiettivo annuo</span><strong>${percentLabel(chargeTarget)}</strong></div></div>
+ <p class="charge-gap">${gap===null?'Nessuna ora classificata nell’anno.':gap===0?'Obiettivo raggiunto.':`${chargeNumber.format(Math.abs(gap))} punti percentuali ${gap<0?'all’obiettivo':'sopra l’obiettivo'}`}</p>
+ <h3>Andamento mensile</h3>
+ ${chargeChart(months)}
+ <div class="charge-legend"><span><i></i>Chargeable</span><span><i></i>Non chargeable</span></div>
+ <div class="charge-month-control"><button type="button" data-charge-step="-1" aria-label="Mese precedente" ${chargeMonth===0?'disabled':''}>‹</button><label><span class="portal-sr-only">Mese chargeability</span><select id="charge-month">${months.map((_,i)=>`<option value="${i}" ${i===chargeMonth?'selected':''}>${chargeMonthName(i)} ${chargeYear}</option>`).join('')}</select></label><button type="button" data-charge-step="1" aria-label="Mese successivo" ${chargeMonth===11?'disabled':''}>›</button></div>
+ <div class="charge-values" aria-live="polite" aria-atomic="true">
+  <div><span>Chargeable</span><strong>${month.classified?hoursLabel(month.chargeable):'—'}</strong><small>${percentLabel(month.percent)}</small></div>
+  <div><span>Non chargeable</span><strong>${month.classified?hoursLabel(month.nonChargeable):'—'}</strong><small>${percentLabel(month.percent===null?null:(10000-Math.round(month.percent*100))/100)}</small></div>
+ </div>
+ ${month.percent===null?'<p class="charge-note">Nessuna ora classificata per questo mese.</p>':''}
+ ${annual.unclassified?`<p class="charge-note">Ore da classificare: ${hoursLabel(month.unclassified)} nel mese, ${hoursLabel(annual.unclassified)} nell’anno.</p>`:''}
+ ${page==='statistiche'?'':`<a class="text-link charge-link" href="#statistiche">Dettaglio ore ${icon('arrow')}</a>`}
+ </section>`;
+}
+
+function chargeChart(months){
+ const x=i=>i*20,y=p=>100-p;
+ const categoryValue=(month,key)=>key==='chargeable'?month.percent:100-month.percent;
+ const plot=key=>{
+  let path='',connected=false;
+  for(const [i,month] of months.entries()){
+   if(month.percent===null){connected=false;continue;}
+   path+=`${connected?'L':'M'} ${x(i)} ${y(categoryValue(month,key))} `;
+   connected=true;
+  }
+  return `<path class="charge-series ${key}" d="${path}"/>`;
+ };
+ return `<div class="charge-plot" aria-hidden="true">
+ <div class="charge-y-labels"><span>100%</span><span>50%</span><span>0%</span></div>
+ <div class="charge-plot-area"><svg viewBox="0 0 220 100" preserveAspectRatio="none">
+ ${[100,50,0].map(v=>`<line class="charge-gridline" x1="0" x2="220" y1="${y(v)}" y2="${y(v)}"/>`).join('')}
+ <line class="charge-target-line" x1="0" x2="220" y1="${y(chargeTarget)}" y2="${y(chargeTarget)}"/>
+ <line class="charge-cursor" x1="${x(chargeMonth)}" x2="${x(chargeMonth)}" y1="0" y2="100"/>
+ ${plot('chargeable')}${plot('nonChargeable')}</svg>
+ ${['chargeable','nonChargeable'].flatMap(key=>months.map((month,index)=>month.percent===null?'':`<span class="charge-point ${key} ${index===chargeMonth?'selected':''}" style="left:${index/11*100}%;top:${y(categoryValue(month,key))}%"></span>`)).join('')}
+ <div class="charge-hit">${months.map((_,i)=>`<span data-charge-point="${i}" title="${chargeMonthName(i)} · ${percentLabel(months[i].percent)}"></span>`).join('')}</div>
+ <div class="charge-x-labels">${months.map((_,i)=>i%2===0?`<span style="left:${i/11*100}%">${chargeMonthName(i,'short').replace('.','')}</span>`:'').join('')}</div>
+ </div></div>`;
+}
+
+function chargeabilityPage(){
+ const {months,annual}=TimeVision.chargeability(chargeYear);
+ const month=months[chargeMonth];
+ const category={chargeable:'Chargeable',nonChargeable:'Non chargeable',unclassified:'Da classificare'};
+ return `${heading('Ore e chargeability','Analisi delle ore registrate nel Timesheet.')}
+ <div class="charge-detail-layout">${chargeability()}<section class="panel portal-table-panel"><div class="section-line"><h2>Ore per commessa</h2><span class="badge">${chargeMonthName(chargeMonth)} ${chargeYear}</span></div>
+ ${month.projects.length?`<div class="table-wrap" tabindex="0" aria-label="Ore per commessa"><table><thead><tr><th>Commessa</th><th>Classificazione</th><th class="numeric">Ore</th></tr></thead><tbody>${month.projects.slice().sort((a,b)=>b.hours-a.hours).map(row=>`<tr><th scope="row"><a class="portal-inline-link" href="#timesheet/${portalEscape(row.firstDay)}">${portalEscape(row.project)}</a><small>${portalEscape(row.client)}</small></th><td>${category[row.category]}</td><td class="numeric">${hoursLabel(row.hours)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="portal-empty">Nessuna attività registrata per questo mese.</p>'}
+ <p class="page-info">Calcolo dimostrativo dalle ore del Timesheet. La percentuale divide le ore chargeable per le ore di lavoro classificate. Le ore su clienti esterni sono chargeable. Le ore AGIC e le assenze approvate sono non chargeable. Le ore del periodo aperto sono provvisorie.</p></section></div>
+ <section class="panel portal-table-panel charge-annual"><h2>Riepilogo per mese · ${chargeYear}</h2><div class="table-wrap" tabindex="0" aria-label="Riepilogo per mese"><table><thead><tr><th>Mese</th><th class="numeric">Chargeable</th><th class="numeric">Non chargeable</th><th class="numeric">Da classificare</th><th class="numeric">Chargeability</th></tr></thead><tbody>
+ ${months.map((m,i)=>`<tr><th scope="row"><button class="portal-inline-link" data-charge-table="${i}" aria-pressed="${i===chargeMonth}">${chargeMonthName(i)}</button></th><td class="numeric">${hoursLabel(m.chargeable)}</td><td class="numeric">${hoursLabel(m.nonChargeable)}</td><td class="numeric">${hoursLabel(m.unclassified)}</td><td class="numeric">${percentLabel(m.percent)}</td></tr>`).join('')}
+ </tbody><tfoot><tr><th scope="row">Totale annuo</th><td class="numeric">${hoursLabel(annual.chargeable)}</td><td class="numeric">${hoursLabel(annual.nonChargeable)}</td><td class="numeric">${hoursLabel(annual.unclassified)}</td><td class="numeric">${percentLabel(annual.percent)}</td></tr></tfoot></table></div></section>`;
+}
+
+function changeChargePeriod(control){
+ render();
+ document.querySelector(control)?.focus({preventScroll:true});
+}
+document.addEventListener('change',event=>{
+ if(event.target.id==='charge-year'){
+  chargeYear=Number(event.target.value);
+  changeChargePeriod('#charge-year');
+ }
+ if(event.target.id==='charge-month'){
+  chargeMonth=Number(event.target.value);
+  changeChargePeriod('#charge-month');
+ }
+});
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-charge-step],[data-charge-point],[data-charge-table]');
+ if(!button)return;
+ const {chargeStep,chargePoint,chargeTable}=button.dataset;
+ chargeMonth=chargeStep?chargeMonth+Number(chargeStep):Number(chargePoint??chargeTable);
+ changeChargePeriod(chargeTable!==undefined?`[data-charge-table="${chargeMonth}"]`:chargeStep&&chargeMonth>0&&chargeMonth<11?`[data-charge-step="${chargeStep}"]`:'#charge-month');
+});
+
+// suite/catalog
+const suiteAreas = [
+ {
+  "id": "01",
+  "slug": "home",
+  "group": "personale",
+  "title": "Home e contesti",
+  "summary": "Priorità, richieste e scadenze del contesto selezionato.",
+  "href": "#home"
+ },
+ {
+  "id": "02",
+  "slug": "profilo",
+  "group": "personale",
+  "title": "Profilo e rapporto",
+  "summary": "Rapporto di lavoro e richieste di correzione dei dati.",
+  "href": "#profilo"
+ },
+ {
+  "id": "03",
+  "slug": "organizzazione",
+  "group": "hr",
+  "title": "Organizzazione",
+  "summary": "Directory, organigramma, posizioni e livelli.",
+  "href": "#persone"
+ },
+ {
+  "id": "04",
+  "slug": "approvazioni",
+  "group": "personale",
+  "title": "Da fare e approvazioni",
+  "summary": "Attività da svolgere, decisioni e deleghe.",
+  "href": "#moduli/attivita"
+ },
+ {
+  "id": "05",
+  "slug": "presenze",
+  "group": "lavoro",
+  "title": "Timbratura e rilevazione presenze",
+  "summary": "Timbrature, pause, registro e rettifiche.",
+  "href": "#presenze"
+ },
+ {
+  "id": "06",
+  "slug": "turni",
+  "group": "lavoro",
+  "title": "Orari, turni e copertura",
+  "summary": "Turni pubblicati, disponibilità e cambi orario.",
+  "href": "#moduli/turni"
+ },
+ {
+  "id": "07",
+  "slug": "timesheet",
+  "group": "lavoro",
+  "title": "Timesheet, note e quindicine TimeVision",
+  "summary": "Attività su commessa, note e invio della quindicina.",
+  "href": "#timesheet"
+ },
+ {
+  "id": "08",
+  "slug": "assenze",
+  "group": "lavoro",
+  "title": "Assenze, calendario e disponibilità",
+  "summary": "Ferie, permessi, disponibilità e variazioni.",
+  "href": "#assenze"
+ },
+ {
+  "id": "09",
+  "slug": "saldi",
+  "group": "lavoro",
+  "title": "Saldi e movimenti",
+  "summary": "Residui per unità, movimenti e stato delle fonti demo.",
+  "href": "#moduli/saldi"
+ },
+ {
+  "id": "10",
+  "slug": "commesse",
+  "group": "lavoro",
+  "title": "Progetti, commesse e abilitazioni",
+  "summary": "Progetti, abilitazioni e assegnazioni.",
+  "href": "#commesse"
+ },
+ {
+  "id": "11",
+  "slug": "spese",
+  "group": "lavoro",
+  "title": "Spese, trasferte e rimborsi",
+  "summary": "Note spese, giustificativi e revisione Finance.",
+  "href": "#spese"
+ },
+ {
+  "id": "12",
+  "slug": "carte",
+  "group": "finance",
+  "title": "Carte e transazioni",
+  "summary": "Richieste carta e riconciliazione simulata dei movimenti.",
+  "href": "#moduli/carte"
+ },
+ {
+  "id": "13",
+  "slug": "ingressi",
+  "group": "hr",
+  "title": "Preboarding e onboarding",
+  "summary": "Percorsi di ingresso, referente e attività del preassunto.",
+  "href": "#moduli/ingressi"
+ },
+ {
+  "id": "14",
+  "slug": "uscite",
+  "group": "hr",
+  "title": "Uscite e trasferimenti",
+  "summary": "Piani di uscita, trasferimenti e verifiche IT.",
+  "href": "#moduli/uscite"
+ },
+ {
+  "id": "15",
+  "slug": "recruiting",
+  "group": "hr",
+  "title": "Recruiting e ATS",
+  "summary": "Candidature, colloqui, offerte e passaggio al preboarding.",
+  "href": "#moduli/recruiting"
+ },
+ {
+  "id": "16",
+  "slug": "documenti",
+  "group": "personale",
+  "title": "Documenti, modelli e firme",
+  "summary": "Documenti, cedolini facsimile e richieste di firma demo.",
+  "href": "#documenti"
+ },
+ {
+  "id": "17",
+  "slug": "workflow",
+  "group": "admin",
+  "title": "Workflow",
+  "summary": "Modelli versionati, prerequisiti ed esecuzioni.",
+  "href": "#moduli/workflow"
+ },
+ {
+  "id": "18",
+  "slug": "competenze",
+  "group": "crescita",
+  "title": "Competenze, cataloghi e crescita",
+  "summary": "Competenze attese ed evidenze da verificare.",
+  "href": "#crescita/competenze"
+ },
+ {
+  "id": "19",
+  "slug": "formazione",
+  "group": "crescita",
+  "title": "Formazione, LMS e certificazioni",
+  "summary": "Corsi, avanzamento e richieste di iscrizione.",
+  "href": "#crescita/formazione"
+ },
+ {
+  "id": "20",
+  "slug": "performance",
+  "group": "crescita",
+  "title": "Performance e cicli di valutazione",
+  "summary": "Cicli, autovalutazioni, calibrazione e risultati.",
+  "href": "#moduli/performance"
+ },
+ {
+  "id": "21",
+  "slug": "obiettivi",
+  "group": "crescita",
+  "title": "Obiettivi e OKR",
+  "summary": "Misure, target e avanzamento personale o di team.",
+  "href": "#crescita/obiettivi"
+ },
+ {
+  "id": "22",
+  "slug": "feedback",
+  "group": "crescita",
+  "title": "Feedback continuo e incontri 1:1",
+  "summary": "Incontri 1:1 e feedback al destinatario.",
+  "href": "#moduli/feedback"
+ },
+ {
+  "id": "23",
+  "slug": "sondaggi",
+  "group": "crescita",
+  "title": "Sondaggi, clima ed eNPS",
+  "summary": "Raccolta risposte e risultati aggregati sopra soglia.",
+  "href": "#moduli/sondaggi"
+ },
+ {
+  "id": "24",
+  "slug": "community",
+  "group": "azienda",
+  "title": "Community, comunicazioni ed eventi",
+  "summary": "Comunicazioni per gruppo e appuntamenti della community.",
+  "href": "#persone/community"
+ },
+ {
+  "id": "25",
+  "slug": "kudos",
+  "group": "azienda",
+  "title": "Kudos e riconoscimenti",
+  "summary": "Ringraziamenti a colleghi e visibilità del messaggio.",
+  "href": "#moduli/kudos"
+ },
+ {
+  "id": "26",
+  "slug": "spazi",
+  "group": "azienda",
+  "title": "Spazi e prenotazioni",
+  "summary": "Sale, scrivanie, disponibilità locale e prenotazioni.",
+  "href": "#servizi/spazi"
+ },
+ {
+  "id": "27",
+  "slug": "dotazioni",
+  "group": "it",
+  "title": "Inventario, dotazioni e consegne",
+  "summary": "Inventario, consegne, assegnazioni e restituzioni.",
+  "href": "#servizi/dotazioni"
+ },
+ {
+  "id": "28",
+  "slug": "applicazioni",
+  "group": "it",
+  "title": "Servizi IT, applicazioni e accessi",
+  "summary": "Richieste applicative, approvazione ed esiti IT demo.",
+  "href": "#moduli/applicazioni"
+ },
+ {
+  "id": "29",
+  "slug": "assistenza",
+  "group": "it",
+  "title": "Ticket e assistenza interna",
+  "summary": "Richieste di assistenza, risposte e risoluzioni.",
+  "href": "#servizi/ticket"
+ },
+ {
+  "id": "30",
+  "slug": "procedure",
+  "group": "azienda",
+  "title": "Procedure, handbook e supporto",
+  "summary": "Procedure pubblicate, ricerca e redazione.",
+  "href": "#servizi/procedure"
+ },
+ {
+  "id": "31",
+  "slug": "paghe",
+  "group": "finance",
+  "title": "Retribuzioni, buste paga e variabili",
+  "summary": "Cedolini facsimile e preparazione variabili paghe.",
+  "href": "#moduli/variabili"
+ },
+ {
+  "id": "32",
+  "slug": "benefit",
+  "group": "personale",
+  "title": "Benefit e retribuzione flessibile",
+  "summary": "Catalogo demo, adesioni e attivazioni simulate.",
+  "href": "#moduli/benefit"
+ },
+ {
+  "id": "33",
+  "slug": "organico",
+  "group": "hr",
+  "title": "Organico e pianificazione delle assunzioni",
+  "summary": "Scenari, FTE, costo previsto e posizioni da coprire.",
+  "href": "#moduli/organico"
+ },
+ {
+  "id": "34",
+  "slug": "acquisti",
+  "group": "finance",
+  "title": "Acquisti, fornitori e ordini",
+  "summary": "Richieste, approvazioni, ordini e consegne parziali.",
+  "href": "#moduli/acquisti"
+ },
+ {
+  "id": "35",
+  "slug": "vendite",
+  "group": "finance",
+  "title": "CRM, preventivi, vendite e fatturazione",
+  "summary": "Trattative, preventivi e richieste contabili.",
+  "href": "#moduli/vendite"
+ },
+ {
+  "id": "36",
+  "slug": "report",
+  "group": "analisi",
+  "title": "Analytics, chargeability e controllo economico",
+  "summary": "Ore, fonti, periodi, report ed export autorizzati nella demo.",
+  "href": "#moduli/report"
+ },
+ {
+  "id": "37",
+  "slug": "assistente",
+  "group": "personale",
+  "title": "Assistente e fonti",
+  "summary": "Ricerca locale nelle procedure consultabili.",
+  "href": "#moduli/assistente"
+ },
+ {
+  "id": "38",
+  "slug": "permessi",
+  "group": "admin",
+  "title": "Amministrazione, permessi e audit",
+  "summary": "Simulazione accessi e registro delle modifiche.",
+  "href": "#moduli/permessi"
+ },
+ {
+  "id": "39",
+  "slug": "notifiche",
+  "group": "personale",
+  "title": "Notifiche, preferenze e scadenze",
+  "summary": "Centro notifiche, preferenze e promemoria demo.",
+  "href": "#moduli/notifiche"
+ },
+ {
+  "id": "40",
+  "slug": "import",
+  "group": "admin",
+  "title": "Integrazioni, import e qualità dei dati",
+  "summary": "Anteprima CSV, errori per riga e conferma import.",
+  "href": "#moduli/import"
+ },
+ {
+  "id": "41",
+  "slug": "canale",
+  "group": "riservato",
+  "title": "Canale dedicato",
+  "summary": "Accesso separato a uno scenario sintetico.",
+  "href": "#moduli/canale"
+ },
+ {
+  "id": "42",
+  "slug": "piattaforma",
+  "group": "admin",
+  "title": "Piattaforma e servizi",
+  "summary": "Configurazione locale dei servizi ed escalation demo.",
+  "href": "#moduli/piattaforma"
+ },
+ {
+  "id": "43",
+  "slug": "tesoreria",
+  "group": "finance",
+  "title": "Tesoreria, conti e pagamenti",
+  "summary": "Richieste di pagamento, autorizzazione ed esiti simulati.",
+  "href": "#moduli/tesoreria"
+ },
+ {
+  "id": "44",
+  "slug": "incentivi",
+  "group": "finance",
+  "title": "Incentivi e compensazione variabile",
+  "summary": "Pesi, tassi di payout e premi consolidati in demo.",
+  "href": "#moduli/incentivi"
+ },
+ {
+  "id": "45",
+  "slug": "software",
+  "group": "it",
+  "title": "Software, licenze e abbonamenti",
+  "summary": "Licenze, scadenze contrattuali e revoche demo.",
+  "href": "#moduli/software"
+ },
+ {
+  "id": "46",
+  "slug": "revisioni",
+  "group": "hr",
+  "title": "Revisioni salariali e promozioni",
+  "summary": "Cicli retributivi, proposte, decisioni e finalizzazione.",
+  "href": "#moduli/revisioni"
+ },
+ {
+  "id": "47",
+  "slug": "configurabili",
+  "group": "admin",
+  "title": "Campi, tabelle e configurazioni personalizzate",
+  "summary": "Schemi tipizzati, valori e migrazioni versionate.",
+  "href": "#moduli/configurabili"
+ },
+ {
+  "id": "48",
+  "slug": "costi",
+  "group": "analisi",
+  "title": "Pianificazione e chiusure",
+  "summary": "Confronto piano e consuntivo, fonti e chiusure.",
+  "href": "#moduli/costi"
+ }
+];
+
+// suite/core
+const suiteRoles = {
+ employee:'Dipendente', manager:'Responsabile', prehire:'Preassunto', tutor:'Tutor',
+ project:'Project manager', recruiter:'Recruiter', hr:'HR', finance:'Finance', procurement:'Procurement',
+ it:'IT', facilities:'Facilities', director:'Direzione', admin:'Amministratore', casekeeper:'Gestore canale'
+};
+const suiteGroups={
+ personale:'La mia area',lavoro:'Lavoro',hr:'Gestione persone',crescita:'Crescita',azienda:'Vita in azienda',
+ finance:'Gestione economica',it:'Servizi IT',analisi:'Analisi',admin:'Amministrazione',riservato:'Canale dedicato'
+};
+const staff=Object.keys(suiteRoles).filter(key=>key!=='prehire'&&key!=='casekeeper');
+const peopleRoles=['employee','manager','hr'];
+const financeRoles=['finance','director'];
+const hrRoles=['hr','recruiter'];
+const allRoles=Object.keys(suiteRoles);
+const suiteWorkflows=new Map();
+const suiteSpecial=new Map();
+const suiteStorageKey='timevision-factorial-demo-v1';
+const suiteEmpty=()=>({tables:suiteInitialTables(),events:[],preferences:{},version:1});
+function readSuite(){
+ try{
+  const data=JSON.parse(localStorage.getItem(suiteStorageKey));
+  if(data?.version===1 && data.tables && Array.isArray(data.events) && data.preferences)return data;
+ }catch{/* A new local workspace can still be opened. */}
+ return suiteEmpty();
+}
+const demoNow=()=>new Date().toISOString();
+const suiteId=()=>crypto.randomUUID?.()||'demo-'+Date.now()+'-'+Math.random().toString(36).slice(2);
+const cashFormatter=new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',useGrouping:'always'});
+const cash=cents=>cashFormatter.format(cents/100);
+const moneyCents=value=>Math.round(Number(String(value).replace(',','.'))*100);
+const formatValue=(value,field)=>{
+ if(value===null||value===undefined||value==='')return '—';
+ if(field.type==='money')return cash(value);
+ if(field.type==='date')return portalDate(value);
+ if(field.type==='person')return portalPerson(value)?.name||value;
+ if(field.options)return liveFieldOptions(field).find(option=>Array.isArray(option)&&option[0]===value)?.[1]||value;
+ if(field.unit)return chargeNumber.format(value)+' '+field.unit;
+ return String(value);
+};
+function ownRecords(table,state=readSuite()){
+ return Object.hasOwn(state.tables,table)?state.tables[table]:[];
+}
+function appendRecord(state,table,record){
+ (state.tables[table]||=[]).unshift(record);
+ return record;
+}
+function suiteCommit(mutator){
+ const run=async()=>{
+  const state=readSuite(),out=await mutator(state);
+  localStorage.setItem(suiteStorageKey,JSON.stringify(state));
+  return out;
+ };
+ return navigator.locks?.request('timevision-factorial-demo',run)||Promise.resolve().then(run);
+}
+function addSuiteEvent(state,module,record,action){
+ state.events.push({id:suiteId(),module,record,action,actor:role,at:demoNow()});
+}
+function recordEvent(record,text){
+ record.history.push({text,actor:role,at:demoNow()});
+ record.revision+=1;
+}
+function liveFieldOptions(field){
+ if(field.type==='person')return portalPeople.map(person=>[person.id,person.name]);
+ return typeof field.options==='function'?field.options():field.options;
+}
+const field=(id,label,type='text',options={})=>({id,label,type,...options});
+const choice=(id,label,options,extra={})=>field(id,label,'select',{options,...extra});
+const step=(from,to,label,by,extra={})=>({from:Array.isArray(from)?from:[from],to,label,by,...extra});
+function defineFlow(id,area,title,settings){
+ if(suiteWorkflows.has(id)||suiteSpecial.has(id))throw Error('Modulo registrato due volte.');
+ suiteWorkflows.set(id,{id,area,title,fields:[],view:staff,create:[],steps:[],start:'Bozza',...settings});
+}
+function defineScreen(id,area,title,view,draw){
+ suiteSpecial.set(id,{id,area,title,view,draw});
+}
+function canViewModule(module,actor=role){
+ return Boolean(module?.view.includes(actor));
+}
+function canSeeRecord(module,row,actor=role){
+ if(!canViewModule(module,actor))return false;
+ if(module.canSee)return module.canSee(row,actor);
+ return !module.own?.includes(actor)||row.owner===actor;
+}
+function canAct(module,row,transition,actor=role){
+ return canSeeRecord(module,row,actor)&&transition.from.includes(row.status)&&transition.by.includes(actor)&&
+  (!transition.separate||actor!==row.owner)&&(!transition.allow||transition.allow(row,actor));
+}
+function parseSuiteFields(form,fields){
+ const values={};
+ for(const item of fields){
+  const raw=String(form.get(item.id)??'').trim();
+  if(!raw){
+   if(!item.optional)throw Error('Compila '+item.label.toLowerCase()+'.');
+   values[item.id]=null;
+   continue;
+  }
+  if(item.type==='money'||item.type==='number'){
+   const value=item.type==='money'?moneyCents(raw):Number(raw);
+   const factor=item.type==='money'?100:1;
+   if(!Number.isFinite(value)||(item.min!==undefined&&value<item.min*factor)||(item.max!==undefined&&value>item.max*factor)||(item.integer&&!Number.isInteger(value)))throw Error('Valore fuori intervallo per '+item.label.toLowerCase()+'.');
+   values[item.id]=value;
+  }else{
+   const options=liveFieldOptions(item);
+   if(options&&!options.some(option=>(Array.isArray(option)?option[0]:option)===raw))throw Error('Scegli un valore valido per '+item.label.toLowerCase()+'.');
+   values[item.id]=raw;
+  }
+ }
+ return values;
+}
+function inputMarkup(item,previous){
+ const existing=previous===undefined||previous===null?item.initial:item.type==='money'?previous/100:previous;
+ const name=portalEscape(item.id),label=portalEscape(item.label),required=item.optional?'':' required';
+ const options=liveFieldOptions(item);
+ let control='';
+ if(options)control=`<select name="${name}"${required}><option value="">Seleziona</option>${options.map(option=>{
+  const [id,caption]=Array.isArray(option)?option:[option,option];
+  return `<option value="${portalEscape(id)}" ${existing===id?'selected':''}>${portalEscape(caption)}</option>`;
+ }).join('')}</select>`;
+ else if(item.type==='textarea')control=`<textarea name="${name}" rows="${item.rows||3}" maxlength="${item.maxlength||800}"${required}>${portalEscape(existing??'')}</textarea>`;
+ else{
+  const type=item.type==='money'?'number':item.type;
+  control=`<input type="${type}" name="${name}"${required} ${item.min===undefined?'':`min="${portalEscape(item.min)}"`} ${item.max===undefined?'':`max="${portalEscape(item.max)}"`} ${type==='number'?`step="${item.integer?1:item.step||.01}"`:`maxlength="${item.maxlength||140}"`} ${existing===undefined?'':`value="${portalEscape(existing)}"`}>`;
+ }
+ return `<label>${label}${control}</label>`;
+}
+const suiteDialog=document.querySelector('#suite-dialog');
+const suiteForm=suiteDialog.querySelector('form');
+let suiteSubmit;
+let suiteReturnFocus;
+function openSuiteDialog(title,markup,action,submit){
+ suiteReturnFocus=document.activeElement;
+ suiteDialog.querySelector('h2').textContent=title;
+ suiteForm.querySelector('.portal-form-fields').innerHTML=markup;
+ suiteForm.querySelector('.portal-error').textContent='';
+ suiteForm.querySelector('[type=submit]').textContent=action;
+ suiteSubmit=submit;
+ suiteDialog.showModal();
+}
+suiteDialog.querySelectorAll('[data-suite-close]').forEach(button=>button.addEventListener('click',()=>suiteDialog.close()));
+suiteDialog.addEventListener('close',()=>{if(suiteReturnFocus?.isConnected)suiteReturnFocus.focus({preventScroll:true});});
+suiteForm.addEventListener('submit',async event=>{
+ event.preventDefault();
+ const control=suiteForm.querySelector('[type=submit]');
+ if(control.disabled)return;
+ control.disabled=true;
+ try{
+  const result=await suiteSubmit(new FormData(suiteForm));
+  suiteDialog.close();
+  if(result?.href&&location.hash!==result.href)location.hash=result.href;
+  else render();
+  if(result?.message)peopleAnnounce(result.message);
+ }catch(error){suiteForm.querySelector('.portal-error').textContent=error.message;}
+ finally{control.disabled=false;}
+});
+function createFlowRecord(module,form){
+ const actor=role,data=parseSuiteFields(form,module.fields);
+ return suiteCommit(async state=>{
+  if(actor!==role||!module.create.includes(role)||!canViewModule(module))throw Error('Il contesto non può creare questa pratica.');
+  await module.beforeCreate?.(data,state);
+  const row={id:suiteId(),data,owner:role,status:module.start,revision:0,history:[]};
+  recordEvent(row,module.createdText||'Pratica registrata');
+  appendRecord(state,module.id,row);
+  module.afterCreate?.(row,state);
+  addSuiteEvent(state,module.id,row.id,'create');
+  return {href:`#moduli/${module.id}/${row.id}`,message:'Dati salvati nel portale demo.'};
+ });
+}
+function canEditFlow(module,row,actor=role){
+ return canSeeRecord(module,row,actor)&&row.owner===actor&&module.create.includes(actor)&&
+  (module.editableStages||['Bozza']).includes(row.status);
+}
+function editFlowRecord(module,rowId,revision,form){
+ const actor=role,data=parseSuiteFields(form,module.fields);
+ return suiteCommit(async state=>{
+  const entries=ownRecords(module.id,state),row=entries.find(item=>item.id===rowId);
+  if(actor!==role||!row||!canEditFlow(module,row)||row.revision!==revision)throw Error('La bozza è cambiata o non è più modificabile.');
+  const peers={...state,tables:{...state.tables,[module.id]:entries.filter(item=>item.id!==rowId)}};
+  await module.beforeCreate?.(data,peers);
+  row.data={...row.data,...data};
+  recordEvent(row,'Bozza aggiornata');
+  addSuiteEvent(state,module.id,row.id,'Modifica bozza');
+  return {message:'Bozza aggiornata.'};
+ });
+}
+function transitionFlowRecord(module,rowId,revision,transition,form){
+ const actor=role,fields=transition.fields||[],data=parseSuiteFields(form,fields);
+ return suiteCommit(async state=>{
+  const row=ownRecords(module.id,state).find(record=>record.id===rowId);
+  if(actor!==role||!row||!canAct(module,row,transition)||row.revision!==revision)throw Error('La pratica è cambiata. Chiudi, ricarica e riprova.');
+  const nextStatus=await transition.apply?.(row,data,state)||transition.to;
+  row.status=nextStatus;
+  recordEvent(row,transition.label);
+  addSuiteEvent(state,module.id,rowId,transition.label);
+  return {message:'Stato aggiornato nella demo.'};
+ });
+}
+const suiteLink=(id,label)=>`<a class="text-link" href="#moduli/${id}">${label} ${icon('arrow')}</a>`;
+const suiteButton=(label,attr,style='outline')=>`<button type="button" class="${style}" ${attr}>${label}</button>`;
+function suiteNoAccess(){
+ return `${heading('Accesso limitato','Questa pagina appartiene a un altro contesto demo.')}<section class="panel portal-detail"><h2>Moduli disponibili</h2><p>Consulta le sezioni assegnate a ${suiteRoles[role]}.</p>${suiteLink('','Apri i moduli')}</section>`;
+}
+function catalogCards(areas){
+ return areas.map(area=>`<a class="suite-area" href="${area.href}" data-area-id="${area.id}" data-suite-match="${portalEscape(area.title+' '+area.summary)}"><strong>${portalEscape(area.title)}</strong><span>${portalEscape(area.summary)}</span>${icon('chevron')}</a>`).join('');
+}
+
+// suite/people-flows
+const personField=field('person','Persona','person');
+const effectiveDate=field('date','Data di decorrenza','date');
+const noteField=field('note','Nota','textarea',{optional:true});
+const decisionReason=field('reason','Motivo','textarea');
+const financeReviewer=['finance','director'];
+const teamActors=['manager','hr'];
+const humanResources=['hr'];
+const ownTitle='title';
+const yesNo=['Sì','No'];
+const remember=(key='reason')=>(row,values)=>{row.data[key]=values[key];};
+
+defineFlow('rettifiche','02','Rettifiche dei dati personali',{
+ view:peopleRoles,create:['employee'],own:['employee','manager'],item:'richiesta',display:['title','date'],
+ description:'Richiedi una correzione e segui la decisione HR. Il dato di origine conserva la sua decorrenza.',
+ fields:[choice('title','Campo',['Contatto aziendale','Sede di lavoro','Qualifica']),field('value','Valore proposto'),effectiveDate,decisionReason],
+ steps:[step('Bozza','Inviata','Invia a HR',['employee']),step('Inviata','Accolta','Accogli',['hr'],{separate:true}),step('Inviata','Rifiutata','Rifiuta',['hr'],{separate:true,fields:[decisionReason],apply:remember()})]
+});
+defineFlow('posizioni','03','Catalogo posizioni e livelli',{
+ view:['hr','manager','recruiter','director'],create:['hr'],item:'posizione',display:['title','family','level','date'],
+ description:'Consulta la famiglia professionale, le aspettative di ruolo e le versioni con decorrenza.',
+ fields:[field('title','Posizione'),field('family','Famiglia professionale'),field('level','Livello'),effectiveDate,field('expectation','Competenze attese','textarea')],
+ beforeCreate(data,state){if(ownRecords('posizioni',state).some(row=>row.data.title===data.title&&row.data.date===data.date))throw Error('Esiste già una versione con questa decorrenza.');},
+ steps:[step('Bozza','Attiva','Pubblica versione',['hr']),step('Attiva','Archiviata','Archivia versione',['hr'])]
+});
+defineFlow('deleghe','04','Deleghe operative',{
+ view:['manager','hr','admin'],create:['manager','hr'],own:['manager'],item:'delega',display:['title','person','from','to'],
+ description:'Registra una proposta di sostituzione per periodo e risorsa. Il simulatore dei privilegi rimane separato.',
+ fields:[choice('title','Perimetro',['Assenze','Presenze','Formazione']),personField,field('from','Dal','date'),field('to','Al','date')],
+ beforeCreate(data){if(data.from>data.to)throw Error('La fine deve essere successiva o uguale all’inizio.');},
+ steps:[step('Bozza','Proposta','Proponi delega',['manager','hr']),step('Proposta','Verificata','Verifica perimetro',['admin']),step('Verificata','Revocata','Revoca',['admin','hr'])]
+});
+defineFlow('rettifiche-presenza','05','Rettifiche di presenza',{
+ view:peopleRoles,create:['employee'],own:['employee'],item:'rettifica',display:['title','date'],
+ start:'Richiesta',description:'Confronta l’orario registrato con l’orario richiesto. La timbratura originaria resta consultabile.',
+ fields:[choice('title','Tipo di rettifica',['Entrata','Inizio pausa','Fine pausa','Uscita']),effectiveDate,field('before','Ora registrata','time'),field('after','Ora proposta','time'),decisionReason],
+ beforeCreate(data,state){
+  if(data.before===data.after)throw Error('Scegli un orario diverso da quello registrato.');
+  Object.assign(data,revisedPunch(data,data.title,state));
+ },
+ steps:[step('Richiesta','Accolta','Valida rettifica',teamActors,{separate:true,apply(row,values,state){
+  const proposal=revisedPunch(row.data,row.data.title,state);
+  if(proposal.punchKey!==row.data.punchKey||proposal.correctedAt!==row.data.correctedAt)throw Error('La timbratura originale è cambiata.');
+ }}),step('Richiesta','Rifiutata','Rifiuta rettifica',teamActors,{separate:true,fields:[decisionReason],apply:remember()})]
+});
+const shiftIntervalsOverlap=(a,b)=>a.from<b.to&&b.from<a.to;
+function shiftInterval(date,start,end){
+ if(start===end)throw Error('Entrata e uscita non possono coincidere.');
+ const dayNext=new Date(date+'T12:00:00Z');dayNext.setUTCDate(dayNext.getUTCDate()+1);
+ return {from:date+'T'+start,to:(end>start?date:dayNext.toISOString().slice(0,10))+'T'+end};
+}
+defineFlow('turni','06','Turni e copertura',{
+ view:['employee','manager','hr','facilities'],create:teamActors,item:'turno',display:['date','person','from','to','site'],
+ description:'Il piano conserva le bozze. Solo i turni pubblicati entrano nel calendario personale.',
+ canSee:(row,actor)=>actor!=='employee'||(row.status==='Pubblicato'&&row.data.person==='francesco'),
+ fields:[field('title','Nome turno'),personField,effectiveDate,field('from','Inizio','time'),field('to','Fine','time'),choice('site','Sede',['Roma','Milano'])],
+ beforeCreate(data){shiftInterval(data.date,data.from,data.to);},
+ steps:[step('Bozza','Pubblicato','Pubblica turno',teamActors,{apply(row,data,state){
+  const d=row.data,slot=shiftInterval(d.date,d.from,d.to);
+  if(ownRecords('turni',state).some(other=>other.id!==row.id&&other.status==='Pubblicato'&&other.data.person===d.person&&shiftIntervalsOverlap(slot,shiftInterval(other.data.date,other.data.from,other.data.to))))throw Error('La persona ha già un turno in questa fascia.');
+  if(d.person==='francesco'&&TimeVision.snapshot().absences.some(absence=>absence.status==='Approvata'&&absence.type==='Ferie'&&absence.from<=d.date&&(absence.to||absence.from)>=d.date))throw Error('Il turno cade in una giornata di ferie approvate.');
+ }}),step('Pubblicato','Annullato','Annulla turno',teamActors,{fields:[decisionReason],apply:remember()})]
+});
+defineFlow('cambi-turno','06','Richieste di cambio turno',{
+ view:peopleRoles,create:['employee'],own:['employee'],item:'cambio',start:'Richiesto',display:['title','date','from','to'],
+ fields:[choice('title','Turno pubblicato',()=>ownRecords('turni').filter(r=>r.status==='Pubblicato'&&r.data.person==='francesco').map(r=>[r.id,`${r.data.title} · ${r.data.date} ${r.data.from}–${r.data.to}`])),effectiveDate,field('from','Inizio proposto','time'),field('to','Fine proposta','time'),decisionReason],
+ describe:row=>row.data.shiftLabel,
+ beforeCreate(data,state){
+  const shift=ownRecords('turni',state).find(r=>r.id===data.title&&r.status==='Pubblicato'&&r.data.person==='francesco');
+  if(!shift)throw Error('Il turno non è disponibile.');
+  shiftInterval(data.date,data.from,data.to);
+  data.shiftLabel=shift.data.title;
+  data.shiftRevision=shift.revision;
+ },
+ steps:[step('Richiesto','Approvato','Approva cambio',teamActors,{separate:true,apply(row,values,state){
+  const original=ownRecords('turni',state).find(r=>r.id===row.data.title);
+  if(original?.status!=='Pubblicato'||original.revision!==row.data.shiftRevision)throw Error('Il turno originale è cambiato.');
+  const {date,from,to}=row.data;
+  const slot=shiftInterval(date,from,to);
+  if(ownRecords('turni',state).some(other=>other.id!==original.id&&other.status==='Pubblicato'&&other.data.person===original.data.person&&shiftIntervalsOverlap(slot,shiftInterval(other.data.date,other.data.from,other.data.to))))throw Error('Il nuovo orario è già occupato.');
+  if(TimeVision.snapshot().absences.some(absence=>absence.status==='Approvata'&&absence.type==='Ferie'&&absence.from<=date&&(absence.to||absence.from)>=date))throw Error('La data proposta coincide con ferie approvate.');
+  Object.assign(original.data,{date,from,to});recordEvent(original,'Cambio turno approvato');
+ }}),step('Richiesto','Rifiutato','Rifiuta cambio',teamActors,{fields:[decisionReason],apply:remember()})]
+});
+defineFlow('variazioni-assenze','08','Variazioni di assenze approvate',{
+ view:peopleRoles,create:['employee'],own:['employee'],item:'variazione',start:'In approvazione',display:['title','change','from','to'],
+ description:'La richiesta conserva le date originali fino alla decisione. I periodi chiusi richiedono una rettifica dedicata.',
+ fields:[choice('title','Assenza approvata',()=>TimeVision.snapshot().absences.filter(x=>x.status==='Approvata').map(x=>[x.id,`${x.type} · ${x.from}`])),choice('change','Variazione',['Annullamento','Spostamento']),field('from','Nuovo inizio','date',{optional:true}),field('to','Nuova fine','date',{optional:true}),decisionReason],
+ describe:row=>row.data.absenceLabel,
+ beforeCreate(data){
+  const item=TimeVision.snapshot().absences.find(x=>x.id===data.title&&x.status==='Approvata');
+  if(!item)throw Error('L’assenza selezionata non è più disponibile.');
+  if(data.change==='Spostamento'&&(!data.from||!data.to||data.from>data.to||(item.type==='Permesso'&&data.from!==data.to)))throw Error('Indica un intervallo valido per il tipo di assenza.');
+  data.original={from:item.from,to:item.to||item.from};
+  data.absenceLabel=item.type+' · '+item.from;
+ },
+ steps:[step('In approvazione','Rifiutata','Rifiuta variazione',teamActors,{fields:[decisionReason],apply:remember()}),
+ step('In approvazione','Applicata','Approva e aggiorna assenza',teamActors,{separate:true,apply(row){
+  const {title,original,change,from,to}=row.data;
+  TimeVision.applyAbsenceVariation(row.id,title,original,change,from,to);
+ }})],
+ extras:row=>`<p>Intervallo confermato all’apertura: ${portalDate(row.data.original.from)} → ${portalDate(row.data.original.to)}</p>`
+});
+defineFlow('assegnazioni','10','Assegnazioni di commessa',{
+ view:['manager','project','finance'],create:['project'],item:'assegnazione',display:['title','person','from','to'],
+ description:'Definisci perimetro e validità. L’abilitazione nel motore TimeVision segue il flusso Commesse.',
+ fields:[choice('title','Commessa',['26/0921 · Progetto assistenza','26/1217 · Implementazione BC','26/0940 · Evolutive Shopware']),personField,
+ choice('scope','Ruolo',['Consulente','Project manager','Approvatore commessa']),field('from','Valida dal','date'),field('to','Valida al','date')],
+ beforeCreate(data){if(data.from>data.to)throw Error('Intervallo di validità non valido.');},
+ steps:[step('Bozza','Attiva','Conferma assegnazione',['project']),step('Attiva','Revocata','Registra revoca',['project'],{fields:[decisionReason],apply:remember()})]
+});
+defineFlow('ingressi','13','Ingressi e preboarding',{
+ view:['hr','tutor'],create:['hr'],item:'percorso',start:'Preparazione',display:['title','date','tutor'],
+ description:'Prepara il percorso HR con un referente. L’accesso regolare e la verifica delle attività sono due passaggi distinti.',
+ fields:[field('title','Persona di esempio'),effectiveDate,field('tutor','Tutor','person'),noteField],
+ steps:[step('Preparazione','Preboarding','Attiva preboarding',['hr']),step('Preboarding','Ingresso','Conferma verifica HR',['hr']),
+ step('Ingresso','In corso','Avvia inserimento',['hr','tutor']),step('In corso','Completato','Conferma completamento',['hr'])]
+});
+defineFlow('uscite','14','Uscite e cambi di ruolo',{
+ view:['hr','it'],create:['hr'],item:'piano',start:'Pianificato',display:['title','person','date'],
+ fields:[choice('title','Tipo',['Uscita','Trasferimento']),personField,effectiveDate,field('handover','Attività di passaggio HR','textarea')],
+ mask:(row,actor)=>actor==='it'?['handover']:[],
+ steps:[step('Pianificato','Attivo','Attiva piano',['hr']),step('Attivo','In verifica','Registra riconsegna',['it']),step(['In verifica','Errore servizi'],'Esito servizi verificato','Registra esito simulato',['it'],{
+ fields:[choice('result','Esito controllo',['Confermato in demo','Errore']),field('reference','Riferimento del caso demo')],
+ apply(row,data){row.data.serviceResult=data.result;row.data.serviceReference=data.reference;return data.result==='Errore'?'Errore servizi':null;}
+ }),step('Esito servizi verificato','Concluso','Finalizza piano',['hr'])]
+});
+defineFlow('recruiting','15','Pipeline candidati',{
+ view:hrRoles,create:hrRoles,item:'candidatura',start:'Nuovo',layout:'pipeline',display:['title','vacancy','source'],
+ fields:[field('title','Nome candidato fittizio'),field('vacancy','Posizione'),choice('source','Origine',['Pipeline demo','Referral interno','Posizione approvata']),
+ choice('opening','Riferimento organico',()=>ownRecords('organico').filter(row=>row.status==='In ricerca').map(row=>[row.id,row.data.recruitingReference+' · '+row.data.title]),{optional:true})],
+ beforeCreate(data,state){
+  if(data.source==='Posizione approvata'&&!data.opening)throw Error('Seleziona una posizione approvata in ricerca.');
+  if(data.opening&&!ownRecords('organico',state).some(row=>row.id===data.opening&&row.status==='In ricerca'))throw Error('Il riferimento di organico non è più disponibile.');
+  if(ownRecords('recruiting',state).some(row=>row.data.title.toLocaleLowerCase()===data.title.toLocaleLowerCase()&&row.data.vacancy.toLocaleLowerCase()===data.vacancy.toLocaleLowerCase()))throw Error('Esiste una candidatura con stesso nome e posizione. Controlla i duplicati.');
+ },
+ steps:[step('Nuovo','Screening','Avvia screening',hrRoles),step('Screening','Colloqui','Passa a colloqui',hrRoles),
+ step('Colloqui','Offerta','Prepara offerta',hrRoles,{fields:[field('deadline','Scadenza proposta','date')],apply(row,d){row.data.deadline=d.deadline;}}),
+ step('Offerta','Assunto','Trasferisci al preboarding',['hr'],{
+ fields:[effectiveDate,field('tutor','Tutor','person')],apply(row,d,state){
+  if(row.data.journeyId)throw Error('Il percorso è già stato creato.');
+  const record={id:suiteId(),data:{title:row.data.title,date:d.date,tutor:d.tutor,source:row.id},owner:role,status:'Preparazione',revision:0,history:[]};
+  if(row.data.opening){
+   const opening=ownRecords('organico',state).find(item=>item.id===row.data.opening);
+   if(opening?.status!=='In ricerca')throw Error('Questa posizione è già stata coperta o non è più in ricerca.');
+   opening.status='Assunta';
+   opening.data.hireReference=row.id;
+   recordEvent(opening,'Assunzione registrata da Recruiting');
+  }
+  recordEvent(record,'Creato dalla candidatura');appendRecord(state,'ingressi',record);row.data.journeyId=record.id;
+ }}),step(['Screening','Colloqui','Offerta'],'Non selezionato','Chiudi candidatura',hrRoles,{fields:[decisionReason],apply:remember()})],
+ extras:row=>row.data.journeyId?suiteLink('ingressi/'+row.data.journeyId,'Apri percorso d’ingresso'):''
+});
+defineFlow('firme','16','Richieste di firma',{
+ view:['employee','hr'],create:['hr'],item:'richiesta',start:'Da inviare',display:['title','version','due','signer'],
+ fields:[choice('title','Facsimile da verificare',portalDocuments.filter(d=>d.tab!=='cedolini').map(doc=>doc.title)),
+ field('version','Versione'),field('due','Scadenza','date'),choice('signer','Firmatario di esempio',[['francesco','Francesco Urilli']])],
+ steps:[step('Da inviare','In attesa','Assegna nel portale demo',['hr']),step('In attesa','Verificata in demo','Conferma lettura per prova',['employee']),step('In attesa','Rifiutata','Rifiuta proposta',['employee'],{fields:[decisionReason],apply:remember()})],
+ description:'Percorso su facsimile. La conferma locale permette di provare gli stati. Il provider di firma richiede configurazione aziendale.'
+});
+defineFlow('evidenze','18','Evidenze di competenza',{
+ view:peopleRoles,create:['employee'],own:['employee'],item:'evidenza',start:'Proposta',display:['title','date'],
+ fields:[choice('title','Competenza',['Processi ERP','Business Central']),effectiveDate,field('evidence','Evidenza dimostrativa','textarea')],
+ steps:[step('Proposta','Verificata','Valida evidenza',teamActors),step('Proposta','Respinta','Respingi evidenza',teamActors,{fields:[decisionReason],apply:remember()})]
+});
+const trainingSeats=['Fondamenti di Business Central','Sicurezza digitale'];
+defineFlow('richieste-formazione','19','Richieste e iscrizioni formazione',{
+ view:peopleRoles,create:['employee'],own:['employee'],item:'richiesta',display:['title','date','fee'],
+ fields:[choice('title','Corso',trainingSeats),effectiveDate,field('fee','Costo simulato','money',{min:0}),field('motivation','Motivazione','textarea')],
+ steps:[step('Bozza','In approvazione','Invia richiesta',['employee']),step('In approvazione','Approvata','Approva richiesta',teamActors,{separate:true}),
+ step('In approvazione','Respinta','Respingi richiesta',teamActors,{fields:[decisionReason],apply:remember()}),
+ step('Approvata','Assegnata','Assegna ultimo posto demo',['hr'],{apply(row,data,state){
+  if(ownRecords('richieste-formazione',state).some(other=>other.id!==row.id&&other.status==='Assegnata'&&other.data.title===row.data.title&&other.data.date===row.data.date))throw Error('Il gruppo ha già esaurito i posti demo.');
+ }})],
+ extras:row=>row.status==='Assegnata'?'<a class="text-link" href="#crescita/formazione">Apri la formazione →</a>':''
+});
+defineFlow('performance','20','Cicli di valutazione',{
+ view:['employee','manager','hr'],create:['hr'],item:'ciclo',display:['title','from','due','reviewer'],
+ canSee:(row,actor)=>actor==='hr'||row.status!=='Bozza',
+ fields:[field('title','Ciclo demo'),field('from','Inizio','date'),field('due','Scadenza','date'),field('reviewer','Valutatore','person'),field('question','Domanda','textarea')],
+ beforeCreate(data){if(data.from>data.due)throw Error('Controlla le date del ciclo.');},
+ steps:[step('Bozza','Aperto','Avvia ciclo',['hr'],{apply(row){row.data.frozenReviewer=row.data.reviewer;}}),
+ step('Aperto','Risposta raccolta','Invia autovalutazione',['employee'],{fields:[field('answer','Autovalutazione demo','textarea')],apply:remember('answer')}),
+ step('Risposta raccolta','In calibrazione','Verifica risposta',['manager'],{fields:[field('score','Valutazione da 1 a 5','number',{min:1,max:5,integer:true})],apply:remember('score')}),
+ step('In calibrazione','Risultati pubblicati','Pubblica risultato',['hr']),step('Risultati pubblicati','Archiviato','Archivia ciclo',['hr'])],
+ mask(row,actor){return actor==='employee'&&!['Risultati pubblicati','Archiviato'].includes(row.status)?['score']:[];}
+});
+defineFlow('obiettivi-team','21','Obiettivi di team',{
+ view:['manager','hr','director'],create:['manager'],item:'obiettivo',display:['title','target','date'],
+ fields:[field('title','Obiettivo'),field('initial','Valore di partenza','number'),field('target','Target','number'),effectiveDate],
+ steps:[step('Bozza','Attivo','Attiva obiettivo',['manager']),
+ step('Attivo','Attivo','Registra misura',['manager'],{fields:[field('measure','Valore rilevato','number')],apply:remember('measure')}),
+ step('Attivo','Concluso','Concludi',['manager'])],
+ extras(row){if(row.data.measure===undefined)return '';return `<p>Progresso ${percentLabel(goalProgress({start:row.data.initial,target:row.data.target},row.data.measure))}</p>`;}
+});
+defineFlow('feedback','22','Feedback e colloqui',{
+ view:['employee','manager'],create:['employee','manager'],own:['employee','manager'],item:'feedback',
+ display:['title','person','visibility'],
+ canSee:(row,actor)=>row.owner===actor||(row.status==='Inviato'&&actor==='employee'&&row.data.person==='francesco'),
+ fields:[field('title','Tema'),personField,choice('visibility','Visibilità',['Solo destinatario']),field('feedback','Feedback dimostrativo','textarea')],
+ steps:[step('Bozza','Inviato','Conferma e condividi',['employee','manager'])],
+ description:'Il testo è visibile al mittente e al destinatario nel contesto demo. Gli appunti degli incontri 1:1 restano nella loro sezione.'
+});
+defineFlow('bacheca','24','Bacheca e comunicazioni',{
+ view:staff,create:['hr','manager'],item:'comunicazione',display:['title','audience','date'],
+ canSee:(row,actor)=>row.owner===actor||row.status==='Pubblicata'&&(row.data.audience==='Tutti'||['employee','manager','project'].includes(actor)),
+ fields:[field('title','Titolo'),choice('audience','Destinatari',['Tutti','Business Central']),effectiveDate,field('text','Comunicazione di esempio','textarea')],
+ steps:[step('Bozza','Pubblicata','Pubblica al gruppo scelto',['hr','manager']),step('Pubblicata','Archiviata','Archivia comunicazione',['hr','manager'],{allow:(row,actor)=>row.owner===actor})]
+});
+defineFlow('kudos','25','Kudos e riconoscimenti',{
+ view:staff,create:staff,item:'ringraziamento',display:['title','person','visibility'],
+ canSee:(row,actor)=>row.owner===actor||(row.status==='Pubblicato'&&(row.data.visibility==='Community'||(actor==='employee'&&row.data.person==='francesco'))),
+ fields:[field('title','Motivo del ringraziamento'),personField,choice('visibility','Visibilità',['Community','Solo destinatario']),field('message','Messaggio dimostrativo','textarea')],
+ beforeCreate(data){if(role==='employee'&&data.person==='francesco')throw Error('Seleziona un collega a cui inviare il kudos.');},
+ steps:[step('Bozza','Pubblicato','Pubblica ringraziamento',staff,{allow:(row,actor)=>row.owner===actor}),
+ step('Pubblicato','Rimosso','Ritira ringraziamento',staff,{allow:(row,actor)=>row.owner===actor})],
+ description:'Scegli l’audience prima di pubblicare. I riconoscimenti non alimentano graduatorie o valutazioni.'
+});
+
+// suite/finance-flows
+const eur=(key='amount',label='Importo EUR',min=.01)=>field(key,label,'money',{min,max:100000000});
+const quantity=field('quantity','Quantità','number',{integer:true,min:1,max:100000});
+const periodField=choice('period','Periodo di competenza',['2026-10','2026-11','2026-12','2027-01']);
+const suppliers=['Dispositivi Nord · demo','Servizi Digitali · demo','Forniture Roma · demo'];
+function expenseChoices(){
+ return TimeVision.snapshot().expenses.filter(expense=>expense.status==='Registrata').map(expense=>[
+  expense.id,expense.category+' · '+expense.date+' · '+cash(Math.round(expense.amount*100))
+ ]);
+}
+function reviewExpense(id){
+ return TimeVision.snapshot().expenses.find(item=>item.id===id&&item.status==='Registrata');
+}
+async function reviewSnapshot(expense){
+ const payload=[expense.category,expense.date,expense.amount,expense.trace,expense.client,expense.project,expense.task,expense.note,expense.files||[]];
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(payload)));
+ return {title:expense.category,date:expense.date,amount:moneyCents(expense.amount),trace:expense.trace,files:expense.files?.length||0,receiptHash:Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')};
+}
+function reviewReceipts(row){
+ const expense=reviewExpense(row.data.expense);
+ if(!expense)return portalEmpty('La spesa collegata non è più disponibile.');
+ const attachments=(expense.files||[]).map(file=>{
+  const safe=/^data:(application\/pdf|image\/(?:jpeg|png|webp|gif));base64,[A-Za-z0-9+/=\s]+$/i.test(file.data);
+  return safe?`<a class="outline" href="${portalEscape(file.data)}" download="${portalEscape(file.name)}">${portalEscape(file.name)}</a>`:portalEscape(file.name);
+ });
+ return `<p>${cash(row.data.amount)} · ${portalDate(row.data.date)} · ${row.data.method==='Carta aziendale'?'Esclusa dal rimborso personale':'Pagamento personale'}</p>
+ <h3>Giustificativi</h3>${attachments.length?suiteList(attachments):portalEmpty('Nessun giustificativo allegato alla spesa.')}
+ ${expense.note?'<p>'+portalEscape(expense.note)+'</p>':''}`;
+}
+defineFlow('revisioni-spese','11','Revisione spese e rimborsi',{
+ view:['employee','finance'],create:['employee'],own:['employee'],item:'revisione',start:'In verifica',display:['expense','method'],
+ fields:[choice('expense','Spesa registrata',expenseChoices),choice('method','Modalità',['Personale','Carta aziendale']),noteField],
+ describe:row=>row.data.title,
+ async beforeCreate(data,state){
+  const expense=reviewExpense(data.expense);
+  if(!expense)throw Error('La spesa non è registrata o è stata modificata.');
+  if(ownRecords('revisioni-spese',state).some(row=>row.data.expense===expense.id&&row.status!=='Respinta'))throw Error('Apri la revisione già presente per questa spesa.');
+  if(ownRecords('transazioni',state).some(row=>row.data.expense===expense.id)&&data.method!=='Carta aziendale')throw Error('Questa spesa è collegata a una carta aziendale.');
+  Object.assign(data,await reviewSnapshot(expense));
+ },
+ steps:[
+  step('In verifica','Approvata','Approva giustificativo',['finance'],{async apply(row,d,state){
+   const expense=reviewExpense(row.data.expense);
+   if(!expense||row.data.receiptHash!==(await reviewSnapshot(expense)).receiptHash)throw Error('Richiedi una correzione per acquisire e verificare la versione corrente della spesa.');
+   if(row.data.method==='Personale'&&ownRecords('transazioni',state).some(item=>item.data.expense===expense.id))throw Error('La spesa è collegata a una carta aziendale.');
+  }}),
+  step('In verifica','Da correggere','Chiedi correzione',['finance'],{fields:[decisionReason],apply:remember()}),
+  step('Da correggere','In verifica','Ripresenta giustificativo',['employee'],{fields:[noteField],async apply(row,d){
+   const expense=reviewExpense(row.data.expense);
+   if(!expense)throw Error('La spesa registrata non è disponibile.');
+   Object.assign(row.data,await reviewSnapshot(expense),d);
+  }}),
+  step('In verifica','Respinta','Respingi spesa',['finance'],{fields:[decisionReason],apply:remember()})
+ ],extras:reviewReceipts
+});
+defineFlow('carte','12','Carte aziendali',{
+ view:['employee','finance'],create:['employee'],own:['employee'],item:'richiesta carta',start:'Richiesta',display:['title','limit','due'],
+ fields:[choice('title','Tipo carta demo',['Virtuale di progetto','Fisica per trasferte']),eur('limit','Limite richiesto'),field('due','Validità fino al','date'),field('motivation','Motivo','textarea')],
+ steps:[step('Richiesta','Approvata','Approva richiesta',['finance']),step('Richiesta','Respinta','Respingi',['finance'],{fields:[decisionReason],apply:remember()}),
+ step('Approvata','Emissione simulata','Simula esito emissione',['finance'],{apply(row){row.data.providerRef='CARD-DEMO-'+row.id.slice(0,6).toUpperCase();}}),
+ step('Emissione simulata','Sospensione richiesta','Registra richiesta blocco',['finance'],{fields:[decisionReason],apply:remember()})],
+ extras:row=>row.data.providerRef?`<p>Riferimento demo ${portalEscape(row.data.providerRef)} · Limite ${cash(row.data.limit)}</p>`:''
+});
+defineFlow('transazioni','12','Transazioni e giustificativi',{
+ view:['finance'],create:['finance'],item:'movimento',start:'Contabilizzata in demo',display:['title','amount','date','card'],
+ description:'Il catalogo demo usa riferimenti mascherati. Il collegamento di una ricevuta preserva transazione e spesa come oggetti distinti.',
+ fields:[field('title','Riferimento movimento fittizio'),choice('card','Carta di esempio',['•••• 0427','•••• 0911']),eur(),effectiveDate],
+ beforeCreate(data,state){if(ownRecords('transazioni',state).some(row=>row.data.title===data.title))throw Error('Riferimento movimento già presente.');},
+ steps:[step('Contabilizzata in demo','Riconciliata','Collega giustificativo',['finance'],{fields:[choice('expense','Spesa registrata',expenseChoices)],apply(row,data,state){
+  const expense=TimeVision.snapshot().expenses.find(item=>item.id===data.expense&&item.status==='Registrata');
+  if(!expense||moneyCents(expense.amount)!==row.data.amount)throw Error('L’importo della spesa deve coincidere con quello del movimento.');
+  if(ownRecords('transazioni',state).some(item=>item.data.expense===expense.id))throw Error('Il giustificativo è già collegato a un altro movimento.');
+  if(ownRecords('revisioni-spese',state).some(item=>item.status==='Approvata'&&item.data.expense===expense.id&&item.data.method==='Personale'))throw Error('Rettifica la revisione della spesa personale prima di riconciliare la carta.');
+  row.data.expense=expense.id;
+ }})]
+});
+defineFlow('variabili','31','Variabili per le paghe',{
+ view:['hr','finance'],create:['hr'],item:'variabile',display:['title','person','period','amount'],
+ description:'Prepara voci dimostrative per periodo e consulta gli esiti del passaggio simulato. Il cedolino resta una risorsa personale.',
+ fields:[choice('title','Voce dimostrativa',['Premio variabile','Indennità trasferta']),personField,periodField,eur(),noteField],
+ steps:[step('Bozza','Verificata','Verifica voce',['finance'],{separate:true}),
+ step(['Verificata','Scartata'],'Pronta per export','Prepara export demo',['finance'],{apply(row){row.data.batchId||='PAY-DEMO-'+row.id.slice(0,8);}}),
+ step('Pronta per export','Accettata in demo','Registra esito demo',['finance'],{fields:[choice('result','Esito',['Accettata in demo','Scartata'])],apply(row,d){return d.result;}})],
+ extras:row=>row.data.batchId?`<p>Lotto ${portalEscape(row.data.batchId)} · ${cash(row.data.amount)} · ${row.data.period}</p>`:''
+});
+defineFlow('benefit','32','Benefit e adesioni',{
+ view:['employee','hr'],create:['employee'],own:['employee'],item:'adesione',start:'Richiesto',display:['title','date'],
+ description:'Catalogo dimostrativo per Italia. I servizi di esempio richiedono adesione e un esito di attivazione distinto.',
+ fields:[choice('title','Servizio demo',['Supporto mobilità','Portale welfare','Buoni pasto']),effectiveDate,noteField],
+ beforeCreate(data,state){
+  if(ownRecords('benefit',state).some(row=>row.owner===role&&row.data.title===data.title&&row.status!=='Respinto'&&row.status!=='Cessato'))throw Error('Hai già una richiesta o un’adesione per questo servizio.');
+ },
+ steps:[step('Richiesto','Approvato','Approva adesione',['hr']),step('Richiesto','Respinto','Respingi adesione',['hr'],{fields:[decisionReason],apply:remember()}),
+ step('Approvato','In attivazione','Prepara pratica provider',['hr']),
+ step('In attivazione','Attivo in demo','Registra esito simulato',['hr']),step('Attivo in demo','Cessato','Registra cessazione',['hr'],{fields:[decisionReason],apply:remember()})]
+});
+defineFlow('organico','33','Pianificazione organico',{
+ view:['hr','finance','director','manager','recruiter'],create:['hr','manager'],item:'posizione da coprire',display:['title','date','fte','cost'],
+ summary(rows){
+  const groups=new Map();
+  for(const row of rows.filter(item=>['Posizione approvata','In ricerca','Assunta'].includes(item.status))){
+   const value=groups.get(row.data.scenario)||{positions:0,fte:0,cents:0};
+   value.positions++;value.fte+=row.data.fte;value.cents+=row.data.cost;groups.set(row.data.scenario,value);
+  }
+  return groups.size?specialPanel('Scenari approvati',suiteTable('Scenari',['Scenario','Posizioni','FTE contrattuale','Costo previsto annuo'],
+   [...groups].map(([scenario,v])=>[portalEscape(scenario),v.positions,chargeNumber.format(v.fte),cash(v.cents)]))):'';
+ },
+ description:'Ogni posizione appartiene a uno scenario. L’avvio della ricerca crea un riferimento alla posizione approvata.',
+ fields:[field('title','Posizione'),choice('scenario','Scenario',['Base 2027','Espansione 2027']),effectiveDate,field('fte','Quota contrattuale','number',{min:.01,max:1,unit:'FTE'}),eur('cost','Costo previsto annuo EUR')],
+ steps:[step('Bozza','In revisione','Sottoponi il piano',['hr','manager']),step('In revisione','Posizione approvata','Approva posizione',['director']),step('In revisione','Respinta','Respingi posizione',['director'],{fields:[decisionReason],apply:remember()}),
+ step('Posizione approvata','In ricerca','Apri riferimento recruiting',['recruiter','hr'],{apply(row){row.data.recruitingReference='HC-'+row.id.slice(0,8);}})],
+ extras:row=>row.data.recruitingReference?`<p>Posizione ${portalEscape(row.data.recruitingReference)}</p>${suiteLink('recruiting','Apri pipeline')}`:''
+});
+defineFlow('acquisti','34','Richieste, ordini e ricezioni',{
+ view:['employee','manager','procurement','finance'],create:['employee','manager'],own:['employee'],item:'richiesta acquisto',display:['title','supplier','quantity','price'],
+ description:'Approva la richiesta, prepara un ordine demo e registra le consegne. Il residuo si aggiorna per ogni ricezione.',
+ fields:[field('title','Articolo o servizio'),choice('supplier','Fornitore di esempio',suppliers),quantity,eur('price','Prezzo unitario EUR'),field('motivation','Esigenza','textarea')],
+ steps:[step('Bozza','In approvazione','Invia richiesta',['employee','manager'],{allow:(row,actor)=>row.owner===actor}),
+ step('In approvazione','Approvata','Approva richiesta',['finance'],{separate:true}),
+ step('In approvazione','Respinta','Rifiuta richiesta',['finance'],{fields:[decisionReason],apply:remember()}),
+ step('Approvata','Ordinata in demo','Registra ordine demo',['procurement'],{
+ apply(row){row.data.order={id:'PO-DEMO-'+row.id.slice(0,6),ordered:row.data.quantity,unitPrice:row.data.price,receipts:[]};}
+ }),step(['Ordinata in demo','Ricevuta parziale'],'Ricevuta completa','Registra ricezione',['procurement'],{
+ fields:[field('received','Quantità ricevuta','number',{integer:true,min:1,max:100000}),field('deliveryRef','Riferimento consegna'),effectiveDate],
+ apply(row,d){
+  const {order}=row.data,total=order.receipts.reduce((sum,item)=>sum+item.quantity,0)+d.received;
+  if(order.receipts.some(item=>item.reference===d.deliveryRef))throw Error('Consegna già registrata per questo ordine.');
+  if(total>order.ordered)throw Error('La quantità supera il residuo dell’ordine.');
+  order.receipts.push({quantity:d.received,reference:d.deliveryRef,date:d.date});
+  return total<order.ordered?'Ricevuta parziale':'Ricevuta completa';
+ }}),step('Ricevuta completa','Chiusa','Chiudi ordine',['procurement'])],
+ extras(row){
+  const order=row.data.order;
+  if(!order)return `<p>Totale previsto ${cash(row.data.quantity*row.data.price)}</p>`;
+  const received=order.receipts.reduce((sum,item)=>sum+item.quantity,0);
+  return `<h3>${portalEscape(order.id)}</h3><p>${received} di ${order.ordered} unità ricevute · Residuo ${order.ordered-received}</p>
+   <ul class="portal-history">${order.receipts.map(item=>`<li>${portalEscape(item.reference)} · ${item.quantity} unità · ${portalDate(item.date)}</li>`).join('')}</ul>`;
+ }
+});
+defineFlow('vendite','35','Opportunità e preventivi',{
+ view:['project','finance','director'],create:['project','finance'],item:'opportunità',start:'Nuova',layout:'pipeline',display:['title','client','value','date'],
+ description:'Distingue opportunità commerciale, preventivo accettato e richiesta di bozza contabile.',
+ fields:[field('title','Opportunità'),choice('client','Cliente',['Tanks International','Generative Bionics']),eur('value','Valore previsto EUR'),effectiveDate],
+ steps:[step('Nuova','Qualificata','Qualifica opportunità',['project','finance']),step('Qualificata','Proposta','Prepara preventivo',['project','finance'],{
+ fields:[eur('offer','Importo offerta EUR'),field('valid','Valido fino al','date')],
+ apply(row,d){row.data.offerSnapshot={amount:d.offer,valid:d.valid,version:1};}
+ }),step('Proposta','Vinta','Registra accettazione',['project','finance'],{apply(row){row.data.acceptedAt=demoNow();}}),
+ step(['Qualificata','Proposta'],'Persa','Chiudi come persa',['project','finance'],{fields:[decisionReason],apply:remember()}),
+ step('Vinta','Bozza contabile richiesta','Prepara richiesta a Finance',['finance'],{
+ apply(row){row.data.draftReference='INV-DRAFT-'+row.id.slice(0,6);}
+ })],
+ extras(row){const offer=row.data.offerSnapshot;return offer?`<p>Preventivo v${offer.version} · ${cash(offer.amount)} · valido fino al ${portalDate(offer.valid)}</p>${row.data.draftReference?`<p>Riferimento ${portalEscape(row.data.draftReference)} · emissione preservata nel gestionale</p>`:''}`:'';}
+});
+defineFlow('tesoreria','43','Tesoreria e richieste pagamento',{
+ view:['finance','director'],create:['finance'],item:'pagamento demo',start:'Preparata',display:['title','account','amount','document'],
+ description:'I conti sono riferimenti fittizi. Autorizzazione ed esito del simulatore sono passaggi distinti.',
+ fields:[field('title','Beneficiario fittizio'),choice('account','Conto demo',['Tesoreria EUR · Demo A','Tesoreria EUR · Demo B']),eur(),field('document','Riferimento documento demo')],
+ beforeCreate(data,state){if(ownRecords('tesoreria',state).some(row=>row.data.document===data.document))throw Error('Esiste già una richiesta con questo documento.');},
+ steps:[step('Preparata','Da autorizzare','Sottoponi autorizzazione',['finance']),
+ step('Da autorizzare','Autorizzata','Autorizza simulazione',['director'],{separate:true}),
+ step('Autorizzata','Simulazione in corso','Avvia simulazione',['finance'],{
+ apply(row){row.data.simulationRef||='SIM-'+row.id.slice(0,8);}
+ }),step(['Simulazione in corso','Errore simulazione'],'Confermata in demo','Registra risposta del simulatore',['finance'],{
+ fields:[choice('result','Risposta simulatore',['Confermata in demo','Errore simulazione'])],
+ apply(row,d){return d.result;}
+ })],
+ extras:row=>row.data.simulationRef?`<p>Correlazione simulatore ${portalEscape(row.data.simulationRef)}</p>`:''
+});
+function incentiveCents(data){
+ return Math.round(data.base*(data.weightA*data.payoutA+data.weightB*data.payoutB)/10000);
+}
+defineFlow('incentivi','44','Incentivi e compensazione variabile',{
+ view:['finance','hr'],create:['hr'],item:'piano incentivo',display:['title','period','base'],
+ description:'Pondera i tassi di payout già trasformati dalla regola demo. Il consolidamento congela base, pesi, tassi e stima.',
+ fields:[field('title','Piano di esempio'),periodField,eur('base','Base variabile EUR'),
+ field('weightA','Peso obiettivo A (%)','number',{min:0,max:100,integer:true}),field('weightB','Peso obiettivo B (%)','number',{min:0,max:100,integer:true}),
+ field('payoutA','Tasso payout A (%)','number',{min:0,max:100}),field('payoutB','Tasso payout B (%)','number',{min:0,max:100})],
+ steps:[step('Bozza','Attivo','Verifica pesi e attiva',['hr'],{
+ apply(row){if(row.data.weightA+row.data.weightB!==100)throw Error('La somma dei pesi deve essere 100%.');}
+ }),step('Attivo','Consolidato','Consolida risultato demo',['finance'],{
+ apply(row){const {title,period,base,weightA,weightB,payoutA,payoutB}=row.data;row.data.snapshot={title,period,base,weightA,weightB,payoutA,payoutB,result:incentiveCents(row.data),at:demoNow()};}
+ }),step('Consolidato','Preparato per paghe','Prepara passaggio paghe',['finance'])],
+ extras:row=>`<p>${row.data.snapshot?'Snapshot consolidato':'Stima dimostrativa'} · ${row.data.weightA+row.data.weightB===100?cash(row.data.snapshot?.result??incentiveCents(row.data)):'Completa la ponderazione al 100%'}</p>`
+});
+const salaryCycles=state=>ownRecords('cicli-retributivi',state);
+const cyclePhase=row=>salaryCycles().find(cycle=>cycle.id===row.data.cycle)?.status;
+defineFlow('cicli-retributivi','46','Cicli retributivi',{
+ view:['hr','director'],create:['hr'],item:'ciclo',display:['title','period','deadline'],
+ description:'Apertura, revisione e finalizzazione esplicita del ciclo. Il riepilogo mostra le proposte che bloccano la chiusura.',
+ fields:[field('title','Nome ciclo demo'),periodField,field('deadline','Termine raccolta','date')],
+ steps:[step('Bozza','Raccolta proposte','Apri raccolta',['hr']),
+ step('Raccolta proposte','Revisione','Chiudi raccolta e avvia revisione',['hr']),
+ step('Revisione','Da finalizzare','Verifica decisioni',['hr'],{apply(row,d,state){
+  const proposals=ownRecords('revisioni',state).filter(item=>item.data.cycle===row.id);
+  if(!proposals.length||proposals.some(item=>!['Approvata','Respinta','Ritirata'].includes(item.status)))throw Error('Servono proposte e tutti gli esiti prima di finalizzare.');
+ }}),step('Da finalizzare','Chiuso','Finalizza ciclo demo',['hr'],{
+ fields:[choice('confirm','Conferma importi e decorrenze',['Verificati'])],
+ apply(row,d,state){
+  const proposals=ownRecords('revisioni',state).filter(item=>item.data.cycle===row.id);
+  if(proposals.some(item=>!['Approvata','Respinta','Ritirata'].includes(item.status)))throw Error('Esistono proposte ancora aperte.');
+  const snapshot=[];
+  for(const item of proposals.filter(item=>item.status==='Approvata')){
+   const {person,amount,date,cycle}=item.data;
+   item.data.finalSnapshot={person,amount,date,cycle,at:demoNow()};
+   item.status='Finalizzata in demo';
+   recordEvent(item,'Finalizzazione ciclo');
+   snapshot.push({id:item.id,person,amount,date});
+  }
+  row.data.finalSnapshot=snapshot;
+ }})],
+ extras(row){
+  const proposals=ownRecords('revisioni').filter(item=>item.data.cycle===row.id);
+  return suiteTable('Proposte e decorrenze',['Proposta','Persona demo','Variazione','Decorrenza','Stato'],
+   proposals.map(item=>[recordLink('revisioni',item,item.data.title),portalEscape(portalPerson(item.data.person).name),cash(item.data.amount),portalDate(item.data.date),portalEscape(item.status)]));
+ }
+});
+defineFlow('revisioni','46','Revisioni salariali e promozioni',{
+ view:['manager','hr','director'],create:['manager','hr'],own:['manager'],item:'proposta',display:['title','person','cycle','amount','date'],
+ description:'Il proponente invia, il decisore valuta, il proprietario finalizza dal ciclo. Contratto e passaggio paghe hanno esiti separati.',
+ fields:[choice('title','Motivazione',['Merito','Correzione di equità','Promozione']),personField,
+ choice('cycle','Ciclo aperto',()=>salaryCycles().filter(row=>row.status==='Raccolta proposte').map(row=>[row.id,row.data.title+' · '+row.data.period])),
+ eur('amount','Variazione annua simulata EUR'),effectiveDate,field('motivation','Motivazione dimostrativa','textarea')],
+ beforeCreate(data,state){
+  const cycle=salaryCycles(state).find(item=>item.id===data.cycle&&item.status==='Raccolta proposte');
+  if(!cycle)throw Error('Il ciclo non accetta proposte.');
+  if(ownRecords('revisioni',state).some(row=>row.data.cycle===data.cycle&&row.data.person===data.person&&row.status!=='Ritirata'))throw Error('Esiste già una proposta per la persona in questo ciclo.');
+  data.cycleTitle=cycle.data.title;
+ },
+ editableStages:['Bozza'],
+ steps:[step('Bozza','Presentata','Presenta proposta',['manager','hr'],{allow:(row,actor)=>row.owner===actor&&cyclePhase(row)==='Raccolta proposte'}),
+ step('Bozza','Ritirata','Ritira bozza',['manager','hr'],{allow:(row,actor)=>row.owner===actor}),
+ step('Presentata','Approvata','Approva proposta',['director'],{separate:true,allow:row=>cyclePhase(row)==='Revisione'}),
+ step('Presentata','Respinta','Respingi proposta',['director'],{separate:true,allow:row=>cyclePhase(row)==='Revisione',fields:[decisionReason],apply:remember()})],
+ extras:row=>`<p>Ciclo ${portalEscape(row.data.cycleTitle)}</p>${row.data.finalSnapshot?'<p>Proposta consolidata nella demo. Contratto e paghe in attesa dei rispettivi sistemi.</p>':''}`
+});
+defineFlow('costi','48','Pianificazione finanziaria e chiusure',{
+ view:financeRoles,create:['finance'],item:'voce costo',display:['title','period','kind','amount','source'],
+ summary(rows){
+  const periods=[...new Set(rows.map(row=>row.data.period))].sort().reverse();
+  if(!periods.length)return '';
+  return specialPanel('Piano e consuntivo per competenza',suiteTable('Confronto costi',['Periodo','Piano','Consuntivo registrato','Scostamento'],
+   periods.map(period=>{
+    const group=rows.filter(row=>row.data.period===period);
+    const total=kind=>{const found=group.filter(row=>row.data.kind===kind);return found.length?found.reduce((sum,row)=>sum+row.data.amount,0):null;};
+    const plan=total('Scenario pianificato'),actual=total('Consuntivo');
+    return [portalEscape(period),plan===null?'—':cash(plan),actual===null?'—':cash(actual),actual===null||plan===null?'—':cash(actual-plan)];
+   })));
+ },
+ description:'Piano e consuntivo mantengono fonti, periodo di competenza e snapshot distinti.',
+ fields:[field('title','Voce di costo'),periodField,choice('kind','Tipo',['Scenario pianificato','Consuntivo']),
+ choice('source','Fonte di esempio',['Piano HR demo','Paghe demo','ERP demo']),eur(),field('reference','Riferimento fonte demo'),effectiveDate],
+ beforeCreate(data,state){
+  if(data.kind==='Consuntivo'&&data.source==='Piano HR demo')throw Error('Per un consuntivo serve una fonte paghe o ERP.');
+  if(ownRecords('costi',state).some(row=>row.data.period===data.period&&row.data.kind===data.kind&&row.data.reference===data.reference))throw Error('Questo riferimento è già registrato nel periodo.');
+ },
+ steps:[step('Bozza','Riconciliato','Riconcilia fonte',['finance']),step('Riconciliato','Consolidato','Consolida snapshot',['director'],{separate:true,apply(row){row.data.closedSnapshot={...row.data,closedAt:demoNow()};}})],
+ extras:row=>row.data.closedSnapshot?`<p>Snapshot consolidato · ${cash(row.data.closedSnapshot.amount)} · ${row.data.closedSnapshot.period}</p>`:''
+});
+
+// suite/admin-flows
+const technical=['it'];
+const platformRoles=['admin'];
+const applicationCatalog=['Power BI · Lettura','Business Central · Sandbox','Microsoft 365 · Collaborazione'];
+defineFlow('inventario','27','Inventario e assegnazioni IT',{
+ view:technical,create:technical,item:'dotazione',start:'Disponibile',display:['title','serial','category'],
+ fields:[field('title','Nome bene'),field('serial','Codice inventario demo'),choice('category','Categoria',['Notebook','Badge','Telefono','Monitor','Accessori'])],
+ beforeCreate(data,state){if(ownRecords('inventario',state).some(row=>row.data.serial.toLocaleLowerCase()===data.serial.toLocaleLowerCase())||portalAssets.some(row=>row.serial.toLocaleLowerCase()===data.serial.toLocaleLowerCase()))throw Error('Codice inventario già presente.');},
+ steps:[step('Disponibile','Assegnata','Registra consegna',['it'],{fields:[personField,effectiveDate],apply(row,d){row.data.assignment={person:d.person,from:d.date};}}),
+ step('Assegnata','In restituzione','Avvia restituzione',['it']),
+ step('In restituzione','Disponibile','Conferma rientro',['it'],{fields:[choice('condition','Esito rientro',['Disponibile','In manutenzione']),effectiveDate],apply(row,d){
+  if(d.date<row.data.assignment.from)throw Error('La restituzione precede la consegna.');
+  (row.data.pastAssignments||=[]).push({...row.data.assignment,to:d.date,condition:d.condition});
+  delete row.data.assignment;return d.condition;
+ }}),step('In manutenzione','Disponibile','Rendi disponibile',['it'])],
+ extras(row){const assignment=row.data.assignment;return (assignment?`<p>Assegnato a ${portalEscape(portalPerson(assignment.person).name)} · ${portalDate(assignment.from)}</p>`:'')+
+  (row.data.pastAssignments||[]).map(item=>`<p>${portalPerson(item.person).name} · ${portalDate(item.from)} → ${portalDate(item.to)} · ${item.condition}</p>`).join('');}
+});
+defineFlow('applicazioni','28','Applicazioni e richieste accesso',{
+ view:['employee','manager','it'],create:['employee'],own:['employee'],item:'richiesta accesso',start:'Richiesta',display:['title','due'],
+ fields:[choice('title','Applicazione e profilo',applicationCatalog),field('due','Valido fino al','date'),field('motivation','Motivazione','textarea')],
+ beforeCreate(data,state){
+  if(ownRecords('applicazioni',state).some(row=>row.owner===role&&row.data.title===data.title&&!['Respinta','Revocata','Fallita'].includes(row.status)))throw Error('Esiste già una richiesta per questo accesso.');
+ },
+ steps:[step('Richiesta','Approvata','Approva accesso',['manager'],{separate:true}),step('Richiesta','Respinta','Respingi accesso',['manager'],{fields:[decisionReason],apply:remember()}),
+ step(['Approvata','Fallita'],'In esecuzione demo','Avvia verifica tecnica',['it']),
+ step('In esecuzione demo','Attiva in demo','Registra esito tecnico',['it'],{fields:[choice('result','Esito simulato',['Attiva in demo','Fallita'])],apply(row,d){return d.result;}}),
+ step('Attiva in demo','Revoca da verificare','Richiedi revoca',['it']),step('Revoca da verificare','Revocata','Registra esito revoca demo',['it'])]
+});
+defineFlow('redazione','30','Redazione e versioni procedure',{
+ view:['hr','admin','it'],create:['hr','it'],item:'procedura',display:['title','version','date','audience'],
+ fields:[field('title','Titolo'),field('version','Versione'),effectiveDate,choice('audience','Destinatari',['Tutti','Solo IT','Solo HR']),field('text','Testo procedura demo','textarea')],
+ beforeCreate(data,state){if(ownRecords('redazione',state).some(row=>row.data.title===data.title&&row.data.version===data.version))throw Error('Questa versione esiste già.');},
+ canSee:(row,actor)=>actor==='admin'||row.owner===actor,
+ steps:[step('Bozza','In revisione','Sottoponi a revisione',['hr','it']),step('In revisione','Pubblicata','Pubblica versione',['admin']),
+ step('Pubblicata','Ritirata','Ritira versione',['admin'],{fields:[decisionReason],apply:remember()})]
+});
+const workflowTaskField=field('tasks','Attività (codice | titolo | contesto | prerequisiti separati da virgola)','textarea',{rows:5,maxlength:2400});
+function parseWorkflowTasks(raw){
+ const tasks=raw.split(/\r?\n/).filter(line=>line.trim()).map(row=>{
+  const columns=row.split('|').map(item=>item.trim());
+  if(columns.length!==4)throw Error('Usa quattro colonne per ogni attività.');
+  const [id,title,role,needs]=columns;
+  if(!/^[a-z0-9-]{1,16}$/.test(id)||!title||!staff.includes(role))throw Error('Controlla codice, titolo e contesto operativo delle attività.');
+  return {id,title,role,needs:needs.split(',').map(item=>item.trim()).filter(Boolean)};
+ });
+ if(!tasks.length||tasks.length>12)throw Error('Inserisci da 1 a 12 attività.');
+ const byId=new Map(tasks.map(task=>[task.id,task]));
+ if(byId.size!==tasks.length)throw Error('I codici attività devono essere univoci.');
+ const verified=new Set();
+ function visit(id,trail){
+  if(trail.has(id)||!byId.has(id))throw Error('Esiste un ciclo o un prerequisito inesistente.');
+  if(verified.has(id))return;
+  for(const needed of byId.get(id).needs)visit(needed,new Set([...trail,id]));
+  verified.add(id);
+ }
+ for(const task of tasks)visit(task.id,new Set());
+ return tasks;
+}
+defineFlow('workflow','17','Workflow e versioni',{
+ view:['admin','hr','it'],create:['admin','hr'],item:'modello',display:['title','version'],
+ description:'Definisci un modello con dipendenze validate. Una nuova decorrenza richiede una nuova versione e un nuovo avvio.',
+ fields:[field('title','Nome processo demo'),field('version','Versione'),workflowTaskField],
+ beforeCreate(data,state){
+  if(ownRecords('workflow',state).some(row=>row.data.title===data.title&&row.data.version===data.version))throw Error('Questa versione è già presente.');
+  data.taskList=parseWorkflowTasks(data.tasks);
+ },
+ steps:[step('Bozza','Pubblicato','Pubblica modello',['admin','hr']),
+ step('Pubblicato','Ritirato','Ritira per nuovi avvii',['admin','hr'])],
+ extras:row=>row.status==='Pubblicato'?suiteLink('esecuzioni','Apri esecuzioni'):''
+});
+defineFlow('permessi','38','Permessi e simulazione',{
+ view:platformRoles,create:platformRoles,item:'proposta di concessione',display:['title','role','resource','scope'],
+ description:'Registra e simula una proposta. Il ruolo dimostrativo del portale conserva la matrice definita per i test.',
+ fields:[field('title','Motivo della concessione'),choice('role','Contesto',Object.entries(suiteRoles).filter(([key])=>key!=='casekeeper')),
+ choice('resource','Risorsa',()=>[...suiteWorkflows.values(),...suiteSpecial.values()].filter(module=>module.id!=='canale').map(module=>[module.id,module.title])),
+ choice('scope','Ambito',['Proprio perimetro','Unità assegnata']),choice('action','Azione',['Lettura','Decisione']),field('end','Scadenza','date')],
+ steps:[step('Bozza','Verificata','Simula accesso',['admin'],{apply(row){
+  const module=suiteWorkflows.get(row.data.resource)||suiteSpecial.get(row.data.resource);
+  row.data.preview=canViewModule(module,row.data.role)?'Vista già disponibile nel contesto scelto.':'Vista limitata nel contesto scelto.';
+ }}),step('Verificata','Approvata per configurazione','Registra esito verifica',['admin']),step('Approvata per configurazione','Revocata','Revoca proposta',['admin'],{fields:[decisionReason],apply:remember()})],
+ extras:row=>row.data.preview?`<p>${portalEscape(row.data.preview)} · verifica della matrice demo</p>${suiteLink('audit','Apri registro modifiche')}`:''
+});
+defineFlow('piattaforma','42','Piattaforma e servizi SaaS',{
+ view:platformRoles,create:platformRoles,item:'configurazione',display:['title','service','locale'],
+ fields:[field('title','Entità di esempio'),choice('service','Servizio',['Servizio documenti','Portale HR','Supporto fornitore']),choice('locale','Lingua interfaccia proposta',['it','en','de']),field('contact','Riferimento amministrativo demo')],
+ steps:[step('Bozza','Configurazione demo','Salva configurazione',['admin']),step('Configurazione demo','Sospesa','Sospendi configurazione demo',['admin'])],
+ description:'Consulta configurazioni e disponibilità dei servizi. Identità, paese del contratto e lingua dell’interfaccia sono proprietà distinte.'
+});
+defineFlow('escalation','42','Escalation al fornitore',{
+ view:['admin'],create:['admin'],item:'bozza assistenza fornitore',display:['title','provider'],
+ fields:[field('title','Oggetto demo'),choice('provider','Fornitore di esempio',['Provider firme','Provider paghe','Supporto SaaS']),field('scope','Riepilogo tecnico dimostrativo','textarea')],
+ steps:[step('Bozza','Pronta per revisione','Prepara riepilogo',['admin']),step('Pronta per revisione','Archiviata','Archivia simulazione',['admin'])],
+ description:'Prepara il contesto per l’assistenza al fornitore. Il ticket interno continua a seguire la propria coda.'
+});
+defineFlow('software','45','Software, licenze e rinnovi',{
+ view:['it','finance'],create:['it'],item:'abbonamento',display:['title','notice','renewal','seats','cost'],
+ fields:[field('title','Applicazione di esempio'),field('notice','Termine di preavviso','date'),field('renewal','Data di rinnovo','date'),
+ field('seats','Posti inclusi','number',{min:1,max:500,integer:true}),eur('cost','Costo annuo EUR')],
+ beforeCreate(data){if(data.notice>data.renewal)throw Error('Il termine di preavviso deve precedere o coincidere con il rinnovo.');},
+ steps:[step('Bozza','Approvato','Approva abbonamento',['finance'],{separate:true}),
+ step('Approvato','Attivo in demo','Registra attivazione simulata',['it']),
+ step('Attivo in demo','Attivo in demo','Assegna licenza demo',['it'],{fields:[personField],apply(row,data){
+  const assignments=(row.data.assigned||=[]);
+  if(assignments.includes(data.person))throw Error('La persona ha già una licenza.');
+  if(assignments.length>=row.data.seats)throw Error('I posti disponibili sono esauriti.');
+  assignments.push(data.person);
+ }}),step('Attivo in demo','Attivo in demo','Registra revoca utenza',['it'],{fields:[personField],apply(row,data){
+  if(!row.data.assigned?.includes(data.person))throw Error('La persona non ha una licenza attiva.');
+  row.data.assigned=row.data.assigned.filter(id=>id!==data.person);
+ }}),step('Attivo in demo','Cessazione richiesta','Registra disdetta demo',['finance'],{fields:[decisionReason],apply:remember()})],
+ extras:row=>`<p>${row.data.assigned?.length||0} di ${row.data.seats} licenze assegnate</p>${role==='it'&&row.data.assigned?.length?`<p>${row.data.assigned.map(id=>portalEscape(portalPerson(id).name)).join(', ')}</p>`:''}`
+});
+defineFlow('configurabili','47','Campi e configurazioni personalizzate',{
+ view:['admin','hr'],create:['admin'],item:'schema',display:['title','key','type','version'],
+ fields:[field('title','Etichetta campo'),field('key','Chiave stabile'),choice('type','Tipo',['Testo','Numero','Data']),field('version','Versione'),field('purpose','Finalità demo','textarea')],
+ beforeCreate(data,state){
+  if(!/^[a-z][a-z0-9_]{2,31}$/.test(data.key))throw Error('Usa una chiave in minuscolo con lettere, cifre o underscore.');
+  if(['iban','password','salary','retribuzione','codice_fiscale','mfa','ssn','segreto'].includes(data.key))throw Error('Questo dato richiede un dominio dedicato.');
+  if(ownRecords('configurabili',state).some(row=>row.data.key===data.key))throw Error('La chiave esiste. Preparare una migrazione prima di cambiare lo schema.');
+ },
+ steps:[step('Bozza','Pubblicato','Pubblica schema',['admin']),step('Pubblicato','Ritirato','Ritira schema',['admin'],{fields:[decisionReason],apply:remember()})],
+ extras:row=>row.status!=='Bozza'?suiteLink('dati-personalizzati/'+row.id,'Apri righe e storico'):''
+});
+
+// suite/special
+const suiteSpecialCommands=new Map();
+const suiteCommand=(id,handler)=>suiteSpecialCommands.set(id,handler);
+const specialButton=(label,command,id='',style='outline')=>suiteButton(label,`data-suite-command="${command}" data-suite-id="${portalEscape(id)}"`,style);
+const suiteMetrics=items=>`<div class="suite-metrics">${items.map(([label,value])=>`<div><span>${portalEscape(label)}</span><strong>${portalEscape(value)}</strong></div>`).join('')}</div>`;
+const specialPanel=(title,body,action='')=>`<section class="panel portal-detail"><div class="section-line"><h2>${title}</h2>${action}</div>${body}</section>`;
+function suiteList(rows){
+ return rows.length?`<ul class="suite-list">${rows.map(row=>`<li>${row}</li>`).join('')}</ul>`:portalEmpty('Nessuna voce disponibile.');
+}
+function suiteTable(caption,headers,rows){
+ if(!rows.length)return portalEmpty('Nessuna voce disponibile.');
+ return `<div class="table-wrap" tabindex="0" aria-label="${portalEscape(caption)}"><table><thead><tr>${headers.map(h=>`<th scope="col">${portalEscape(h)}</th>`).join('')}</tr></thead><tbody>
+ ${rows.map(row=>`<tr>${row.map((cell,i)=>i===0?`<th scope="row">${cell}</th>`:`<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+function specialMutation(command,title,fields,action,apply){
+ suiteCommand(command,id=>openSuiteDialog(title,fields.map(item=>inputMarkup(item)).join(''),action,form=>{
+  const actor=role,d=parseSuiteFields(form,fields);
+  return suiteCommit(state=>{
+   if(actor!==role)throw Error('Il contesto è cambiato.');
+   return apply(state,id,d);
+  });
+ }));
+}
+function recordLink(id,row,text){
+ return `<a class="portal-inline-link" href="#moduli/${id}/${portalEscape(row.id)}">${portalEscape(text)}</a>`;
+}
+const suiteDay='2026-11-18';
+
+defineScreen('rapporto','02','Rapporto di lavoro',['employee'],()=>{
+ const person=portalPerson('francesco');
+ return specialPanel('Dati del rapporto',`<dl class="portal-fields"><div><dt>Ruolo</dt><dd>${person.job}</dd></div><div><dt>Sede</dt><dd>${person.location}</dd></div><div><dt>Decorrenza demo</dt><dd>1 settembre 2026</dd></div><div><dt>Fonte</dt><dd>Anagrafica sintetica</dd></div></dl>
+ <p>Referente ${portalPerson(person.manager).name}. I dati del rapporto sono consultabili nel contesto personale.</p>
+ <div class="portal-actions"><a class="outline" href="#documenti/personali/contract">Apri facsimile contratto</a>${suiteLink('rettifiche','Richiedi rettifica')}</div>`);
+});
+defineScreen('attivita','04','Da fare e decisioni',staff,()=>{
+ const state=readSuite();
+ const queue=[...suiteWorkflows.values()].flatMap(module=>ownRecords(module.id,state).filter(row=>
+  row.status!=='Bozza'&&module.steps.some(action=>canAct(module,row,action))).map(row=>[module,row]));
+ const approvals=role==='manager'?TimeVision.reviewRequests().filter(row=>row.status==='In approvazione'):[];
+ return specialPanel('Attività disponibili',suiteMetrics([['Pratiche con azioni',queue.length],['Approvazioni TimeVision',approvals.length]])+
+  suiteList([...approvals.map(row=>`<a class="portal-inline-link" href="#approvazioni/${row.kind}/${portalEscape(row.id)}">${portalEscape(row.type+' · '+row.summary)}</a>`),
+   ...queue.map(([module,row])=>recordLink(module.id,row,module.title+' · '+flowTitle(module,row)))]));
+});
+defineScreen('calendario-team','08','Disponibilità del team',['manager','hr','facilities'],()=>{
+ const absences=TimeVision.snapshot().absences.filter(item=>item.status==='Approvata');
+ return specialPanel('Intervalli approvati',suiteTable('Disponibilità',['Persona','Dal','Al','Disponibilità'],absences.map(item=>[
+  'Francesco Urilli',portalDate(item.from),portalDate(item.to||item.from),'Assente'
+ ])));
+});
+const balanceStatements=[
+ {label:'Ferie',unit:'giorni',items:[['2026-09-01','Saldo iniziale',12],['2026-11-01','Maturazione',2],['2026-11-03','Fruizione',-1]]},
+ {label:'Permessi',unit:'ore',items:[['2026-09-01','Maturazione',16],['2026-10-10','Fruizione',-4]]},
+ {label:'Banca ore',unit:'ore',items:[]}
+];
+defineScreen('saldi','09','Saldi ferie, permessi e banca ore',peopleRoles,()=>{
+ const pending=TimeVision.snapshot().absences.filter(item=>item.status==='In approvazione').length;
+ const selected=detail || 'riepilogo';
+ const controls=`<nav class="portal-tabs" aria-label="Contatori"><a href="#moduli/saldi" ${selected==='riepilogo'?'aria-current="page"':''}>Riepilogo</a>${balanceStatements.map(item=>`<a href="#moduli/saldi/${item.label==='Banca ore'?'banca':item.label.toLowerCase()}" ${selected===(item.label==='Banca ore'?'banca':item.label.toLowerCase())?'aria-current="page"':''}>${item.label}</a>`).join('')}</nav>`;
+ if(role!=='employee')return specialPanel('Stato fonti',suiteMetrics([['Ferie','Prospetto demo'],['Permessi','Prospetto demo'],['Banca ore','Non disponibile']])+'<p>Il saldo individuale è separato dalla disponibilità del team.</p>');
+ const parts=balanceStatements.filter(statement=>selected==='riepilogo'||selected===(statement.label==='Banca ore'?'banca':statement.label.toLowerCase()));
+ return controls+specialPanel('Prospetto dimostrativo',suiteMetrics(parts.map(item=>[
+  item.label,item.items.length?item.items.reduce((sum,row)=>sum+row[2],0)+' '+item.unit:'Dato non disponibile'
+ ]))+`<p>Fonte sintetica · aggiornamento ${portalDate(suiteDay)} · ${pending} richieste pendenti nel Timesheet, conteggiate a parte</p>`+
+ (selected==='riepilogo'?'':suiteTable('Movimenti',['Data','Causale','Variazione'],parts.flatMap(item=>item.items.map(([date,label,change])=>[portalDate(date),label,(change>0?'+':'')+change+' '+item.unit])))));
+});
+
+const demoPrehireTasks=['Leggi le informazioni sul primo giorno','Controlla l’orario del colloquio di benvenuto','Consulta il regolamento facsimile'];
+defineScreen('preboarding','13','Il tuo preboarding',['prehire'],()=>{
+ const progress=readSuite().preferences.prehire||[];
+ return specialPanel('Ingresso demo · 1 dicembre 2026',`<p>Referente People Operations. Le attività del preboarding riguardano il primo giorno di lavoro.</p>
+ ${portalProgress(progress.length,demoPrehireTasks.length,'Avanzamento preboarding')}${suiteList(demoPrehireTasks.map((task,index)=>`<strong>${task}</strong>
+ ${index===2?'<a class="portal-inline-link" href="people/documenti/regolamento-esempio.pdf" target="_blank" rel="noopener">Apri facsimile</a>':''}
+ ${progress.includes(index)?portalBadge('Completata','green'):specialButton('Completa','prehire-task',String(index))}`))}`);
+});
+suiteCommand('prehire-task',id=>{
+ const index=Number(id);
+ if(role!=='prehire'||!Number.isInteger(index)||!demoPrehireTasks[index])return;
+ suiteCommit(state=>{
+  if(role!=='prehire')throw Error('Il contesto è cambiato.');
+  const done=state.preferences.prehire||=[];
+  if(!done.includes(index))done.push(index);
+ }).then(()=>render()).catch(error=>peopleAnnounce(error.message));
+});
+
+function openRuns(id){
+ const state=readSuite(),rows=ownRecords('esecuzioni',state);
+ const visible=rows.filter(row=>['admin','hr'].includes(role)||row.data.tasks.some(t=>t.role===role));
+ if(id){
+  const row=visible.find(r=>r.id===id);
+  if(!row)return suiteNoAccess();
+  const visibleTasks=row.data.tasks.filter(task=>['admin','hr'].includes(role)||task.role===role);
+  return specialPanel(portalEscape(row.data.title),`<p>Modello v${portalEscape(row.data.version)} · ${portalEscape(row.status)}</p>
+   ${suiteList(visibleTasks.map(task=>{
+    const done=row.data.done.includes(task.id),ready=task.needs.every(need=>row.data.done.includes(need));
+    return `<strong>${portalEscape(task.title)}</strong> ${portalBadge(done?'Completata':ready?'Da fare':'In attesa prerequisiti',done?'green':'')}
+    ${!done&&ready&&task.role===role?specialButton('Completa attività','run-task',row.id+'|'+task.id):''}`;
+   }))}`);
+ }
+ return specialPanel('Istanze del workflow',suiteList(visible.map(row=>recordLink('esecuzioni',row,row.data.title+' · '+row.status))),
+  ['admin','hr'].includes(role)?specialButton('Avvia processo','run-new','','primary'):'');
+}
+defineScreen('esecuzioni','17','Esecuzioni workflow',staff,openRuns);
+specialMutation('run-new','Avvia processo',[
+ choice('template','Modello pubblicato',()=>ownRecords('workflow').filter(row=>row.status==='Pubblicato').map(row=>[row.id,row.data.title+' · v'+row.data.version])),
+ field('reference','Riferimento univoco di esecuzione')
+],'Avvia',(state,id,data)=>{
+ if(!['admin','hr'].includes(role))throw Error('Contesto non autorizzato.');
+ const template=ownRecords('workflow',state).find(row=>row.id===data.template&&row.status==='Pubblicato');
+ if(!template)throw Error('La versione non è più pubblicata.');
+ const duplicate=ownRecords('esecuzioni',state).find(row=>row.data.template===data.template&&row.data.reference===data.reference);
+ if(duplicate)return {href:'#moduli/esecuzioni/'+duplicate.id,message:'Esecuzione esistente recuperata.'};
+ const row={id:suiteId(),owner:role,status:'In corso',revision:0,history:[],data:{
+  title:template.data.title,version:template.data.version,template:template.id,reference:data.reference,tasks:structuredClone(template.data.taskList),done:[]
+ }};
+ appendRecord(state,'esecuzioni',row);addSuiteEvent(state,'esecuzioni',row.id,'Avvio manuale');
+ return {href:'#moduli/esecuzioni/'+row.id,message:'Esecuzione avviata.'};
+});
+specialMutation('run-task','Conferma attività',[],'Completa',(state,id)=>{
+ const [record,taskId]=id.split('|'),row=ownRecords('esecuzioni',state).find(item=>item.id===record);
+ const task=row?.data.tasks.find(item=>item.id===taskId&&item.role===role);
+ if(!task||!task.needs.every(need=>row.data.done.includes(need)))throw Error('Attività non disponibile.');
+ if(!row.data.done.includes(taskId)){
+  row.data.done.push(taskId);
+  if(row.data.done.length===row.data.tasks.length)row.status='Completata';
+  addSuiteEvent(state,'esecuzioni',record,'Attività completata');
+ }
+ return {message:'Attività completata.'};
+});
+
+const demoPollAudience=['employee','manager','project','tutor','it'];
+function pollMetrics(row){
+ const scores=row.data.scores||[];
+ if(scores.length<row.data.threshold)return null;
+ const positive=scores.filter(value=>value>=9).length,negative=scores.filter(value=>value<=6).length;
+ return {answers:scores.length,enps:Math.round((positive-negative)/scores.length*100)};
+}
+defineScreen('sondaggi','23','Sondaggi ed eNPS',['hr',...demoPollAudience],id=>{
+ const state=readSuite(),rows=ownRecords('sondaggi',state).filter(row=>role==='hr'||row.status==='Pubblicato');
+ if(!id)return specialPanel(role==='hr'?'Designer e partecipazione':'Sondaggi assegnati',
+  suiteList(rows.map(row=>recordLink('sondaggi',row,row.data.title+' · '+row.status))),
+  role==='hr'?specialButton('Crea sondaggio','poll-new','','primary'):'');
+ const row=rows.find(item=>item.id===id);
+ if(!row)return suiteNoAccess();
+ const data=row.data,metrics=pollMetrics(row),isHR=role==='hr';
+ const actions=isHR?(row.status==='Bozza'?specialButton('Pubblica sondaggio','poll-publish',id,'primary'):
+  row.status==='Pubblicato'?specialButton('Chiudi raccolta','poll-close',id):''):
+  data.answered?.includes(role)?portalBadge('Risposta registrata','green'):specialButton('Rispondi','poll-vote',id,'primary');
+ return specialPanel(portalEscape(data.title),`<p>${portalEscape(data.question)}</p><p>Scadenza ${portalDate(data.due)} · ${portalEscape(row.status)} · Aggregazione demo</p>
+  ${isHR?(metrics?suiteMetrics([['Risposte',metrics.answers],['eNPS',metrics.enps]]):'<p>Risultati non disponibili sotto la soglia configurata.</p>'):''}<div class="portal-actions">${actions}</div>`);
+});
+specialMutation('poll-new','Crea sondaggio eNPS',[
+ field('title','Titolo'),field('question','Domanda 0–10','textarea'),field('due','Scadenza','date'),field('threshold','Soglia minima','number',{min:3,max:5,integer:true})
+],'Salva bozza',(state,id,data)=>{
+ if(role!=='hr')throw Error('Contesto non autorizzato.');
+ const row=appendRecord(state,'sondaggi',{id:suiteId(),status:'Bozza',owner:role,data});
+ return {href:'#moduli/sondaggi/'+row.id,message:'Bozza salvata.'};
+});
+function pollStatus(state,id,from,to){
+ const row=ownRecords('sondaggi',state).find(item=>item.id===id);
+ if(role!=='hr'||row?.status!==from)throw Error('Lo stato è cambiato.');
+ row.status=to;addSuiteEvent(state,'sondaggi',id,to);return {message:'Stato aggiornato.'};
+}
+specialMutation('poll-publish','Pubblica sondaggio',[],'Pubblica',(state,id)=>pollStatus(state,id,'Bozza','Pubblicato'));
+specialMutation('poll-close','Chiudi raccolta',[],'Chiudi',(state,id)=>pollStatus(state,id,'Pubblicato','Chiuso'));
+specialMutation('poll-vote','Rispondi al sondaggio',[field('score','Valutazione da 0 a 10','number',{min:0,max:10,integer:true})],
+ 'Registra risposta demo',(state,id,d)=>{
+  const row=ownRecords('sondaggi',state).find(item=>item.id===id);
+  if(row?.status!=='Pubblicato'||row.data.due<localPortalDay(new Date())||!demoPollAudience.includes(role))throw Error('Il sondaggio non è disponibile.');
+  const answered=row.data.answered||=[];
+  if(answered.includes(role))throw Error('Hai già risposto.');
+  answered.push(role);
+  // Keep votes as an unordered distribution. Participant flags enforce the demo's single submission.
+  (row.data.scores||=[]).push(d.score);row.data.scores.sort((a,b)=>a-b);
+  return {message:'Risposta registrata nella simulazione.'};
+ });
+const reportKinds={
+ charge:'Chargeability personale',people:'Percorsi d’ingresso',finance:'Consuntivo economico'
+};
+const reportAccess={
+ charge:['employee'],people:['hr'],finance:['finance','director']
+};
+function reportAllowed(row,actor=role){
+ return (row.owner===actor||row.data.recipient===actor)&&reportAccess[row.data.dataset]?.includes(actor);
+}
+function reportData(row,state){
+ if(!reportAllowed(row))return null;
+ const {dataset,period}=row.data;
+ if(dataset==='charge'){
+  const month=TimeVision.chargeability(Number(period.slice(0,4))).months[Number(period.slice(5))-1];
+  return {metric:'Ore classificate',result:hoursLabel(month.classified),extra:month.percent===null?'Nessuna percentuale disponibile':percentLabel(month.percent),source:'Timesheet locale'};
+ }
+ if(dataset==='people'){
+  const journeys=ownRecords('ingressi',state).filter(item=>item.data.date?.startsWith(period));
+  return {metric:'Percorsi registrati',result:journeys.length,extra:journeys.filter(item=>item.status==='Completato').length+' completati',source:'Ingressi demo'};
+ }
+ const costs=ownRecords('costi',state).filter(item=>item.data.kind==='Consuntivo'&&item.data.period===period);
+ return {metric:'Costi in consuntivo',result:costs.length?cash(costs.reduce((sum,item)=>sum+item.data.amount,0)):'Dato non disponibile',extra:costs.length+' voci',source:'Pianificazione finanziaria demo'};
+}
+defineScreen('report','36','Report e condivisione',['employee','manager','hr','finance','director'],id=>{
+ const state=readSuite(),rows=ownRecords('report',state).filter(row=>reportAllowed(row)),row=rows.find(item=>item.id===id);
+ if(id&&!row)return suiteNoAccess();
+ if(row){
+  const results=reportData(row,state);
+  return specialPanel(portalEscape(row.data.title),suiteMetrics([[results.metric,results.result],['Periodo',row.data.period]])+
+   `<p>${portalEscape(results.source)} · ${portalEscape(results.extra)}</p><div class="portal-actions">
+   ${specialButton('Esporta riepilogo CSV','report-export',id)}
+   ${row.owner===role?specialButton(row.data.recipient?'Cambia destinatario':'Condividi report','report-share',id):''}
+   ${row.owner===role&&row.data.recipient?specialButton('Revoca condivisione','report-revoke',id):''}</div>`);
+ }
+ return (role==='employee'?specialPanel('Ore e chargeability','<p>Analisi personale basata sul Timesheet.</p><a class="text-link" href="#statistiche">Apri il dettaglio ore →</a>'):'')+
+  specialPanel('Libreria report',suiteList(rows.map(item=>recordLink('report',item,item.data.title+' · '+item.data.period))),
+  Object.values(reportAccess).some(list=>list.includes(role))?specialButton('Crea report','report-new','','primary'):'');
+});
+specialMutation('report-new','Definisci report',[
+ field('title','Titolo'),periodField,choice('dataset','Fonte',()=>Object.entries(reportKinds).filter(([key])=>reportAccess[key].includes(role)))
+],'Salva report',(state,id,data)=>{
+ if(!reportAccess[data.dataset]?.includes(role))throw Error('Fonte non disponibile nel contesto corrente.');
+ const row=appendRecord(state,'report',{id:suiteId(),status:'Disponibile',owner:role,data});
+ addSuiteEvent(state,'report',row.id,'Creazione report');
+ return {href:'#moduli/report/'+row.id,message:'Report salvato.'};
+});
+suiteCommand('report-share',id=>{
+ const row=ownRecords('report').find(item=>item.id===id&&item.owner===role);
+ if(!row)return;
+ const fields=[choice('recipient','Destinatario demo',Object.entries(suiteRoles).filter(([key])=>key!==role&&key!=='casekeeper'&&key!=='prehire'))];
+ openSuiteDialog('Condividi report',fields.map(item=>inputMarkup(item)).join('')+'<p class="portal-muted">Il destinatario usa i suoi permessi sulle fonti del report.</p>','Concedi accesso',form=>{
+  const {recipient}=parseSuiteFields(form,fields);
+  return suiteCommit(state=>{
+   const current=ownRecords('report',state).find(item=>item.id===id&&item.owner===role);
+   if(!current||!reportAccess[current.data.dataset]?.includes(recipient))throw Error('Il destinatario non ha accesso alla fonte.');
+   current.data.recipient=recipient;addSuiteEvent(state,'report',id,'Condivisione autorizzata');
+   return {message:'Report condiviso nel contesto demo.'};
+  });
+ });
+});
+specialMutation('report-revoke','Revoca report condiviso',[],'Revoca',(state,id)=>{
+ const row=ownRecords('report',state).find(item=>item.id===id&&item.owner===role&&item.data.recipient);
+ if(!row)throw Error('Condivisione non disponibile.');
+ delete row.data.recipient;addSuiteEvent(state,'report',id,'Condivisione revocata');return {message:'Accesso revocato.'};
+});
+function csvQuoted(value){
+ const text=String(value);
+ return '"'+(/^[\s]*[=+@-]/.test(text)?"'":'')+text.replaceAll('"','""')+'"';
+}
+suiteCommand('report-export',id=>{
+ const state=readSuite(),row=ownRecords('report',state).find(item=>item.id===id),data=row?reportData(row,state):null;
+ if(!data)return peopleAnnounce('La fonte non è disponibile nel contesto.');
+ const csv=[['Periodo','Metrica','Valore','Fonte'],[row.data.period,data.metric,data.result,data.source]].map(line=>line.map(csvQuoted).join(';')).join('\r\n');
+ const url=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));
+ const link=document.createElement('a');link.href=url;link.download='timevision-report.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),500);
+});
+
+let suiteKnowledgeAnswer=null;
+const terms=value=>value.toLocaleLowerCase('it').normalize('NFD').replace(/\p{Diacritic}/gu,'').match(/[a-z0-9]{3,}/g)||[];
+function procedureSources(actor){
+ const local=portalArticles.map(article=>({title:article.title,body:article.body,href:'#servizi/procedure/'+article.id,version:'1'}));
+ const published=ownRecords('redazione').filter(row=>row.status==='Pubblicata'&&(
+  row.data.audience==='Tutti'||row.data.audience==='Solo IT'&&actor==='it'||row.data.audience==='Solo HR'&&actor==='hr'
+ ));
+ const newest=new Map();
+ for(const row of published.sort((a,b)=>b.data.date.localeCompare(a.data.date)))if(!newest.has(row.data.title))newest.set(row.data.title,row);
+ return [...local,...[...newest.values()].map(row=>({title:row.data.title,body:row.data.text,href:'#moduli/articoli/'+row.id,version:row.data.version}))];
+}
+defineScreen('articoli','30','Procedure pubblicate',staff,id=>{
+ const articles=procedureSources(role),article=id?articles.find(item=>item.href==='#moduli/articoli/'+id):null;
+ if(id&&!article)return suiteNoAccess();
+ return article?specialPanel(portalEscape(article.title),`<p>Versione ${portalEscape(article.version)}</p><p class="portal-preserve">${portalEscape(article.body)}</p>`):
+  specialPanel('Procedure consultabili',suiteList(articles.map(item=>`<a class="portal-inline-link" href="${item.href}">${portalEscape(item.title)}</a>`)));
+});
+defineScreen('assistente','37','Assistente e ricerca nelle procedure',staff,()=>{
+ const answer=suiteKnowledgeAnswer?.actor===role?suiteKnowledgeAnswer:null;
+ return specialPanel('Cerca nelle procedure autorizzate',`<form id="suite-knowledge"><label>Domanda <input name="question" required maxlength="250" placeholder="Come invio la quindicina?"></label><button class="primary" type="submit">Cerca nelle fonti</button></form>
+ <p>Ricerca locale su fonti autorizzate. L’anteprima restituisce estratti e collegamenti.</p>
+ ${answer?`<h3>${portalEscape(answer.question)}</h3>${answer.sources.length?suiteList(answer.sources.map(item=>`<a class="portal-inline-link" href="${item.href}">${portalEscape(item.title)}</a><p>${portalEscape(item.body.slice(0,500))}</p><small>Versione ${portalEscape(item.version)}</small>`)):'<p>Fonti insufficienti per rispondere. Puoi aprire il supporto interno.</p>'}`:''}
+ <div class="portal-actions"><a class="outline" href="#servizi/ticket">Apri assistenza interna</a></div>`);
+});
+document.addEventListener('submit',event=>{
+ if(event.target.id!=='suite-knowledge'||!staff.includes(role))return;
+ event.preventDefault();
+ const question=String(new FormData(event.target).get('question')).trim();
+ const ignored=new Set(['come','quale','quali','cosa','posso','dove','fare','della','dello','per','nel','sono','che','con']);
+ const keywords=terms(question).filter(term=>!ignored.has(term));
+ const sources=procedureSources(role).map(item=>[item,terms(item.title+' '+item.body)])
+  .map(([item,words])=>[item,keywords.filter(keyword=>words.some(word=>word===keyword||keyword.length>=5&&word.slice(0,4)===keyword.slice(0,4))).length])
+  .filter(([,score])=>score>=Math.min(2,Math.max(1,keywords.length))).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([item])=>item);
+ suiteKnowledgeAnswer={actor:role,question,sources};render();
+});
+
+defineScreen('audit','38','Registro modifiche',['admin'],()=>{
+ const rows=readSuite().events.filter(event=>event.module!=='canale').slice(-100).reverse();
+ return specialPanel('Eventi del portale demo',suiteTable('Registro',['Evento','Area','Contesto','Ora'],rows.map(item=>[
+  portalEscape(item.action),portalEscape(item.module),portalEscape(suiteRoles[item.actor]),portalLabelDate(item.at)
+ ]))+'<p>Il registro conserva eventi e riferimenti tecnici. I contenuti riservati rimangono nel canale dedicato.</p>');
+});
+
+function localNotifications(state=readSuite()){
+ const settings=state.preferences[role]||{};
+ const list=state.events.flatMap(event=>{
+  const module=suiteWorkflows.get(event.module),row=module&&ownRecords(module.id,state).find(r=>r.id===event.record);
+  if(!row||row.owner!==role||event.actor===role||!canSeeRecord(module,row)||settings.hidden?.includes(module.area))return [];
+  return [{id:event.id,href:'#moduli/'+module.id+'/'+row.id,title:module.title,at:event.at,read:settings.read?.includes(event.id)}];
+ });
+ if(role==='employee'&&!settings.hidden?.includes('07'))for(const reminder of settings.reminders||[]){
+  list.push({id:reminder.id,href:'#timesheet/'+reminder.period,title:'Chiusura quindicina',at:reminder.at,read:settings.read?.includes(reminder.id)});
+ }
+ return list.sort((a,b)=>b.at.localeCompare(a.at)).slice(0,25);
+}
+defineScreen('notifiche','39','Notifiche, preferenze e scadenze',staff,()=>{
+ const state=readSuite(),rows=localNotifications(state),settings=state.preferences[role]||{};
+ const period=TimeVision.period(TimeVision.today);
+ return specialPanel('Centro notifiche',suiteList(rows.map(row=>`<a class="portal-inline-link" href="${row.href}">${portalEscape(row.title)}</a> <span>${portalLabelDate(row.at)}</span>
+  ${row.read?portalBadge('Letta'):specialButton('Segna letta','notification-read',row.id)}`)))+
+  specialPanel('Preferenze in-app',`<p>Promemoria della quindicina ${settings.reminder?('alle '+portalEscape(settings.reminder)):'non impostato'}. ${period.sent?'La quindicina è già stata inviata.':'La quindicina è aperta.'}</p>
+  <div class="portal-actions">${specialButton('Configura preferenze','notification-settings')}
+  ${role==='employee'?specialButton('Prova controllo di chiusura','notification-preview')+'<a class="text-link" href="#impostazioni">Preferenze TimeVision →</a>':''}</div>`);
+});
+suiteCommand('notification-read',id=>{
+ suiteCommit(state=>{
+  if(!localNotifications(state).some(row=>row.id===id))throw Error('Notifica non disponibile.');
+  const settings=state.preferences[role]||={};
+  const read=settings.read||=[];
+  if(!read.includes(id))read.push(id);
+ }).then(()=>render()).catch(error=>peopleAnnounce(error.message));
+});
+suiteCommand('notification-settings',()=>{
+ const settings=readSuite().preferences[role]||{};
+ const fields=[choice('area','Area da modificare',suiteAreas.map(area=>[area.id,area.title]),{optional:true}),
+  choice('enabled','Aggiornamenti area selezionata',['Mostra','Nascondi'],{optional:true}),
+  field('reminder','Ora promemoria locale','time',{optional:true,initial:settings.reminder||''})];
+ openSuiteDialog('Preferenze in-app',fields.map(item=>inputMarkup(item)).join(''),'Salva preferenze',form=>{
+  const data=parseSuiteFields(form,fields);
+  return suiteCommit(state=>{
+   if(!staff.includes(role))throw Error('Contesto non autorizzato.');
+   if(Boolean(data.area)!==Boolean(data.enabled))throw Error('Se scegli un’area, indica anche se mostrare o nascondere gli aggiornamenti.');
+   const settings=state.preferences[role]||={};
+   const hidden=new Set(settings.hidden||[]);
+   if(data.area&&data.enabled==='Nascondi')hidden.add(data.area);
+   if(data.area&&data.enabled==='Mostra')hidden.delete(data.area);
+   settings.hidden=[...hidden];settings.reminder=data.reminder;
+   return {message:'Preferenze in-app salvate.'};
+  });
+ });
+});
+specialMutation('notification-preview','Prova controllo di chiusura',[],'Esegui simulazione',(state,id)=>{
+ if(role!=='employee')throw Error('Contesto non autorizzato.');
+ const settings=state.preferences.employee||={};
+ const period=TimeVision.period(TimeVision.today);
+ if(!settings.reminder||settings.hidden?.includes('07'))return {message:'Promemoria non configurato per il Timesheet.'};
+ if(period.sent)return {message:'Promemoria omesso: la quindicina è già stata inviata.'};
+ const reminders=settings.reminders||=[];
+ if(reminders.some(item=>item.period===period.start))return {message:'Il promemoria locale esiste già per questa quindicina.'};
+ reminders.push({id:'reminder-'+period.start,period:period.start,at:demoNow()});
+ return {message:'Promemoria registrato nel centro notifiche demo.'};
+});
+
+function parseDemoImport(csv){
+ const lines=csv.replace(/^\ufeff/,'').split(/\r?\n/).filter(line=>line.trim().length);
+ if(lines.shift()?.trim()!=='id;tipo;etichetta')throw Error('L’intestazione richiesta è id;tipo;etichetta.');
+ if(!lines.length||lines.length>100)throw Error('Inserisci da 1 a 100 righe dimostrative.');
+ const seen=new Set(),rows=[];
+ const errors=[];
+ lines.forEach((line,index)=>{
+  const columns=line.split(';').map(value=>value.trim()),[id,type,label]=columns;
+  if(columns.length!==3||!(/^[a-zA-Z0-9_-]{1,35}$/).test(id)||!['team','sede'].includes(type)||!label||label.length>100||seen.has(id)){
+   errors.push('Riga '+(index+2)+': controlla identificativo, tipo team/sede e unicità.');
+  }else{
+   seen.add(id);rows.push({id,type,label});
+  }
+ });
+ return {rows,errors};
+}
+defineScreen('import','40','Connessioni e import guidato',['admin','it'],id=>{
+ const state=readSuite(),runs=ownRecords('import',state),row=runs.find(item=>item.id===id);
+ if(id&&!row)return suiteNoAccess();
+ if(row)return specialPanel('Anteprima import demo',
+  `<p>${portalEscape(row.status)} · ${row.data.rows.length} righe valide</p>${row.data.errors.length?suiteList(row.data.errors.map(portalEscape)):''}
+  ${suiteTable('Valori da importare',['ID','Tipo','Etichetta'],row.data.rows.map(item=>[portalEscape(item.id),portalEscape(item.type),portalEscape(item.label)]))}
+  ${row.status==='Anteprima'&&!row.data.errors.length?specialButton('Conferma import locale','import-apply',id,'primary'):''}`);
+ return specialPanel('Connessioni aziendali',suiteMetrics([['Entra','Da configurare'],['Business Central','Da configurare'],['TimeVision','Motore locale']])+
+  '<p>La gestione delle credenziali, i mapping aziendali e gli esiti provider richiedono un servizio autorizzato.</p>')+
+  specialPanel('Import di anagrafiche demo',suiteList(runs.map(item=>recordLink('import',item,item.status+' · '+portalLabelDate(item.data.at)))),
+   specialButton('Prepara import','import-new','','primary'));
+});
+specialMutation('import-new','Anteprima import CSV',[
+ field('csv','Dati demo con intestazione id;tipo;etichetta','textarea',{maxlength:22000,rows:7})
+],'Verifica righe',(state,id,data)=>{
+ if(!['admin','it'].includes(role))throw Error('Contesto non autorizzato.');
+ const parsed=parseDemoImport(data.csv);
+ const row=appendRecord(state,'import',{id:suiteId(),status:'Anteprima',data:{...parsed,at:demoNow()},owner:role});
+ return {href:'#moduli/import/'+row.id,message:'Anteprima preparata. Il catalogo è disponibile dopo conferma.'};
+});
+specialMutation('import-apply','Conferma import locale',[],'Importa',(state,id)=>{
+ const row=ownRecords('import',state).find(item=>item.id===id);
+ if(!['admin','it'].includes(role)||row?.status!=='Anteprima'||row.data.errors.length)throw Error('Anteprima non applicabile.');
+ const existing=ownRecords('catalogo-import',state),pending=[];
+ for(const item of row.data.rows){
+  const current=existing.find(entry=>entry.id===item.id);
+  if(!current)pending.push(item);
+  else if(current.type!==item.type||current.label!==item.label)throw Error('Conflitto per '+item.id+'. Versione presente: '+current.label+'. Versione in import: '+item.label+'.');
+ }
+ for(const item of pending)appendRecord(state,'catalogo-import',item);
+ row.status=pending.length?'Importata in demo':'Già acquisita';
+ addSuiteEvent(state,'import',id,row.status);
+ return {message:`${pending.length} nuove righe importate nella demo.`};
+});
+
+defineScreen('canale','41','Canale riservato dedicato',['employee','casekeeper'],id=>{
+ if(role==='employee')return specialPanel('Accesso al canale aziendale','<p>Il provider aziendale è da configurare. Puoi provare il percorso con una pratica precompilata di esempio.</p>'+
+  '<div class="portal-actions"><a class="outline" href="#moduli/canale/demo">Apri scenario di prova</a></div>'+
+  (id==='demo'?'<div class="suite-callout"><strong>Scenario sintetico</strong><p>Riferimento DEMO-R001 · verifica di un processo interno. Nel portale locale non vengono raccolti testo, identità o allegati.</p></div>':''));
+ const status=readSuite().preferences.protectedScenario||'Da esaminare';
+ return specialPanel('Coda riservata sintetica',`<p>Riferimento DEMO-R001 · ${portalEscape(status)}</p>
+ ${status==='Da esaminare'?specialButton('Esamina scenario','protected-review'):''}<p>La simulazione è isolata dalla ricerca, dalle notifiche e dal registro generale.</p>`);
+});
+specialMutation('protected-review','Esamina scenario di prova',[],'Registra verifica',(state,id)=>{
+ if(role!=='casekeeper'||state.preferences.protectedScenario)throw Error('Scenario non disponibile.');
+ state.preferences.protectedScenario='Esaminato in demo';
+ return {message:'Scenario sintetico esaminato.'};
+});
+
+defineScreen('dati-personalizzati','47','Righe personalizzate',['admin','hr'],id=>{
+ const state=readSuite(),schema=ownRecords('configurabili',state).find(row=>row.id===id&&row.status!=='Bozza');
+ if(!schema)return suiteNoAccess();
+ return specialPanel(portalEscape(schema.data.title)+' · '+portalEscape(schema.data.version),
+ suiteTable('Righe',['Persona demo','Valore','Aggiornamento'],ownRecords('dati-personalizzati',state).filter(row=>row.data.schema===id).map(row=>[
+  portalEscape(portalPerson(row.data.person).name),portalEscape(row.data.value),portalLabelDate(row.data.at)
+ ])),schema.status==='Pubblicato'&&role==='hr'?specialButton('Registra valore','custom-value',id,'primary'):'');
+});
+suiteCommand('custom-value',id=>{
+ const schema=ownRecords('configurabili').find(row=>row.id===id&&row.status==='Pubblicato');
+ if(!schema||role!=='hr')return;
+ const fields=[personField,field('value','Valore di esempio',{Testo:'text',Numero:'number',Data:'date'}[schema.data.type])];
+ openSuiteDialog('Registra valore demo',fields.map(item=>inputMarkup(item)).join(''),'Salva valore',form=>{
+  const data=parseSuiteFields(form,fields);
+  return suiteCommit(state=>{
+   const current=ownRecords('configurabili',state).find(row=>row.id===id&&row.status==='Pubblicato');
+   if(!current||role!=='hr')throw Error('Lo schema non è più pubblicato per il contesto.');
+   appendRecord(state,'dati-personalizzati',{id:suiteId(),data:{...data,schema:id,version:current.data.version,at:demoNow()}});
+   addSuiteEvent(state,'dati-personalizzati',id,'Salvataggio valore demo');return {message:'Versione del valore salvata.'};
+  });
+ });
+});
+
+defineFlow('migrazione-campi','47','Migrazione di campi personalizzati',{
+ view:['admin'],create:['admin'],item:'migrazione',display:['schema','newType','version'],
+ describe:row=>row.data.title,
+ fields:[
+  choice('schema','Schema pubblicato',()=>ownRecords('configurabili').filter(row=>row.status==='Pubblicato').map(row=>[row.id,row.data.title+' · '+row.data.version])),
+  choice('newType','Nuovo tipo',['Testo','Numero','Data']),field('version','Nuova versione')
+ ],
+ beforeCreate(data,state){
+  const current=ownRecords('configurabili',state).find(item=>item.id===data.schema&&item.status==='Pubblicato');
+  if(!current||current.data.version===data.version||current.data.type===data.newType)throw Error('Scegli un nuovo tipo e una nuova versione.');
+  if(ownRecords('configurabili',state).some(row=>row.data.key===current.data.key&&row.data.version===data.version))throw Error('Quella versione esiste già.');
+  data.title=current.data.title;
+ },
+ steps:[step('Bozza','Validata','Calcola anteprima',['admin'],{apply(row,d,state){
+  const previous=ownRecords('dati-personalizzati',state).filter(item=>item.data.schema===row.data.schema);
+  const newest=new Map();
+  for(const item of previous)if(!newest.has(item.data.person))newest.set(item.data.person,item);
+  const rows=[...newest.values()].map(item=>{
+   const value=String(item.data.value);
+   if(row.data.newType==='Testo')return {person:item.data.person,value};
+   if(row.data.newType==='Numero'&&/^-?\d+(\.\d+)?$/.test(value)&&Number.isFinite(Number(value)))return {person:item.data.person,value:Number(value)};
+   if(row.data.newType==='Data'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value)return {person:item.data.person,value};
+   return {person:item.data.person,error:'Conversione non valida'};
+  });
+  row.data.preview=rows;
+  row.data.rowRefs=previous.map(item=>item.id).join(',');
+  return rows.some(item=>item.error)?'Da correggere':null;
+ }}),step('Validata','Applicata','Applica nuova versione',['admin'],{apply(row,d,state){
+  const original=ownRecords('configurabili',state).find(item=>item.id===row.data.schema&&item.status==='Pubblicato');
+  const source=ownRecords('dati-personalizzati',state).filter(item=>item.data.schema===row.data.schema).map(item=>item.id).join(',');
+  if(!original||source!==row.data.rowRefs||ownRecords('configurabili',state).some(item=>item.data.key===original.data.key&&item.data.version===row.data.version))throw Error('Schema o valori modificati dopo l’anteprima. Prepara una nuova migrazione.');
+  const next={id:suiteId(),data:{...original.data,version:row.data.version,type:row.data.newType},owner:role,status:'Pubblicato',revision:0,history:[]};
+  recordEvent(next,'Nuova versione da migrazione');appendRecord(state,'configurabili',next);
+  original.status='Ritirato';recordEvent(original,'Sostituito da nuova versione');
+  for(const value of row.data.preview)appendRecord(state,'dati-personalizzati',{id:suiteId(),data:{...value,schema:next.id,version:next.data.version,at:demoNow()}});
+  row.data.newSchema=next.id;
+ }})],
+ extras(row){return row.data.preview?suiteTable('Anteprima migrazione',['Persona demo','Valore / esito'],
+  row.data.preview.map(item=>[portalEscape(portalPerson(item.person).name),portalEscape(item.error??item.value)])):'';
+ }
+});
+
+// suite/fixtures
+function suiteInitialTables(){
+ const at='2026-11-18T09:00:00.000Z';
+ const sample=(id,owner,status,data)=>({id,owner,status,data,revision:1,history:[{text:'Dati dimostrativi iniziali',actor:owner,at}]});
+ return {
+  posizioni:[sample('demo-posizione-bc','hr','Attiva',{title:'Consulente Business Central',family:'Delivery ERP',level:'Specialist',date:'2026-09-01',expectation:'Configura, testa e documenta i flussi funzionali.'})],
+  turni:[
+   sample('demo-turno-roma','manager','Pubblicato',{title:'Supporto rilascio',person:'francesco',date:'2026-11-30',from:'09:00',to:'13:00',site:'Roma'}),
+   sample('demo-turno-bozza','manager','Bozza',{title:'Copertura pomeridiana',person:'marco',date:'2026-11-30',from:'14:00',to:'18:00',site:'Milano'})
+  ],
+  ingressi:[sample('demo-ingresso-riva','hr','Preboarding',{title:'Adele Costa · scenario demo',date:'2026-12-01',tutor:'elena',note:'Colloquio di benvenuto e verifica prima dell’ingresso.'})],
+  recruiting:[sample('demo-candidatura-test','recruiter','Screening',{title:'Daria Neri · scenario demo',vacancy:'Analista applicativo',source:'Pipeline demo'})],
+  performance:[sample('demo-review','hr','Aperto',{title:'Confronto di fine semestre',from:'2026-11-18',due:'2026-12-18',reviewer:'giulia',question:'Quale risultato di progetto vuoi discutere nel prossimo colloquio?',frozenReviewer:'giulia'})],
+  bacheca:[sample('demo-bacheca-bc','hr','Pubblicata',{title:'Incontro community Business Central',audience:'Business Central',date:'2026-11-20',text:'Il team condivide i casi di test riutilizzabili e le novità del progetto.'})],
+  inventario:[sample('demo-asset-monitor','it','Disponibile',{title:'Monitor per nuova postazione',serial:'DEMO-MON-041',category:'Monitor'})],
+  applicazioni:[sample('demo-accesso','employee','Richiesta',{title:'Power BI · Lettura',due:'2026-12-18',motivation:'Consultazione dei report di progetto di esempio.'})],
+  acquisti:[sample('demo-ordine-acquisto','employee','Approvata',{title:'Accessori per postazione demo',supplier:'Forniture Roma · demo',quantity:4,price:1250,motivation:'Sostituzione materiale di test.'})],
+  vendite:[sample('demo-opportunita','project','Qualificata',{title:'Supporto al rilascio ERP',client:'Tanks International',value:250000,date:'2026-11-18'})],
+  costi:[
+   sample('demo-piano-costi','finance','Riconciliato',{title:'Costi ERP previsti',period:'2026-11',kind:'Scenario pianificato',source:'Piano HR demo',amount:150000,reference:'PIANO-ERP-DEMO',date:'2026-11-18'}),
+   sample('demo-consuntivo','finance','Riconciliato',{title:'Costi ERP a consuntivo',period:'2026-11',kind:'Consuntivo',source:'ERP demo',amount:132000,reference:'ERP-GEN-DEMO',date:'2026-11-18'})
+  ],
+  report:[sample('demo-report-costi','finance','Disponibile',{title:'Consuntivo economico · Novembre',dataset:'finance',period:'2026-11'})],
+  redazione:[sample('demo-procedura-it','it','Pubblicata',{title:'Verifica tecnica dispositivo demo',version:'1.0',date:'2026-11-18',audience:'Solo IT',text:'Verifica tecnica AGIC per il catalogo dispositivi di prova.'})],
+  sondaggi:[sample('demo-enps','hr','Pubblicato',{
+   title:'Clima e modalità di lavoro',question:'Quanto consiglieresti AGIC come luogo in cui lavorare?',due:'2026-12-31',threshold:3,scores:[7,8],answered:['tutor','it']
+  })]
+ };
+}
+
+// suite/organizzazione
+// Read employment as of an effective date. Approvals and assignments stay immutable in their own records.
+const orgCorrectionFields = {'Contatto aziendale':'contact','Sede di lavoro':'location','Qualifica':'job'};
+const orgWorkFields = {contact:'Contatto aziendale',location:'Sede di lavoro',job:'Qualifica',manager:'Responsabile',team:'Team',entity:'Entità legale',level:'Livello',positionId:'Posizione'};
+const orgStart = '2026-09-01';
+const orgAsOf = () => TimeVision.today;
+function orgValidDate(value) {
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(value) || value < orgStart || value > '9999-12-31')return false;
+ const date=new Date(value+'T12:00:00Z');
+ return Number.isFinite(date.valueOf()) && date.toISOString().slice(0,10)===value;
+}
+function orgBaseline(id) {
+ const seed=portalPeople.find(person=>person.id===id);
+ if(!seed)return null;
+ const alias=seed.name.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,'').replaceAll(' ','.');
+ return {...seed,entity:'AGIC Technology',contact:alias+'@agic.example',workHours:40,level:id==='francesco'?'Specialist':null,positionId:id==='francesco'?'demo-posizione-bc':null};
+}
+function orgVersions(state) {
+ const changes=[];
+ for(const row of ownRecords('rettifiche',state)) {
+  const d=row.data, key=orgCorrectionFields[d.title];
+  if(row.status==='Accolta' && key && orgValidDate(d.date))changes.push({id:row.id,person:d.person||'francesco',date:d.date,from:'rettifiche',patch:{[key]:d.value}});
+ }
+ for(const row of ownRecords('struttura',state)) {
+  const d=row.data;
+  if(row.status==='Confermata'&&d.assignment)changes.push({id:row.id,person:d.person,date:d.date,from:'struttura',patch:d.assignment});
+ }
+ return changes.sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
+}
+function orgPersonAt(id,date=orgAsOf(),versions=orgVersions(readSuite())) {
+ const person=orgBaseline(id);
+ if(!person||date<orgStart)return null;
+ for(const v of versions)if(v.person===id&&v.date<=date)Object.assign(person,v.patch);
+ return person;
+}
+function orgRoster(date,versions) {
+ return portalPeople.map(person=>orgPersonAt(person.id,date,versions)).filter(Boolean);
+}
+function orgCheckVersion(state,person,date,patch,original) {
+ if(!orgValidDate(date))throw Error('Scegli una decorrenza dal 1 settembre 2026.');
+ const versions=orgVersions(state),snapshot=orgPersonAt(person,date,versions);
+ if(!snapshot)throw Error('Il rapporto di lavoro non è disponibile.');
+ for(const key of Object.keys(patch)) {
+  if(versions.some(v=>v.person===person&&v.date===date&&Object.hasOwn(v.patch,key)))throw Error('Esiste già una variazione di '+orgWorkFields[key]+' con questa decorrenza.');
+  if(original && original[key]!==snapshot[key])throw Error('Il dato originale è cambiato. Valore alla decorrenza: '+(snapshot[key]||'nessuno')+'. Rivedi la proposta.');
+ }
+ return snapshot;
+}
+function orgValidateCorrection(data) {
+ if(!Object.hasOwn(orgCorrectionFields,data.title))throw Error('Il campo non è rettificabile.');
+ if(data.title==='Contatto aziendale' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$|^\+?[\d ()-]{6,30}$/.test(data.value))throw Error('Inserisci una e-mail di lavoro o un numero di telefono aziendale valido.');
+ if(!data.value||data.value.length>140)throw Error('Il valore proposto deve contenere da 1 a 140 caratteri.');
+ return orgCorrectionFields[data.title];
+}
+const orgCorrections=suiteWorkflows.get('rettifiche');
+orgCorrections.view=['employee','hr'];
+orgCorrections.beforeCreate=(data,state)=>{
+ const key=orgValidateCorrection(data);
+ const current=orgCheckVersion(state,'francesco',data.date,{[key]:data.value});
+ if(data.value===current[key])throw Error('Il valore proposto coincide con il dato alla decorrenza.');
+ Object.assign(data,{person:'francesco',original:{[key]:current[key]}});
+};
+orgCorrections.steps.find(item=>item.to==='Accolta').apply=(row,_values,state)=>{
+ const d=row.data,key=orgValidateCorrection(d);
+ orgCheckVersion(state,d.person||'francesco',d.date,{[key]:d.value},d.original);
+};
+const orgRefusal=orgCorrections.steps.find(item=>item.to==='Rifiutata');
+orgRefusal.fields=[field('decisionNote','Motivo del rifiuto','textarea')];
+orgRefusal.apply=(row,data)=>{row.data.decisionNote=data.decisionNote;};
+orgCorrections.extras=row=>{
+ const d=row.data,key=orgCorrectionFields[d.title],before=d.original?.[key];
+ return (before!==undefined?`<p>Valore alla richiesta · ${portalEscape(before||'—')}</p>`:'')+(row.status==='Accolta'?`<p>${d.date>orgAsOf()?'Aggiornamento programmato per il':'Aggiornamento valido dal'} ${portalDate(d.date)}.</p>`:'');
+};
+const orgManagerOptions=()=>[['nessuno','Nessun responsabile'],...portalPeople.map(p=>[p.id,p.name])];
+const orgPositions=()=>ownRecords('posizioni').filter(row=>row.status==='Attiva').map(row=>[row.id,row.data.title+' · '+row.data.level]);
+function orgAssignmentPatch(data,state) {
+ const pos=data.position?ownRecords('posizioni',state).find(row=>row.id===data.position&&row.status==='Attiva'&&row.data.date<=data.date):null;
+ if(data.position&&!pos)throw Error('La posizione deve essere attiva alla decorrenza.');
+ return {...(data.team?{team:data.team}:{}),...(data.manager?{manager:data.manager==='nessuno'?null:data.manager}:{}),...(data.site?{location:data.site}:{}),...(pos?{positionId:pos.id,job:pos.data.title,level:pos.data.level}:{})};
+}
+function orgCheckHierarchy(state,person,date,patch) {
+ const versions=orgVersions(state);
+ const dates=new Set([date,...versions.filter(v=>v.date>date&&Object.hasOwn(v.patch,'manager')).map(v=>v.date)]);
+ if(!Object.hasOwn(patch,'manager'))return;
+ const all=[...versions,{person,date,patch,id:'',from:'struttura'}].sort((a,b)=>a.date.localeCompare(b.date));
+ for(const day of dates){
+  const byId=new Map(orgRoster(day,all).map(p=>[p.id,p]));
+  for(const p of byId.values()){
+   const seen=new Set();let current=p;
+   while(current){
+    if(seen.has(current.id))throw Error('La relazione crea un ciclo nell’organigramma al '+portalDate(day)+'.');
+    seen.add(current.id);current=byId.get(current.manager);
+   }
+  }
+ }
+}
+defineFlow('struttura','03','Assegnazioni organizzative',{
+ view:['hr'],create:['hr'],item:'assegnazione',display:['person','date','team'],
+ description:'Aggiorna team, sede, responsabile o posizione con una decorrenza. La conferma aggiorna rapporto e organigramma.',
+ fields:[personField,effectiveDate,choice('team','Nuovo team',['Business Central','People','IT'],{optional:true}),choice('manager','Nuovo responsabile',orgManagerOptions,{optional:true}),choice('site','Nuova sede',['Roma','Milano'],{optional:true}),choice('position','Nuova posizione',orgPositions,{optional:true}),decisionReason],
+ describe:row=>portalPerson(row.data.person)?.name||'Assegnazione',
+ beforeCreate(data,state){
+  const patch=orgAssignmentPatch(data,state),current=orgCheckVersion(state,data.person,data.date,patch);
+  if(!Object.keys(patch).some(k=>patch[k]!==current[k]))throw Error('Indica almeno una variazione rispetto alla situazione alla decorrenza.');
+  orgCheckHierarchy(state,data.person,data.date,patch);
+  data.original=Object.fromEntries(Object.keys(patch).map(k=>[k,current[k]]));
+ },
+ steps:[step('Bozza','Confermata','Conferma assegnazione',['hr'],{apply(row,_,state){
+  const d=row.data,patch=orgAssignmentPatch(d,state);
+  orgCheckVersion(state,d.person,d.date,patch,d.original);orgCheckHierarchy(state,d.person,d.date,patch);
+  d.assignment=patch;
+ }}),step('Bozza','Annullata','Annulla proposta',['hr'])]
+});
+const orgArchivePosition=suiteWorkflows.get('posizioni').steps.find(t=>t.to==='Archiviata');
+orgArchivePosition.apply=(row,_,state)=>{
+ const versions=orgVersions(state),today=orgAsOf();
+ const relevant=[today,...versions.filter(v=>v.date>today).map(v=>v.date)];
+ if(relevant.some(day=>orgRoster(day,versions).some(p=>p.positionId===row.id)))throw Error('La posizione ha assegnazioni attuali o future. Riassegna le persone prima di archiviarla.');
+};
+
+const orgLinks=(items)=>`<div class="portal-actions">${items.map(([href,label])=>`<a class="outline" href="${href}">${portalEscape(label)}</a>`).join('')}</div>`;
+const orgFields=items=>`<dl class="portal-fields">${items.map(([k,v])=>`<div><dt>${portalEscape(k)}</dt><dd>${portalEscape(v??'—')}</dd></div>`).join('')}</dl>`;
+const orgPersonLink=(p)=>`<a class="portal-inline-link" href="#persone/directory/${portalEscape(p.id)}">${portalEscape(p.name)}</a>`;
+const orgDateMemory=new Map();
+function orgAsOfInput(id,date){
+ return `<label class="portal-search">Situazione al<input type="date" data-org-as-of="${portalEscape(id)}" min="${orgStart}" value="${portalEscape(date)}"></label>`;
+}
+document.addEventListener('change',event=>{
+ const control=event.target.closest('[data-org-as-of]');
+ if(!control)return;
+ if(!orgValidDate(control.value)){control.setCustomValidity('Scegli una data dal 1 settembre 2026.');control.reportValidity();control.setCustomValidity('');return;}
+ orgDateMemory.set(control.dataset.orgAsOf,control.value);render();
+ document.querySelector('[data-org-as-of]')?.focus({preventScroll:true});
+});
+const orgPrivateFields=[field('personalEmail','E-mail personale','email',{optional:true}),field('phone','Telefono personale','tel',{optional:true}),field('emergencyName','Referente di emergenza','text',{optional:true}),field('emergencyPhone','Telefono di emergenza','tel',{optional:true})];
+function orgSaveContacts(state,values,revision){
+ if(role!=='employee')throw Error('I recapiti personali si modificano dal proprio profilo.');
+ const current=state.preferences.personalContacts?.francesco||{};
+ if((current.revision||0)!==revision)throw Error('I recapiti sono stati aggiornati. Riapri il modulo per confrontarli.');
+ if(values.personalEmail&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.personalEmail))throw Error('Inserisci un indirizzo e-mail valido.');
+ for(const number of [values.phone,values.emergencyPhone])if(number&&!/^\+?[\d ()-]{6,30}$/.test(number))throw Error('Controlla il numero di telefono.');
+ if(Boolean(values.emergencyName)!==Boolean(values.emergencyPhone))throw Error('Compila insieme nome e telefono del contatto di emergenza.');
+ (state.preferences.personalContacts||={}).francesco={...values,revision:revision+1,at:demoNow()};
+ addSuiteEvent(state,'dati-personali','francesco','Aggiornamento recapiti personali');
+ return {message:'Recapiti personali salvati.'};
+}
+suiteCommand('org-contacts',()=>{
+ if(role!=='employee')return;
+ const previous=readSuite().preferences.personalContacts?.francesco||{};
+ openSuiteDialog('Modifica recapiti personali',orgPrivateFields.map(f=>inputMarkup(f,previous[f.id])).join(''),'Salva recapiti',form=>{
+  const values=parseSuiteFields(form,orgPrivateFields);
+  return suiteCommit(state=>orgSaveContacts(state,values,previous.revision||0));
+ });
+});
+defineScreen('dati-personali','02','Dati personali',['employee'],()=>{
+ const contact=readSuite().preferences.personalContacts?.francesco||{};
+ const shared=orgPersonAt('francesco');
+ return specialPanel('Recapiti personali',orgFields(orgPrivateFields.map(f=>[f.label,contact[f.id]]))+
+  (contact.at?`<p class="portal-muted">Ultimo aggiornamento · ${portalLabelDate(contact.at)}</p>`:'<p class="portal-muted">Puoi aggiungere un recapito personale e un referente di emergenza.</p>'),specialButton('Modifica recapiti','org-contacts','','primary'))+
+  specialPanel('Dati di lavoro',orgFields([['Contatto aziendale',shared.contact],['Sede',shared.location],['Qualifica',shared.job]])+orgLinks([['#moduli/rettifiche','Rettifiche dei dati'],['#moduli/rapporto','Rapporto e storico']]));
+});
+function orgEmployment(personId){
+ if(role==='employee'&&personId&&personId!=='francesco')return suiteNoAccess();
+ if(!['employee','hr'].includes(role))return suiteNoAccess();
+ const id=personId||'francesco',state=readSuite(),versions=orgVersions(state);
+ const date=orgDateMemory.get(id)||orgAsOf(),p=orgPersonAt(id,date,versions);
+ if(!p)return portalEmpty('Il rapporto richiesto non è disponibile.');
+ const manager=p.manager?portalPerson(p.manager):null;
+ const events=versions.filter(v=>v.person===id);
+ const entries=[{date:orgStart,action:'Apertura rapporto',fields:'Fonte anagrafica iniziale'},...events.map(v=>({date:v.date,action:v.from==='rettifiche'?'Rettifica accolta':'Assegnazione confermata',fields:Object.entries(v.patch).filter(([k])=>k!=='positionId').map(([k,val])=>orgWorkFields[k]+' · '+(k==='manager'?(portalPerson(val)?.name||'Nessuno'):(val||'—'))).join(' / ')}))];
+ const updated=events.filter(v=>v.date<=date).at(-1)?.date||orgStart;
+ const links=role==='employee'? [['#moduli/dati-personali','I miei recapiti'],['#moduli/rettifiche','Richiedi una rettifica'],['#documenti/personali/contract','Contratto di lavoro']]:[['#moduli/struttura','Assegnazioni organizzative'],['#moduli/rettifiche','Rettifiche da verificare']];
+ return specialPanel(p.name,orgAsOfInput(id,date)+orgFields([['Entità legale',p.entity],['Team',p.team],['Qualifica',p.job],['Livello',p.level],['Responsabile',manager?.name],['Sede',p.location],['Orario',p.workHours+' ore settimanali'],['Contatto aziendale',p.contact],['Fonte','Anagrafica del portale'],['Decorrenza dell’ultimo aggiornamento',portalDate(updated)]])+orgLinks(links))+
+  specialPanel('Storico del rapporto',suiteTable('Storico del rapporto',['Decorrenza','Variazione','Dettaglio'],entries.toReversed().map(e=>[portalDate(e.date)+(e.date>orgAsOf()?' · programmata':''),portalEscape(e.action),portalEscape(e.fields)])));
+}
+Object.assign(suiteSpecial.get('rapporto'),{view:['employee','hr'],draw:orgEmployment});
+
+function orgPublicDirectory(){
+ if(!staff.includes(role))return suiteNoAccess();
+ const roster=orgRoster(orgAsOf(),orgVersions(readSuite())).sort((a,b)=>a.name.localeCompare(b.name,'it'));
+ const options=(key,any)=>`<option value="">${any}</option>`+[...new Set(roster.map(p=>p[key]))].sort().map(v=>`<option>${portalEscape(v)}</option>`).join('');
+ const destinations=role==='employee'?[['#moduli/dati-personali','I miei recapiti'],['#moduli/rapporto','Il mio rapporto']]:role==='hr'?[['#moduli/struttura','Assegnazioni organizzative'],['#moduli/posizioni','Posizioni e livelli'],['#moduli/rettifiche','Rettifiche dei dati']]:[];
+ return `<section class="panel"><div class="section-line"><h2>Directory</h2>${portalBadge(roster.length+' persone')}</div>
+ <div class="portal-filters">${portalSearch('Cerca colleghi','Nome, ruolo o competenza')}
+ <label>Team<select data-people-filter="team">${options('team','Tutti')}</select></label><label>Sede<select data-people-filter="location">${options('location','Tutte')}</select></label></div>
+ ${portalRows(roster.map(p=>`<a class="action-row" data-people-result data-team="${portalEscape(p.team)}" data-location="${portalEscape(p.location)}" data-match="${portalEscape([p.name,p.job,p.team,p.location,...p.skills].join(' '))}" href="#persone/directory/${p.id}">${portalAvatar(p)}<span class="row-content"><strong>${portalEscape(p.name)}</strong><small>${portalEscape([p.job,p.team,p.location].join(' · '))}</small></span>${icon('chevron')}</a>`))}
+ <p class="portal-empty" data-people-no-results hidden>Nessun collega corrisponde ai filtri.</p></section>`+(destinations.length?orgLinks(destinations):'');
+}
+function orgPublicPerson(raw){
+ if(!staff.includes(role))return suiteNoAccess();
+ const versions=orgVersions(readSuite()),p=raw&&orgPersonAt(raw.id,orgAsOf(),versions);
+ if(!p)return portalEmpty('Scheda collega non disponibile.');
+ const reports=orgRoster(orgAsOf(),versions).filter(r=>r.manager===p.id),manager=p.manager&&portalPerson(p.manager);
+ const links=[];
+ if(role==='hr'||role==='employee'&&p.id==='francesco')links.push(['#moduli/rapporto/'+p.id,'Rapporto e storico']);
+ return portalBack('persone/directory','Torna alla directory')+specialPanel(p.name,orgFields([['Qualifica',p.job],['Team',p.team],['Sede',p.location],['Entità legale',p.entity],['Contatto aziendale',p.contact]])+
+  (manager?`<p>Responsabile · ${orgPersonLink(manager)}</p>`:'')+`<h3>Competenze</h3><div class="portal-badges">${p.skills.map(s=>portalBadge(s)).join('')}</div>`+
+  (reports.length?'<h3>Riporti diretti</h3>'+suiteList(reports.map(orgPersonLink)):'')+(links.length?orgLinks(links):''));
+}
+function orgPublicChart(){
+ if(!staff.includes(role))return suiteNoAccess();
+ const date=orgDateMemory.get('chart')||orgAsOf(),versions=orgVersions(readSuite()),roster=orgRoster(date,versions);
+ const branch=(p,depth,seen)=>{
+  if(seen.has(p.id))return '';
+  const children=roster.filter(row=>row.manager===p.id);
+  if(!children.length)return `<li>${orgPersonLink(p)} <small>${portalEscape(p.job)}</small></li>`;
+  const next=new Set([...seen,p.id]);
+  return `<li><details ${depth===0?'open':''}><summary>${portalEscape(p.name)} · ${portalEscape(p.team)} <small>${children.length} riporti</small></summary>${orgPersonLink(p)}<ul>${children.map(child=>branch(child,depth+1,next)).join('')}</ul></details></li>`;
+ };
+ return specialPanel('Organigramma',orgAsOfInput('chart',date)+`<ul class="portal-org">${roster.filter(p=>!p.manager).map(p=>branch(p,0,new Set())).join('')}</ul>`+(role==='hr'?orgLinks([['#moduli/struttura','Gestisci assegnazioni']]):''));
+}
+// These three presenters are called by the original Persone tabs and keep their existing routes.
+directory=orgPublicDirectory;
+showPerson=orgPublicPerson;
+orgChart=orgPublicChart;
+
+// suite/catalogo-posizioni
+// Family → function → position → level. Published rules apply from their own effective dates.
+const professionPath=position=>[position.family,position.function||position.family,position.title,position.level];
+const professionDepth=['Famiglia','Funzione','Ruolo','Livello'];
+const professionTopics=['Competenze','Responsabilità','Condizioni di lavoro'];
+const professionPositions=suiteWorkflows.get('posizioni');
+professionPositions.fields.splice(2,0,field('function','Funzione professionale','text',{optional:true}));
+const professionPriorCheck=professionPositions.beforeCreate;
+const professionArchiveCheck=orgArchivePosition.apply;
+orgArchivePosition.apply=(row,values,state)=>{
+ professionArchiveCheck(row,values,state);
+ row.data.archivedDate=orgAsOf();
+};
+professionPositions.beforeCreate=(data,state)=>{
+ // A position can have several levels with the same date.
+ const same=ownRecords('posizioni',state).filter(row=>row.data.family===data.family&&(row.data.function||row.data.family)===(data.function||data.family)&&row.data.level===data.level);
+ professionPriorCheck(data,{...state,tables:{...state.tables,posizioni:same}});
+};
+function professionRulePath(data){return data.path.slice(0,professionDepth.indexOf(data.depth)+1);}
+function professionMatch(left,right){return left.length<=right.length&&left.every((v,i)=>v===right[i]);}
+function professionRulesAt(pos,date,state=readSuite()){
+ const path=professionPath(pos),candidates=ownRecords('regole-professionali',state).filter(row=>row.status==='Pubblicata'&&row.data.date<=date&&professionMatch(professionRulePath(row.data),path));
+ const out=new Map();
+ for(const topic of professionTopics){
+  const available=candidates.filter(r=>r.data.topic===topic).sort((a,b)=>professionRulePath(a.data).length-professionRulePath(b.data).length||a.data.date.localeCompare(b.data.date));
+  if(available.length)out.set(topic,available);
+ }
+ return out;
+}
+defineFlow('regole-professionali','03','Regole e aspettative professionali',{
+ view:['hr','manager','recruiter','director'],create:['hr'],item:'regola',display:['title','topic','depth','date'],
+ description:'Pubblica una regola per famiglia, funzione, ruolo o livello. Una regola più specifica prevale per lo stesso ambito.',
+ fields:[field('title','Nome regola'),choice('position','Posizione di riferimento',orgPositions),choice('depth','Applica a',professionDepth),choice('topic','Ambito',professionTopics),field('value','Aspettativa','textarea'),effectiveDate],
+ beforeCreate(data,state){
+  const pos=ownRecords('posizioni',state).find(r=>r.id===data.position&&r.status==='Attiva');
+  if(!pos||!orgValidDate(data.date)||data.date<pos.data.date)throw Error('Seleziona una posizione attiva alla decorrenza della regola.');
+  data.path=professionPath(pos.data);
+ },
+ steps:[step('Bozza','Pubblicata','Pubblica regola',['hr'],{apply(row,_,state){
+  const d=row.data,path=professionRulePath(d),position=ownRecords('posizioni',state).find(r=>r.id===d.position);
+  if(!position||position.status!=='Attiva')throw Error('La posizione di riferimento è stata archiviata.');
+  if(ownRecords('regole-professionali',state).some(r=>r.status==='Pubblicata'&&r.data.date===d.date&&r.data.topic===d.topic&&r.data.depth===d.depth&&professionMatch(path,professionRulePath(r.data))))throw Error('Esiste già una regola pubblicata per questo nodo, ambito e decorrenza.');
+ }}),step('Bozza','Annullata','Annulla bozza',['hr'])],
+ extras:row=>`<p>Nodo selezionato · ${portalEscape(professionRulePath(row.data).join(' / '))}</p>`
+});
+function professionRulesTable(pos,date,state){
+ const sets=professionRulesAt(pos,date,state);
+ const rows=[];
+ for(const [topic,ordered] of sets)for(const row of ordered.toReversed()){
+  const d=row.data,active=row===ordered.at(-1),path=professionRulePath(d);
+  rows.push([portalEscape(topic),portalEscape(d.value),portalEscape(professionDepth[path.length-1]+' · '+path.at(-1)),portalDate(d.date),active?(path.length===4?'Regola del livello':'Ereditata'):'Superata nel nodo']);
+ }
+ return rows.length?suiteTable('Confronto delle aspettative',['Ambito','Aspettativa','Origine','Decorrenza','Applicazione'],rows):portalEmpty('Nessuna regola pubblicata per questo percorso alla data selezionata.');
+}
+function professionTree(id){
+ const day=orgDateMemory.get('professioni')||orgAsOf(),state=readSuite();
+ const published=ownRecords('posizioni',state).filter(row=>row.data.date<=day&&(row.status==='Attiva'||row.status==='Archiviata'&&row.data.archivedDate>day));
+ const nodes=new Map();
+ for(const row of published){
+  const id=JSON.stringify(professionPath(row.data)),current=nodes.get(id);
+  if(!current||row.data.date>current.data.date)nodes.set(id,row);
+ }
+ const entries=[...nodes.values()].sort((a,b)=>professionPath(a.data).join(' / ').localeCompare(professionPath(b.data).join(' / '),'it'));
+ if(id){
+  const chosen=entries.find(row=>row.id===id);
+  if(!chosen)return portalBack('moduli/albero-professionale','Torna all’albero')+portalEmpty('Il livello non è attivo alla data selezionata.');
+  const p=chosen.data;
+  return portalBack('moduli/albero-professionale','Torna all’albero')+specialPanel(portalEscape(p.title+' · '+p.level),orgFields([['Famiglia',p.family],['Funzione',p.function||p.family],['Ruolo',p.title],['Livello',p.level],['Versione dal',portalDate(p.date)],['Competenze del profilo',p.expectation]]))+
+   specialPanel('Aspettative e provenienza',professionRulesTable(p,day,state)+orgLinks([['#moduli/regole-professionali','Apri registro regole']]));
+ }
+ function level(rows,depth){
+  const groups=new Map();
+  for(const row of rows){const value=professionPath(row.data)[depth];if(!groups.has(value))groups.set(value,[]);groups.get(value).push(row);}
+  return `<ul>${[...groups].map(([value,subset])=>depth===3?`<li><a class="portal-inline-link" href="#moduli/albero-professionale/${portalEscape(subset[0].id)}">${portalEscape(value)}</a></li>`:`<li><details ${depth===0?'open':''}><summary>${portalEscape(value)}</summary>${level(subset,depth+1)}</details></li>`).join('')}</ul>`;
+ }
+ return specialPanel('Famiglie, funzioni, ruoli e livelli',orgAsOfInput('professioni',day)+(entries.length?`<div class="portal-org">${level(entries,0)}</div>`:portalEmpty('Nessuna posizione attiva alla data selezionata.'))+orgLinks([['#moduli/posizioni','Versioni delle posizioni'],['#moduli/regole-professionali','Regole e aspettative']]));
+}
+defineScreen('albero-professionale','03','Albero professionale',['hr','manager','recruiter','director'],professionTree);
+professionPositions.summary=()=>orgLinks([['#moduli/albero-professionale','Albero professionale'],['#moduli/regole-professionali','Regole e aspettative']]);
+
+// suite/journeys-documents
+// I dati di ogni percorso sono una copia del modello al momento dell'assegnazione.
+const hireTasks = [
+ ['welcome','Indicazioni sul primo giorno','prehire',null,-14,[]],
+ ['contact','Conferma del recapito','prehire','hr',-12,['welcome']],
+ ['meeting','Appuntamento di benvenuto','tutor',null,-10,[]],
+ ['site','Sede e postazione','hr',null,-7,[]],
+ ['policy','Lettura del regolamento','prehire','hr',-3,['welcome']],
+ ['device','Consegna del notebook','it',null,0,['site']],
+ ['orientation','Incontro con il tutor','tutor',null,1,['meeting']]
+];
+const hireDemoId='demo-ingresso-riva';
+function hireSubject(row){
+ return row.data.subject || (row.id===hireDemoId?'adele':'');
+}
+function hireDue(date,offset){
+ const d=new Date(date+'T12:00:00Z');
+ d.setUTCDate(d.getUTCDate()+offset);
+ return d.toISOString().slice(0,10);
+}
+function buildHireSnapshot(row,state,version='Base 1'){
+ const isSeed=row.id===hireDemoId;
+ const tasks=hireTasks.map(([id,title,owner,verifier,offset,needs],index)=>{
+  const assigned=owner==='prehire'&&hireSubject(row)==='francesco'?'employee':owner;
+  const item={id,title,owner:assigned,verifier,needs:[...needs],due:hireDue(row.data.date,offset),status:'Da fare'};
+  if(isSeed&&index<4)item.status='Completata';
+  if(isSeed&&id==='policy'&&state.preferences.prehire?.includes(2))item.status='In verifica';
+  return item;
+ });
+ if(version==='Inserimento tecnico 2')tasks.push({id:'account',title:'Verifica accesso agli strumenti',owner:'it',
+  verifier:null,needs:['device'],due:hireDue(row.data.date,1),status:'Da fare'});
+ return {version,tasks,access:'Preboarding',regularFrom:row.data.date};
+}
+function hireSnapshot(row,state){
+ return row.data.journey || buildHireSnapshot(row,state);
+}
+function assignedHire(row,actor){
+ return actor==='prehire'?hireSubject(row)==='adele':actor==='employee'&&hireSubject(row)==='francesco';
+}
+function viewHire(row,actor){
+ if(actor==='hr')return true;
+ if(row.status==='Preparazione')return false;
+ return assignedHire(row,actor)||['tutor','it'].includes(actor);
+}
+function taskVisible(row,task,actor){
+ if(actor==='hr')return true;
+ return (actor==='it'||actor==='tutor'||assignedHire(row,actor))&&(task.owner===actor||task.verifier===actor);
+}
+function taskReady(snapshot,task){
+ return task.needs.every(id=>snapshot.tasks.some(item=>item.id===id&&item.status==='Completata'));
+}
+function taskCommand(row,snapshot,task,actor){
+ if(!viewHire(row,actor)||!taskVisible(row,task,actor)||!taskReady(snapshot,task)||['Completato','Interrotto'].includes(row.status))return '';
+ if(task.status==='Da fare'&&task.owner===actor)return 'Completa passo';
+ if(task.status==='In verifica'&&task.verifier===actor)return 'Verifica passo';
+ return '';
+}
+function hireChecklist(row,state=readSuite()){
+ if(!viewHire(row,role))return suiteNoAccess();
+ if(row.status==='Preparazione')return '<p>Assegna il modello per generare attività, responsabili e scadenze.</p>';
+ const snapshot=hireSnapshot(row,state);
+ const list=snapshot.tasks.filter(task=>taskVisible(row,task,role));
+ const showOverall=role==='hr'||assignedHire(row,role);
+ const count=showOverall?snapshot.tasks:list;
+ const done=count.filter(t=>t.status==='Completata').length;
+ return '<h3>'+ (showOverall?'Percorso di ingresso':'Attività assegnate')+'</h3>'+
+  '<p>Modello '+portalEscape(snapshot.version)+' · Ingresso '+portalDate(row.data.date)+
+  ' · Tutor '+portalEscape(portalPerson(row.data.tutor)?.name||'Da assegnare')+'</p>'+
+  portalProgress(done,count.length,showOverall?'Avanzamento del percorso':'Avanzamento delle tue attività')+
+  '<p>'+done+' di '+count.length+' completate'+(showOverall?' · Accesso '+portalEscape(snapshot.access):'')+'</p>'+
+  suiteList(list.map(task=>{
+   const action=taskCommand(row,snapshot,task,role);
+   return '<strong>'+portalEscape(task.title)+'</strong>'+portalBadge(task.status,task.status==='Completata'?'green':'')+
+    '<p>'+suiteRoles[task.owner]+' · Entro il '+portalDate(task.due)+(task.verifier?' · Verifica '+suiteRoles[task.verifier]:'')+
+    (!taskReady(snapshot,task)?' · In attesa dei prerequisiti':'')+'</p>'+
+    (task.id==='policy'?'<a class="outline" href="people/documenti/regolamento-esempio.pdf" target="_blank" rel="noopener">Apri regolamento</a>':'')+
+    (task.evidence?'<p>'+portalEscape(task.evidence)+'</p>':'')+
+    (action?specialButton(action,'hire-task',row.id+'|'+task.id+'|'+row.revision):'');
+  }));
+}
+const hireModule=suiteWorkflows.get('ingressi');
+Object.assign(hireModule,{
+ view:['hr','tutor','it','employee','prehire'],canSee:viewHire,mask:(row,actor)=>actor==='hr'?[]:['note','subject','template'],
+ extras:row=>hireChecklist(row),
+ steps:[
+  step('Preparazione','Preboarding','Assegna percorso',['hr'],{fields:[
+   choice('template','Modello',['Base 1','Inserimento tecnico 2']),
+   choice('subject','Destinatario nel portale',[['adele','Adele Costa · preassunta'],['francesco','Francesco Urilli · dipendente'],['external','Solo gestione interna']])],
+   apply(row,data,state){row.data.subject=data.subject;row.data.journey=buildHireSnapshot(row,state,data.template);}
+  }),
+  step('Preboarding','Ingresso','Conferma ingresso',['hr']),
+  step('Ingresso','In corso','Avvia inserimento',['hr']),
+  step('In corso','Completato','Concludi percorso',['hr'],{
+   allow:row=>hireSnapshot(row,readSuite()).tasks.every(item=>item.status==='Completata')
+  }),
+  ...['Preboarding','Ingresso','In corso','Completato'].map(status=>
+   step(status,status,'Autorizza accesso regolare',['hr'],{allow:row=>{
+    const snapshot=hireSnapshot(row,readSuite());return snapshot.access==='Preboarding'&&TimeVision.today>=snapshot.regularFrom;
+   },apply(row,fields,state){
+    const snapshot=row.data.journey||=buildHireSnapshot(row,state);
+    if(TimeVision.today<snapshot.regularFrom)throw Error('La decorrenza dell’accesso è futura.');
+    snapshot.access='Regolare';snapshot.grantedAt=demoNow();
+   }})
+  )
+ ]
+});
+suiteSpecial.get('preboarding').draw=function(id){
+ const state=readSuite();
+ const rows=ownRecords('ingressi',state).filter(row=>assignedHire(row,role)&&viewHire(row,role));
+ const row=id?rows.find(item=>item.id===id):rows.length===1?rows[0]:null;
+ if(row)return specialPanel(portalEscape(row.data.title),hireChecklist(row,state));
+ if(id)return suiteNoAccess();
+ return specialPanel('I tuoi percorsi',suiteList(rows.map(item=>recordLink('preboarding',item,item.data.title))));
+};
+suiteSpecialCommands.delete('prehire-task');
+suiteCommand('hire-task',key=>{
+ const [rowId,taskId,revision]=key.split('|'),state=readSuite();
+ const row=ownRecords('ingressi',state).find(item=>item.id===rowId);
+ if(!row||!viewHire(row,role))return;
+ const snapshot=hireSnapshot(row,state),task=snapshot.tasks.find(item=>item.id===taskId);
+ if(!task)return;
+ const action=taskCommand(row,snapshot,task,role),actor=role;
+ if(!action)return;
+ const fields=action==='Verifica passo'?[]:task.id==='device'?[field('evidence','Codice inventario')]:
+  task.id==='contact'?[field('evidence','Recapito per il primo giorno')]:[];
+ openSuiteDialog(task.title,fields.length?fields.map(item=>inputMarkup(item)).join(''):'<p>Conferma il completamento del passaggio selezionato.</p>',
+  action,form=>suiteCommit(latest=>{
+   const record=ownRecords('ingressi',latest).find(item=>item.id===rowId);
+   if(actor!==role||!record||record.revision!==Number(revision))throw Error('Il percorso è cambiato. Riapri il passo.');
+   const current=record.data.journey||=buildHireSnapshot(record,latest),item=current.tasks.find(t=>t.id===taskId);
+   if(!item||taskCommand(record,current,item,role)!==action)throw Error('Questo passo non è disponibile.');
+   const data=parseSuiteFields(form,fields);
+   if(data.evidence)item.evidence=data.evidence;
+   item.status=action==='Verifica passo'||!item.verifier?'Completata':'In verifica';
+   (item.history||=[]).push({action,actor,at:demoNow()});
+   record.revision++;addSuiteEvent(latest,'ingressi',record.id,action);
+   return {message:item.status==='In verifica'?'Passo inviato in verifica.':'Passo completato.'};
+  }));
+});
+
+const documentSigner={employee:'francesco',manager:'giulia',hr:'elena'};
+const signatureRoles=Object.keys(documentSigner);
+const signerOptions=signatureRoles.map(actor=>[documentSigner[actor],portalPerson(documentSigner[actor]).name]);
+const documentInfo=id=>portalDocuments.find(item=>item.id===id);
+const publishedVersions=(doc,state=readSuite())=>[{version:doc.version,date:doc.date,base:true},...(state.preferences.documentVersions?.[doc.id]||[])];
+const activeVersion=(doc,state=readSuite())=>publishedVersions(doc,state).at(-1);
+function receiptAt(doc,store=peopleStore,version=activeVersion(doc).version){
+ const known=store.documentReceipts?.[doc.id]?.find(item=>item.version===version&&item.person==='francesco');
+ return known?.at || (version===doc.version ? store.documents[doc.id] : null) || null;
+}
+function documentFile(doc,version,download=false){
+ const label=download?'Scarica PDF':'Apri PDF';
+ if(version.base)return '<a class="outline" href="people/documenti/'+portalEscape(doc.file)+'" '+
+  (download?'download':'target="_blank" rel="noopener"')+'>'+label+'</a>';
+ return '<button type="button" class="outline" data-version-file="'+portalEscape(doc.id)+'" data-version="'+portalEscape(version.version)+
+  '" data-download="'+(download?'true':'false')+'">'+label+'</button>';
+}
+function signerQueue(row){
+ if(Array.isArray(row.data.signatures))return row.data.signatures;
+ return [row.data.signer||'francesco',row.data.second].filter(Boolean).map(person=>({person,status:'In attesa'}));
+}
+function envelopeVisible(row,actor){
+ return actor==='hr'||(row.status!=='Da inviare'&&signerQueue(row).some(item=>item.person===documentSigner[actor]));
+}
+function currentSigner(row,actor){
+ return row.status==='In attesa'&&row.data.due>=TimeVision.today&&signerQueue(row).find(item=>item.status!=='Confermata')?.person===documentSigner[actor];
+}
+const envelopes=suiteWorkflows.get('firme');
+const envelopeDoc=row=>documentInfo(row.data.documentId)||portalDocuments.find(doc=>doc.title===row.data.title);
+const signatureDocChoices=()=>portalDocuments.filter(doc=>doc.tab!=='cedolini').map(doc=>[doc.title,doc.title+' · v'+activeVersion(doc).version]);
+Object.assign(envelopes,{
+ title:'Documenti e richieste di firma',item:'richiesta di firma',view:signatureRoles,canSee:envelopeVisible,
+ description:'Pubblicazioni, firmatari e ordine delle conferme sui documenti di prova.',
+ fields:[choice('title','Documento',signatureDocChoices),field('due','Scadenza','date'),choice('signer','Primo firmatario',signerOptions),
+  choice('second','Secondo firmatario',signerOptions,{optional:true})],
+ display:['title','due','signer'],
+ beforeCreate(data,state){
+  if(data.second&&data.second===data.signer)throw Error('Scegli due firmatari diversi.');
+  if(data.due<TimeVision.today)throw Error('La scadenza deve essere odierna o futura.');
+  const doc=portalDocuments.find(item=>item.title===data.title);
+  if(!doc||doc.tab==='cedolini')throw Error('Documento non disponibile.');
+  data.documentId=doc.id;data.version=activeVersion(doc,state).version;
+ },
+ editableStages:['Da inviare'],
+ steps:[
+  step('Da inviare','In attesa','Avvia sequenza',['hr'],{apply(row,values,state){
+   const doc=envelopeDoc(row);
+   if(!doc||row.data.version!==activeVersion(doc,state).version)throw Error('Il documento è cambiato. Aggiorna la bozza con la versione pubblicata.');
+   if(row.data.due<TimeVision.today)throw Error('La scadenza è trascorsa.');
+   row.data.signatures=signerQueue(row);row.data.sentAt=demoNow();
+  }}),
+  step('In attesa','In attesa','Conferma firma simulata',signatureRoles,{allow:currentSigner,apply(row){
+   const seq=row.data.signatures||=signerQueue(row),item=seq.find(s=>s.status!=='Confermata');
+   item.status='Confermata';item.at=demoNow();
+   return seq.every(s=>s.status==='Confermata')?'Sequenza confermata in simulazione':'In attesa';
+  }}),
+  step('In attesa','Rifiutata','Rifiuta richiesta',signatureRoles,{allow:currentSigner,fields:[decisionReason],apply(row,data){
+   const seq=row.data.signatures||=signerQueue(row),item=seq.find(s=>s.status!=='Confermata');
+   item.status='Rifiutata';item.at=demoNow();row.data.reason=data.reason;
+  }}),
+  step('In attesa','In attesa','Registra errore di verifica',['hr'],{fields:[decisionReason],apply(row,data){
+   (row.data.failures||=[]).push({at:demoNow(),reason:data.reason});
+  }}),
+  step('In attesa','Scaduta','Chiudi richiesta scaduta',['hr'],{allow:row=>row.data.due<TimeVision.today})
+ ],
+ extras(row){
+  const doc=envelopeDoc(row),version=doc&&publishedVersions(doc).find(v=>v.version===row.data.version);
+  return '<h3>Ordine dei firmatari</h3>'+suiteList(signerQueue(row).map((item,index)=>
+   '<strong>'+(index+1)+'. '+portalEscape(portalPerson(item.person)?.name||item.person)+'</strong>'+portalBadge(item.status)+
+   (item.at?'<small>'+portalLabelDate(item.at)+'</small>':'')))+
+   '<p>Versione '+portalEscape(row.data.version||'non indicata')+' · Conferme simulate nel portale</p>'+
+   (version?documentFile(doc,version):'')+
+   (row.data.reason?'<p>Motivo del rifiuto · '+portalEscape(row.data.reason)+'</p>':'')+
+   (row.data.failures?.length?'<p>Ultimo errore · '+portalEscape(row.data.failures.at(-1).reason)+'</p>':'');
+ },
+ summary:()=>role==='hr'?specialPanel('Versioni pubblicate',suiteList(portalDocuments.map(doc=>{
+  const version=activeVersion(doc);
+  return '<strong>'+portalEscape(doc.title)+'</strong><span>v'+portalEscape(version.version)+'</span>'+
+   specialButton('Pubblica versione','publish-version',doc.id);
+ }))):''
+});
+suiteCommand('publish-version',id=>{
+ const doc=documentInfo(id);
+ if(!doc||role!=='hr')return;
+ const previous=activeVersion(doc).version;
+ openSuiteDialog('Nuova versione · '+doc.title,
+  '<p>Versione attuale '+portalEscape(previous)+'</p>'+inputMarkup(field('version','Numero o codice versione'))+
+  '<label>Documento PDF fino a 1 MB<input type="file" name="file" accept="application/pdf,.pdf" required></label>',
+  'Pubblica versione',async form=>{
+   const file=form.get('file'),version=String(form.get('version')||'').trim();
+   if(!version||version.length>60)throw Error('Indica un codice versione da 1 a 60 caratteri.');
+   if(!file||!file.size||file.size>1024*1024||await file.slice(0,5).text()!=='%PDF-')throw Error('Seleziona un PDF valido entro 1 MB.');
+   const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);
+    reader.onerror=()=>reject(Error('Impossibile leggere il file.'));reader.readAsDataURL(file);});
+   return suiteCommit(state=>{
+    if(role!=='hr'||activeVersion(doc,state).version!==previous)throw Error('La versione pubblicata o il contesto è cambiato.');
+    if(publishedVersions(doc,state).some(v=>v.version===version))throw Error('Il codice versione è già presente.');
+    const versions=state.preferences.documentVersions||={};
+    (versions[doc.id]||=[]).push({version,date:TimeVision.today,publishedAt:demoNow(),name:file.name,data});
+    addSuiteEvent(state,'firme',doc.id,'Pubblicazione versione '+version);
+    return {message:'Versione pubblicata per i destinatari del documento.'};
+   });
+  });
+});
+document.addEventListener('click',event=>{
+ const control=event.target.closest('[data-version-file]');
+ if(!control)return;
+ const doc=documentInfo(control.dataset.versionFile);
+ if(!doc)return;
+ const state=readSuite(),version=publishedVersions(doc,state).find(v=>v.version===control.dataset.version);
+ const authorized=role==='hr'||role==='employee'||ownRecords('firme',state).some(row=>
+  envelopeDoc(row)?.id===doc.id&&row.data.version===version?.version&&envelopeVisible(row,role));
+ if(!authorized||!version?.data)return;
+ const binary=atob(version.data.slice(version.data.indexOf(',')+1));
+ const bytes=Uint8Array.from(binary,character=>character.charCodeAt(0));
+ const object=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+ const link=document.createElement('a');link.href=object;
+ if(control.dataset.download==='true')link.download=version.name||'documento.pdf';
+ else{link.target='_blank';link.rel='noopener';}
+ link.click();setTimeout(()=>URL.revokeObjectURL(object),60000);
+});
+function documentEnvelopes(doc){
+ const rows=ownRecords('firme').filter(row=>envelopeDoc(row)?.id===doc.id&&envelopeVisible(row,role));
+ return rows.length?specialPanel('Richieste di firma',suiteList(rows.map(row=>
+  recordLink('firme',row,'Versione '+row.data.version+' · '+row.status)))):'';
+}
+function employeeHireLinks(){
+ const rows=ownRecords('ingressi').filter(row=>assignedHire(row,'employee')&&viewHire(row,'employee'));
+ return rows.length?specialPanel('Percorsi assegnati da HR',suiteList(rows.map(row=>recordLink('ingressi',row,row.data.title+' · '+row.status)))):'';
+}
+
+// suite/crescita
+// I progressi della prima edizione riutilizzano le lezioni salvate dalla versione precedente.
+const growthQuizzes = {
+ 'bc-foundations': {
+  question:'Quali elementi servono per verificare un caso di test funzionale?',
+  answers:['Dati, prerequisiti ed esito atteso','Solo il nome del progetto','Solo il giorno del rilascio'], correct:0
+ },
+ security:{
+  question:'Come condividi un documento aziendale con un collega?',
+  answers:['Con un link pubblico','Attraverso un canale autorizzato','Inviandolo a un account personale'],correct:1
+ }
+};
+function learningEditions(state,course){
+ return state.preferences.learning?.francesco?.[course.id] || [{
+  id:'prima',version:'1',lessons:course.lessons.map(([id])=>id).filter(id=>peopleStore.lessons?.[course.id]?.includes(id)),
+  due:course.due,attempts:[],certificate:null
+ }];
+}
+function editableEditions(state,course){
+ const personal=(state.preferences.learning||={}).francesco||={};
+ return personal[course.id]||=structuredClone(learningEditions(state,course));
+}
+function learningState(edition){
+ if(!edition.certificate)return 'In corso';
+ return edition.certificate.expires<TimeVision.today?'Scaduto':'Valido';
+}
+function completeLearningLesson(edition,course,id){
+ if(edition.certificate||!course.lessons.some(([key])=>key===id))throw Error('Questa lezione non può essere aggiornata.');
+ if(!edition.lessons.includes(id))edition.lessons.push(id);
+}
+function gradeLearningQuiz(edition,course,answer){
+ const quiz=growthQuizzes[course.id];
+ if(edition.certificate)throw Error('Questa edizione è già certificata.');
+ if(!course.lessons.every(([id])=>edition.lessons.includes(id)))throw Error('Completa prima tutte le lezioni.');
+ if(!Number.isInteger(answer)||answer<0||answer>=quiz.answers.length)throw Error('Seleziona una risposta.');
+ const passed=answer===quiz.correct,day=TimeVision.today;
+ edition.attempts.push({date:day,answer,passed});
+ if(passed){
+  const expiry=new Date(day+'T12:00:00Z');
+  expiry.setUTCDate(expiry.getUTCDate()+365);
+  edition.certificate={id:suiteId(),title:course.title,person:portalPerson('francesco').name,version:edition.version,issued:day,expires:expiry.toISOString().slice(0,10)};
+ }
+ return passed;
+}
+function learningControl(action,label,course,edition,lesson=''){
+ return '<button type="button" class="outline" data-learning="'+action+'" data-course="'+portalEscape(course.id)+'" data-edition="'+portalEscape(edition.id)+'" data-lesson="'+portalEscape(lesson)+'">'+portalEscape(label)+'</button>';
+}
+function courseCertificate(course,edition){
+ const cert=edition.certificate;
+ return specialPanel(portalEscape(cert.title),'<dl class="portal-fields"><div><dt>Persona</dt><dd>'+portalEscape(cert.person)+'</dd></div><div><dt>Rilasciato</dt><dd>'+portalDate(cert.issued)+'</dd></div><div><dt>Validità fino al</dt><dd>'+portalDate(cert.expires)+'</dd></div><div><dt>Edizione</dt><dd>'+portalEscape(cert.version)+'</dd></div><div><dt>Riferimento attestato</dt><dd>'+portalEscape(cert.id)+'</dd></div></dl>',portalBadge(learningState(edition),learningState(edition)==='Valido'?'green':'amber'));
+}
+function personalCertificates(){
+ const state=readSuite(),certificates=portalCourses.flatMap(course=>learningEditions(state,course).filter(edition=>edition.certificate).map(edition=>courseCertificate(course,edition)));
+ return certificates.join('')||specialPanel('Certificazioni',portalEmpty('Gli attestati vengono registrati al superamento del quiz finale.'));
+}
+function learningCourses(id){
+ const state=readSuite(),course=portalCourses.find(item=>item.id===id);
+ if(id&&!course)return portalEmpty('Corso non disponibile.');
+ if(!course)return specialPanel('La mia formazione',portalRows(portalCourses.map(item=>{
+  const edition=learningEditions(state,item).at(-1);
+  return actionRow('book','',item.title,edition.lessons.length+' di '+item.lessons.length+' lezioni · Scadenza '+portalDate(edition.due),
+   portalBadge(edition.certificate?learningState(edition):'Assegnato'),'crescita/formazione/'+item.id);
+ })),suiteLink('richieste-formazione','Richiedi formazione'));
+ const editions=learningEditions(state,course),edition=editions.at(-1),allDone=course.lessons.every(([id])=>edition.lessons.includes(id));
+ const lessons=course.lessons.map(([key,title,text])=>{
+  const done=edition.lessons.includes(key);
+  return '<details><summary>'+portalEscape(title)+' '+portalBadge(done?'Completata':'Da completare',done?'green':'')+'</summary><div class="portal-lesson"><p>'+portalEscape(text)+'</p>'+
+   (done?'':learningControl('lesson','Completa modulo',course,edition,key))+'</div></details>';
+ }).join('');
+ let quizBody='';
+ if(edition.certificate)quizBody=courseCertificate(course,edition);
+ else quizBody=specialPanel('Quiz finale','<p>Una domanda. Una risposta corretta rilascia un attestato valido 365 giorni.</p>'+
+  (edition.attempts.length?'<p>Ultimo tentativo del '+portalDate(edition.attempts.at(-1).date)+' · Da ripetere</p>':'')+
+  (allDone?learningControl('quiz',edition.attempts.length?'Riprova quiz':'Inizia quiz',course,edition):'<p>Completa le lezioni per accedere al quiz.</p>'));
+ const renewal=learningState(edition)==='Scaduto'?specialPanel('Rinnovo',learningControl('renew','Richiedi rinnovo',course,edition)):'';
+ return portalBack('crescita/formazione','Torna alla formazione')+specialPanel(course.title,'<p>Scadenza '+portalDate(edition.due)+'</p>'+
+  portalProgress(edition.lessons.length,course.lessons.length,'Moduli completati')+'<div class="portal-org">'+lessons+'</div>',portalBadge(edition.lessons.length+' di '+course.lessons.length+' moduli'))+quizBody+renewal+
+  (editions.length>1?specialPanel('Edizioni precedenti',suiteList(editions.slice(0,-1).filter(item=>item.certificate).map(item=>'Attestato del '+portalDate(item.certificate.issued)+' · '+learningState(item)))):'');
+}
+function withLearningEdition(course,editionId,mutation){
+ return suiteCommit(state=>{
+  if(role!=='employee')throw Error('Operazione disponibile nella tua area personale.');
+  const editions=editableEditions(state,course),edition=editions.at(-1);
+  if(!edition||edition.id!==editionId)throw Error('L’iscrizione è cambiata. Riapri il corso.');
+  return mutation(edition,editions,state);
+ });
+}
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-learning]');
+ if(!button||role!=='employee'||page!=='crescita'||section!=='formazione')return;
+ const {course:id,edition,lesson,learning:action}=button.dataset;
+ const course=portalCourses.find(item=>item.id===id);
+ if(!course||id!==detail)return;
+ if(action==='quiz'){
+  const quiz=growthQuizzes[id];
+  const fields='<fieldset><legend>'+portalEscape(quiz.question)+'</legend>'+quiz.answers.map((answer,i)=>'<label><input type="radio" name="answer" required value="'+i+'"> '+portalEscape(answer)+'</label>').join('')+'</fieldset>';
+  openSuiteDialog('Quiz finale',fields,'Verifica risposta',form=>withLearningEdition(course,edition,current=>{
+   if(!form.has('answer'))throw Error('Seleziona una risposta.');
+   const passed=gradeLearningQuiz(current,course,Number(form.get('answer')));
+   return {message:passed?'Quiz superato. Attestato disponibile.':'Risposta errata. Rivedi le lezioni e riprova.'};
+  }));
+ }else if(action==='lesson'){
+  withLearningEdition(course,edition,current=>completeLearningLesson(current,course,lesson))
+   .then(()=>{render();peopleAnnounce('Modulo completato.');}).catch(error=>peopleAnnounce(error.message));
+ }else if(action==='renew'){
+  openSuiteDialog('Richiedi rinnovo','<p>Il rinnovo sarà sottoposto al responsabile e a HR per l’assegnazione del posto.</p>','Invia richiesta',()=>withLearningEdition(course,edition,(current,editions,state)=>{
+   if(learningState(current)!=='Scaduto')throw Error('Questo attestato non è scaduto.');
+   if(ownRecords('richieste-formazione',state).some(row=>row.data.renewal===current.certificate.id&&row.status!=='Respinta'))throw Error('Esiste già una richiesta di rinnovo per questo attestato.');
+   const row={id:suiteId(),owner:'employee',status:'In approvazione',revision:0,history:[],
+    data:{title:course.title,date:TimeVision.today,fee:0,motivation:'Rinnovo certificazione',renewal:current.certificate.id}};
+   recordEvent(row,'Rinnovo richiesto');appendRecord(state,'richieste-formazione',row);
+   return {href:'#moduli/richieste-formazione/'+row.id,message:'Rinnovo inviato.'};
+  }));
+ }
+});
+const growthRequests=suiteWorkflows.get('richieste-formazione');
+const assignTraining=growthRequests.steps.find(item=>item.to==='Assegnata');
+const checkTrainingSeat=assignTraining.apply;
+assignTraining.apply=function(row,data,state){
+ checkTrainingSeat(row,data,state);
+ const course=portalCourses.find(item=>item.title===row.data.title);
+ if(!course)throw Error('Il corso non appartiene al catalogo.');
+ const editions=editableEditions(state,course),prior=editions.at(-1);
+ if(row.data.renewal&&row.data.renewal!==prior.certificate?.id)throw Error('Questa richiesta riguarda un’edizione precedente.');
+ if(learningState(prior)==='Scaduto'){
+  editions.push({id:row.id,version:'1',lessons:[],due:row.data.date,attempts:[],certificate:null});
+ }
+ row.data.edition=editions.at(-1).id;
+};
+growthRequests.extras=row=>{
+ const course=portalCourses.find(item=>item.title===row.data.title);
+ return role==='employee'&&course&&row.status==='Assegnata'?'<a class="text-link" href="#crescita/formazione/'+course.id+'">Apri il corso assegnato</a>':'';
+};
+function courseHasCertificate(course){
+ return learningEditions(readSuite(),course).some(item=>Boolean(item.certificate));
+}
+const firstExpectations=[
+ {job:'Consulente Business Central',skill:'Processi ERP',level:3,description:'Descrivere i cicli acquisti e vendite, comprese le eccezioni.'},
+ {job:'Consulente Business Central',skill:'Business Central',level:3,description:'Configurare e verificare i flussi concordati.'}
+];
+function expectationsAt(person,day,state){
+ const records=ownRecords('catalogo-competenze',state).filter(row=>row.status==='Pubblicata'&&row.data.job===person.job&&row.data.date<=day)
+  .sort((a,b)=>a.data.date.localeCompare(b.data.date));
+ const active=new Map(firstExpectations.filter(item=>item.job===person.job).map(item=>[item.skill,{...item,date:'2026-09-01'}]).filter(([,item])=>item.date<=day));
+ for(const row of records)active.set(row.data.title,{job:row.data.job,skill:row.data.title,level:row.data.level,date:row.data.date,description:row.data.description});
+ return [...active.values()];
+}
+defineFlow('catalogo-competenze','18','Catalogo delle competenze',{
+ view:['hr','manager'],create:['hr'],item:'aspettativa',display:['title','job','level','date'],
+ description:'Definisci il livello atteso per ruolo e decorrenza sulla scala da 1 a 5.',
+ fields:[field('title','Competenza'),choice('job','Ruolo professionale',()=>[...new Set(portalPeople.map(item=>item.job))]),field('level','Livello atteso','number',{min:1,max:5,integer:true}),effectiveDate,field('description','Comportamento atteso','textarea')],
+ beforeCreate(data,state){if(ownRecords('catalogo-competenze',state).some(row=>row.data.job===data.job&&row.data.title===data.title&&row.data.date===data.date))throw Error('Esiste già una versione per ruolo e decorrenza.');},
+ steps:[step('Bozza','Pubblicata','Pubblica aspettativa',['hr'])]
+});
+const growthEvidence=suiteWorkflows.get('evidenze');
+growthEvidence.fields[0]=choice('title','Competenza',()=>[...new Set([...portalPerson('francesco').skills,...expectationsAt(portalPerson('francesco'),TimeVision.today,readSuite()).map(item=>item.skill)])]);
+const verifyEvidence=growthEvidence.steps.find(item=>item.to==='Verificata');
+verifyEvidence.fields=[field('score','Livello osservato (scala 1–5)','number',{min:1,max:5,integer:true}),field('assessment','Valutazione','textarea')];
+verifyEvidence.apply=(row,values,state)=>{
+ const person=portalPerson(row.data.person||'francesco');
+ const expectation=expectationsAt(person,TimeVision.today,state).find(item=>item.skill===row.data.title);
+ row.data.assessmentSnapshot={job:person.job,scale:'1–5',expected:expectation?.level??null,effective:expectation?.date??null,reviewed:TimeVision.today,reviewer:role};
+ Object.assign(row.data,values);
+};
+function skillOverview(person,state){
+ const available=expectationsAt(person,TimeVision.today,state);
+ const rows=ownRecords('evidenze',state).filter(row=>(row.data.person||'francesco')===person.id);
+ const rowsFor=skill=>rows.filter(row=>row.data.title===skill);
+ const active=available.length?suiteTable('Livelli di competenza',['Competenza','Atteso','Ultima valutazione','Comportamento atteso'],available.map(item=>{
+  const recent=rowsFor(item.skill).filter(row=>row.status==='Verificata'&&row.data.score!=null).sort((a,b)=>b.data.assessmentSnapshot.reviewed.localeCompare(a.data.assessmentSnapshot.reviewed))[0];
+  return [portalEscape(item.skill),item.level+' / 5',recent?recent.data.score+' / 5':'Da valutare',portalEscape(item.description)];
+ })):portalEmpty('Aspettative di ruolo non configurate per '+person.job+'.');
+ const history=suiteList(rows.map(row=>{
+  const data=row.data,snapshot=data.assessmentSnapshot;
+  const measure=snapshot?' · '+snapshot.job+' · Scala '+snapshot.scale+' · Osservato '+data.score+' · Atteso '+(snapshot.expected??'non configurato'):'';
+  return recordLink('evidenze',row,data.title)+'<span>'+portalEscape(portalDate(data.date)+' · '+row.status+measure)+'</span><p>'+portalEscape(data.assessment||data.evidence||'')+'</p>';
+ }));
+ return specialPanel('Competenze di '+portalEscape(person.name),active)+specialPanel('Evidenze e valutazioni',history,role==='employee'?suiteLink('evidenze','Proponi evidenza'):'');
+}
+defineScreen('matrice-competenze','18','Matrice competenze',['manager','hr'],id=>{
+ const state=readSuite(),allowed=portalPeople.filter(person=>role==='hr'||person.manager==='giulia');
+ if(id){
+  const person=allowed.find(item=>item.id===id);
+  return person?portalBack('moduli/matrice-competenze','Torna alla matrice')+skillOverview(person,state):suiteNoAccess();
+ }
+ return specialPanel('Persone e livelli attesi',suiteTable('Matrice competenze',['Persona','Ruolo','Competenze attese','Evidenze verificate'],allowed.map(person=>{
+  const expectations=expectationsAt(person,TimeVision.today,state),verified=ownRecords('evidenze',state).filter(row=>(row.data.person||'francesco')===person.id&&row.status==='Verificata');
+  return ['<a class="portal-inline-link" href="#moduli/matrice-competenze/'+person.id+'">'+portalEscape(person.name)+'</a>',portalEscape(person.job),expectations.length||'Da configurare',verified.length];
+ })),suiteLink('catalogo-competenze','Catalogo competenze'));
+});
+defineScreen('attestati','19','Registro delle certificazioni',peopleRoles,()=>{
+ const state=readSuite(),person=portalPerson('francesco');
+ if(role==='employee')return personalCertificates();
+ const records=portalCourses.flatMap(course=>learningEditions(state,course).filter(item=>item.certificate).map(item=>[
+  portalEscape(person.name),portalEscape(item.certificate.title),portalDate(item.certificate.issued),portalDate(item.certificate.expires),learningState(item)
+ ]));
+ return specialPanel('Attestati rilasciati',suiteTable('Registro attestati',['Persona','Corso','Rilascio','Scadenza','Stato'],records),suiteLink('richieste-formazione','Iscrizioni e rinnovi'));
+});
+peoplePages.crescita=(section,id)=>{
+ const tabs=[['formazione','Formazione'],['certificazioni','Certificazioni'],['obiettivi','Obiettivi'],['competenze','Competenze'],['incontri','Incontri 1:1']];
+ const views={formazione:learningCourses,certificazioni:personalCertificates,obiettivi:goals,competenze:()=>skillOverview(portalPerson('francesco'),readSuite()),incontri:meetings};
+ const active=Object.hasOwn(views,section)?section:'formazione';
+ return peopleWorkspace('Crescita e obiettivi','Formazione, competenze e sviluppo professionale.',portalTabs('crescita',tabs,active),views[active](id));
+};
+
+// suite/ui
+const areaAlternatives={
+ '02':[['dati-personali','Dati personali'],['rapporto','Rapporto di lavoro'],['rettifiche','Rettifiche']],
+ '03':[['struttura','Assegnazioni organizzative'],['posizioni','Catalogo posizioni']],
+ '04':[['deleghe','Deleghe operative']],
+ '05':[['rettifiche-presenza','Rettifiche presenza']],
+ '06':[['cambi-turno','Cambi turno']],
+ '08':[['calendario-team','Disponibilità team'],['variazioni-assenze','Variazioni assenze'],['saldi','Saldi e movimenti']],
+ '10':[['assegnazioni','Assegnazioni commessa']],
+ '11':[['revisioni-spese','Revisione e rimborsi']],
+ '12':[['transazioni','Transazioni']],
+ '13':[['preboarding','Preboarding']],
+ '16':[['firme','Richieste di firma']],
+ '17':[['esecuzioni','Esecuzioni workflow']],
+ '18':[['matrice-competenze','Matrice competenze'],['catalogo-competenze','Catalogo competenze'],['evidenze','Evidenze competenze']],
+ '19':[['attestati','Registro certificazioni'],['richieste-formazione','Richieste formazione']],
+ '21':[['obiettivi-team','Obiettivi di team']],
+ '22':[['feedback','Feedback']],
+ '24':[['bacheca','Bacheca aziendale']],
+ '27':[['inventario','Inventario IT']],
+ '30':[['articoli','Procedure pubblicate'],['redazione','Redazione']],
+ '38':[['audit','Registro modifiche']],
+ '42':[['escalation','Escalation fornitore']],
+ '46':[['cicli-retributivi','Cicli retributivi']],
+ '47':[['migrazione-campi','Migrazione dei campi']]
+};
+const relatedPageAreas={
+ profilo:['02'],presenze:['05','06'],assenze:['08','09'],commesse:['10'],spese:['11','12'],
+ approvazioni:['04'],persone:['03','13','24','25'],documenti:['16','31'],crescita:['18','19','20','21','22','23'],
+ servizi:['26','27','28','29','30','45'],statistiche:['36']
+};
+function canOpenBase(target,sub='',actor=role){
+ if(target==='home'||target==='moduli')return true;
+ if(actor==='prehire'||actor==='casekeeper')return false;
+ if(target==='documenti'||target==='statistiche'||target==='profilo'||target==='impostazioni')return actor==='employee';
+ if(target==='approvazioni')return actor==='manager';
+ if(target==='servizi'){
+  if(sub==='ticket'||!sub)return ['employee','manager','it'].includes(actor);
+  if(sub==='spazi')return ['employee','facilities'].includes(actor);
+  if(sub==='dotazioni')return actor==='employee';
+  return staff.includes(actor);
+ }
+ if(target==='persone'){
+  if(sub==='onboarding'||sub==='community')return actor==='employee';
+  return staff.includes(actor);
+ }
+ if(target==='supporto')return staff.includes(actor);
+ return actor==='employee';
+}
+const findSuiteModule=id=>suiteWorkflows.get(id)||suiteSpecial.get(id);
+function canOpenSuiteHref(href){
+ const [base,slug='']=href.slice(1).split('/');
+ return base==='moduli'&&slug?canViewModule(findSuiteModule(slug)):canOpenBase(base,slug);
+}
+function activeAreaLinks(areaId){
+ return (areaAlternatives[areaId]||[]).filter(([id])=>canViewModule(findSuiteModule(id)));
+}
+function resolveSuiteArea(area){
+ if(area.slug==='community'&&role!=='employee'&&canViewModule(suiteWorkflows.get('bacheca')))return {...area,href:'#moduli/bacheca'};
+ if(area.slug==='assistenza'&&role==='it')return {...area,href:'#servizi/ticket'};
+ if(area.slug==='ingressi'&&role==='employee')return {...area,href:'#persone/onboarding'};
+ if(area.slug==='paghe'&&role==='employee')return {...area,href:'#documenti/cedolini'};
+ if(area.slug==='procedure')return {...area,href:'#moduli/articoli'};
+ if(canOpenSuiteHref(area.href))return area;
+ const alternative=activeAreaLinks(area.id)[0];
+ return alternative?{...area,href:'#moduli/'+alternative[0]}:null;
+}
+function relatedLinks(areaIds,skip){
+ const selected=suiteAreas.filter(area=>areaIds.includes(area.id));
+ const links=new Map();
+ for(const area of selected){
+  const resolved=resolveSuiteArea(area);
+  if(resolved&&resolved.href!==skip)links.set(resolved.href,resolved.title);
+  for(const [id,title] of activeAreaLinks(area.id)){
+   const url='#moduli/'+id;
+   if(url!==skip)links.set(url,title);
+  }
+ }
+ return [...links].map(([url,label])=>`<a class="outline" href="${url}">${portalEscape(label)}</a>`).join('');
+}
+function suitePageLinks(active,sub){
+ const areas=relatedPageAreas[active];
+ if(!areas)return '';
+ if(active==='persone'&&sub==='onboarding')return '';
+ const direct='#'+active+(sub?'/'+sub:'');
+ const links=relatedLinks(areas,direct);
+ return links?`<nav class="suite-shortcuts" aria-label="Funzioni collegate">${links}</nav>`:'';
+}
+function suiteCatalog(){
+ const areas=suiteAreas.map(resolveSuiteArea).filter(Boolean);
+ const priority={hr:['hr','crescita'],recruiter:['hr'],finance:['finance','analisi'],procurement:['finance'],it:['it','admin'],
+  admin:['admin'],director:['analisi','finance'],facilities:['azienda','lavoro'],project:['lavoro','finance'],tutor:['hr'],
+  manager:['lavoro','personale'],casekeeper:['riservato'],prehire:['hr']}[role]||[];
+ const groups=[...new Set([...priority,...Object.keys(suiteGroups)])];
+ return `${heading('Cerca funzioni','Funzioni disponibili per la vista '+suiteRoles[role]+'.')}
+ <div class="suite-searchbar"><label>Cerca un modulo <input id="suite-area-search" type="search" placeholder="Per esempio onboarding"></label></div>
+ <div class="suite-catalog">${groups.map(key=>{
+  const title=suiteGroups[key],entries=areas.filter(item=>item.group===key);
+  return entries.length?`<section class="panel suite-area-group"><h2>${title}</h2><div class="suite-areas">${catalogCards(entries)}</div></section>`:'';
+ }).join('')}</div><p class="portal-empty" id="suite-catalog-empty" hidden>Nessun modulo corrisponde alla ricerca.</p>`;
+}
+document.addEventListener('input',event=>{
+ if(event.target.id==='suite-area-search'){
+  const words=terms(event.target.value);
+  let shown=0;
+  for(const group of document.querySelectorAll('.suite-area-group')){
+   let count=0;
+   for(const link of group.querySelectorAll('.suite-area')){
+    const value=terms(link.dataset.suiteMatch).join(' ');
+    link.hidden=!words.every(word=>value.includes(word));
+    if(!link.hidden)count++;
+   }
+   group.hidden=count===0;shown+=count;
+  }
+  document.querySelector('#suite-catalog-empty').hidden=shown>0;
+ }
+ if(event.target.id==='suite-list-search')filterWorkflowList();
+});
+document.addEventListener('change',event=>{if(event.target.id==='suite-list-status')filterWorkflowList();});
+const moduleFilters=new Map();
+function filterWorkflowList(){
+ const saved={text:document.querySelector('#suite-list-search').value,status:document.querySelector('#suite-list-status').value};
+ moduleFilters.set(role+'/'+section,saved);
+ const query=terms(document.querySelector('#suite-list-search').value);
+ const status=document.querySelector('#suite-list-status').value;
+ let n=0;
+ for(const row of document.querySelectorAll('[data-suite-row]')){
+  const match=terms(row.dataset.suiteRow).join(' ');
+  row.hidden=!(query.every(word=>match.includes(word))&&(!status||row.dataset.suiteStatus===status));
+  if(!row.hidden)n++;
+ }
+ document.querySelector('#suite-list-empty').hidden=n>0;
+}
+function flowTitle(module,row){
+ return module.describe?.(row)||row.data.title||row.data.name||module.item;
+}
+const flowStatusClass=status=>/chiusa|approvat|completat|pubblicat|consolidat|attiv|confermat|riconciliat/i.test(status)?'green':/in attesa|verifica|richiest|errore|respint|rifiutat/i.test(status)?'amber':'';
+const flowBadge=status=>portalBadge(status,flowStatusClass(status));
+function flowFields(module){
+ const source=[...module.fields,...module.steps.flatMap(step=>step.fields||[])];
+ const unique=new Map();
+ for(const item of source)if(!unique.has(item.id))unique.set(item.id,item);
+ return [...unique.values()];
+}
+function flowDetail(module,row){
+ if(!row)return suiteNoAccess();
+ const concealed=new Set(module.mask?.(row,role)||[]);
+ const values=flowFields(module).filter(item=>row.data[item.id]!==undefined&&!concealed.has(item.id));
+ const edit=canEditFlow(module,row)?suiteButton('Modifica bozza',`data-suite-edit data-suite-id="${portalEscape(row.id)}"`):'';
+ const actions=edit+module.steps.map((transition,index)=>canAct(module,row,transition)?
+  suiteButton(transition.label,`data-suite-transition="${index}" data-suite-id="${portalEscape(row.id)}"`,index===0?'primary':'outline'):'').join('');
+ return `<div class="suite-detail-grid">${specialPanel(portalEscape(flowTitle(module,row)),`
+ <dl class="suite-record-fields">${values.map(item=>`<div><dt>${portalEscape(item.label)}</dt><dd>${portalEscape(formatValue(row.data[item.id],item))}</dd></div>`).join('')}</dl>
+ ${module.extras?.(row)||''}${actions?`<div class="portal-actions suite-row-actions">${actions}</div>`:''}`,flowBadge(row.status))}
+ ${specialPanel('Cronologia',suiteList(row.history.map(event=>`<strong>${portalEscape(event.text)}</strong><small>${portalEscape(suiteRoles[event.actor]||event.actor)} · ${portalLabelDate(event.at)}</small>`)))}</div>`;
+}
+function flowList(module,records){
+ const saved=moduleFilters.get(role+'/'+module.id)||{text:'',status:''};
+ const searchable=row=>[flowTitle(module,row),...(module.display||[]).map(id=>{
+  const field=flowFields(module).find(item=>item.id===id);
+  return field?formatValue(row.data[id],field):'';
+ })].join(' ');
+ const visible=row=>(!saved.status||saved.status===row.status)&&terms(saved.text).every(term=>terms(searchable(row)).join(' ').includes(term));
+ const status=[...new Set(records.map(row=>row.status))];
+ const create=module.create.includes(role)?suiteButton('Crea '+module.item,`data-suite-create="${module.id}"`,'primary'):'';
+ const showCard=row=>`<article ${visible(row)?'':'hidden'} data-suite-row="${portalEscape(searchable(row))}" data-suite-status="${portalEscape(row.status)}">${recordLink(module.id,row,flowTitle(module,row))}<small>${portalEscape((module.display||[]).filter(name=>name!=='title').map(name=>{const item=flowFields(module).find(field=>field.id===name);return item?formatValue(row.data[name],item):'—';}).join(' · '))}</small></article>`;
+ const headers=(module.display||[]).filter(name=>name!=='title');
+ const fieldList=headers.map(name=>flowFields(module).find(item=>item.id===name)||{id:name,label:name});
+ const tools=records.length?`<div class="portal-filters suite-list-filters"><label>Cerca<input id="suite-list-search" type="search" placeholder="Cerca nei risultati" value="${portalEscape(saved.text)}"></label><label>Stato<select id="suite-list-status"><option value="">Tutti</option>${status.map(item=>`<option ${saved.status===item?'selected':''}>${portalEscape(item)}</option>`).join('')}</select></label></div>`:'';
+ let contents='';
+ if(module.layout==='pipeline'&&records.length){
+  const stages=[...new Set([module.start,...module.steps.map(item=>item.to),...status])];
+  contents=`<div class="suite-pipeline" tabindex="0" aria-label="Pipeline">${stages.map(stage=>`<section><h3>${portalEscape(stage)}</h3>${records.filter(row=>row.status===stage).map(showCard).join('')}</section>`).join('')}</div>`;
+ }else{
+  contents=records.length?`<div class="table-wrap" tabindex="0" aria-label="${portalEscape(module.title)}"><table><thead><tr><th scope="col">${portalEscape(module.item)}</th>
+  ${fieldList.map(item=>`<th scope="col">${portalEscape(item.label)}</th>`).join('')}<th scope="col">Stato</th></tr></thead><tbody>
+  ${records.map(row=>`<tr ${visible(row)?'':'hidden'} data-suite-row="${portalEscape(searchable(row))}" data-suite-status="${portalEscape(row.status)}"><th scope="row">${recordLink(module.id,row,flowTitle(module,row))}</th>
+  ${fieldList.map(item=>`<td>${portalEscape(formatValue(row.data[item.id],item))}</td>`).join('')}<td>${flowBadge(row.status)}</td></tr>`).join('')}</tbody></table></div>`:portalEmpty('Nessuna pratica registrata.');
+ }
+ return (module.summary?.(records)||'')+specialPanel(module.layout==='pipeline'?'Pipeline':module.title,tools+contents+`<p class="portal-empty" id="suite-list-empty" ${records.length&&!records.some(visible)?'':'hidden'}>Nessuna pratica corrisponde ai filtri.</p>`,create);
+}
+function suitePage(id,rowId){
+ if(!id)return suiteCatalog();
+ const module=findSuiteModule(id);
+ if(!canViewModule(module))return suiteNoAccess();
+ const detailRoute=rowId?portalBack('moduli/'+id,'Torna a '+module.title.toLowerCase()):portalBack('area/'+suiteAreas.find(a=>a.id===module.area).group,domainNames[suiteAreas.find(a=>a.id===module.area).group]);
+ const related=relatedLinks([module.area],'#moduli/'+id);
+ let body;
+ if(suiteWorkflows.has(id)){
+  const records=ownRecords(id).filter(row=>canSeeRecord(module,row));
+  if(rowId){
+   const current=records.find(row=>row.id===rowId);
+   const siblings=records.map(row=>`<a href="#moduli/${id}/${portalEscape(row.id)}" ${row.id===rowId?'aria-current="page"':''}><strong>${portalEscape(flowTitle(module,row))}</strong>${flowBadge(row.status)}</a>`).join('');
+   body=current?`<div class="tv-register-detail"><aside class="tv-register-index"><h2>${portalEscape(module.title)}</h2>${siblings}</aside>${flowDetail(module,current)}</div>`:suiteNoAccess();
+  }else body=flowList(module,records);
+ }else body=module.draw(rowId);
+ return `${heading(module.title,module.description||'Contesto '+suiteRoles[role]+' · Dati demo')}
+  ${detailRoute}<div class="suite-content">${body}${related?`<nav class="suite-shortcuts" aria-label="Funzioni collegate">${related}</nav>`:''}</div>`;
+}
+document.addEventListener('click',event=>{
+ const control=event.target.closest('[data-suite-create],[data-suite-edit],[data-suite-transition],[data-suite-command]');
+ if(!control)return;
+ const {suiteCreate,suiteEdit,suiteTransition,suiteId:id,suiteCommand:command}=control.dataset;
+ const module=page==='moduli'?findSuiteModule(section):
+  page==='home'&&role==='prehire'?suiteSpecial.get('preboarding'):
+  page==='home'&&role==='casekeeper'?suiteSpecial.get('canale'):null;
+ if(!canViewModule(module))return;
+ if(command){suiteSpecialCommands.get(command)?.(id);return;}
+ if(suiteCreate&&module.create?.includes(role)){
+  openSuiteDialog('Crea '+module.item,module.fields.map(item=>inputMarkup(item)).join(''),'Salva pratica',form=>createFlowRecord(module,form));
+  return;
+ }
+ if(suiteEdit!==undefined){
+  const row=ownRecords(module.id).find(item=>item.id===id);
+  if(!row||!canEditFlow(module,row))return;
+  openSuiteDialog('Modifica bozza',module.fields.map(item=>inputMarkup(item,row.data[item.id])).join(''),'Salva modifiche',
+   form=>editFlowRecord(module,row.id,row.revision,form));
+  return;
+ }
+ if(suiteTransition!==undefined){
+  const row=ownRecords(module.id).find(record=>record.id===id);
+  const transition=module.steps[Number(suiteTransition)];
+  if(!row||!transition||!canAct(module,row,transition))return;
+  const fields=(transition.fields||[]).map(item=>inputMarkup(item)).join('');
+  openSuiteDialog(transition.label,fields||'<p class="portal-muted">Conferma dopo aver verificato i dati della pratica.</p>',
+   'Conferma',form=>transitionFlowRecord(module,row.id,row.revision,transition,form));
+ }
+});
+const workspaceModules={
+ hr:['ingressi','uscite','organico','performance','cicli-retributivi'],finance:['revisioni-spese','costi','transazioni','tesoreria','variabili'],
+ it:['inventario','applicazioni','software','uscite'],admin:['permessi','import','workflow','audit','piattaforma'],
+ recruiter:['recruiting','organico','posizioni'],procurement:['acquisti'],director:['organico','revisioni','costi','tesoreria'],
+ project:['assegnazioni','vendite'],facilities:['turni','calendario-team'],tutor:['ingressi','esecuzioni']
+};
+function workspaceHome(){
+ if(role==='prehire')return `${heading('Benvenuto in AGIC','Contesto preassunto · dati dimostrativi')}${suiteSpecial.get('preboarding').draw()}`;
+ if(role==='casekeeper')return `${heading('Canale dedicato','Contesto gestore · simulazione')}${suiteSpecial.get('canale').draw()}`;
+ const state=readSuite(),modules=(workspaceModules[role]||[]).map(findSuiteModule).filter(module=>canViewModule(module));
+ const titles={hr:'Gestione persone',finance:'Gestione economica',it:'Servizi IT',admin:'Amministrazione della piattaforma',
+  recruiter:'Selezione e posizioni',procurement:'Acquisti',director:'Controllo e decisioni',project:'Commesse e opportunità',facilities:'Sedi e copertura',tutor:'Percorsi assegnati'};
+ const queues=modules.flatMap(module=>module.steps?ownRecords(module.id,state)
+  .filter(row=>module.steps.some(action=>canAct(module,row,action))).map(row=>[module,row]):[]);
+ return `${heading(titles[role]||suiteRoles[role],'Contesto '+suiteRoles[role]+' · Dati dimostrativi')}
+ <div class="suite-content suite-home">${specialPanel('Azioni disponibili',suiteMetrics([['Pratiche su cui puoi agire',queues.length]])+
+  suiteList(queues.slice(0,8).map(([module,row])=>recordLink(module.id,row,module.title+' · '+flowTitle(module,row)))))}
+ ${specialPanel('Strumenti del contesto',suiteList([...modules.map(module=>suiteLink(module.id,module.title)),...(role==='it'?['<a class="text-link" href="#servizi/ticket">Assistenza interna →</a>']:[])]))}</div>`;
+}
+peoplePages.moduli=suitePage;
+
+// integration
+// The native workspace owns navigation, browser history, preferences and the rail.
+// This module supplies the routes, controls and actions for the operational areas.
+const basePages={
+ home:'Home',moduli:'Cerca funzioni',area:'Aree di lavoro',persone:'Persone',presenze:'Presenze',
+ documenti:'Documenti',crescita:'Crescita',servizi:'Servizi',statistiche:'Ore e chargeability',
+ approvazioni:'Approvazioni'
+};
+const domainIcons={personale:'checklist',lavoro:'clock',hr:'users',crescita:'growth',azienda:'calendar',finance:'receipt',it:'briefcase',analisi:'growth',admin:'settings',riservato:'file'};
+const domainNames={...suiteGroups,personale:'Attività personali',lavoro:'Gestione del lavoro',hr:'Organizzazione e personale',crescita:'Sviluppo e formazione',azienda:'Servizi aziendali'};
+const nativeNames={stats:'Home',timesheet:'Timesheet',expenses:'Spese',absences:'Assenze',permissions:'Abilitazioni commesse',profile:'Profilo',settings:'Impostazioni',support:'Guida e assistenza'};
+const nativeAliases={home:'stats',spese:'expenses',assenze:'absences',commesse:'permissions',profilo:'profile',impostazioni:'settings',supporto:'support'};
+const sessionRole=sessionStorage.getItem('timevision-actor');
+if(Object.hasOwn(suiteRoles,sessionRole))role=sessionRole;
+
+function domainEntries(key){
+ const entries=new Map();
+ for(const area of suiteAreas.filter(item=>item.group===key)){
+  const primary=resolveSuiteArea(area);
+  if(primary)entries.set(primary.href,{label:primary.title,description:primary.summary});
+  for(const mod of [...suiteWorkflows.values(),...suiteSpecial.values()]){
+   if(mod.area!==area.id||!canViewModule(mod))continue;
+   const href='#moduli/'+mod.id;
+   if(!entries.has(href))entries.set(href,{label:mod.title,description:mod.description||''});
+  }
+ }
+ return entries;
+}
+function permits(path){
+ const [base,sub='']=path.split('/');
+ if(base==='area')return Object.hasOwn(domainNames,sub)&&domainEntries(sub).size>0;
+ if(base==='moduli'&&sub)return canViewModule(findSuiteModule(sub));
+ return Object.hasOwn(basePages,base)&&canOpenBase(base,sub);
+}
+function title(path){
+ const [base,sub]=path.split('/');
+ if(base==='area')return domainNames[sub];
+ if(base==='moduli'&&sub)return findSuiteModule(sub)?.title;
+ return basePages[base];
+}
+function roleHome(){
+ if(role!=='manager')return workspaceHome();
+ const requests=TimeVision.reviewRequests().filter(row=>row.status==='In approvazione');
+ return heading('Il mio team')+specialPanel('Richieste in attesa',requests.length?
+  portalRows(requests.map(row=>actionRow('checklist','',portalEscape(row.type),portalEscape(row.summary),flowBadge(row.status),'approvazioni/'+row.kind+'/'+row.id))):
+  portalEmpty('Tutte le richieste del team sono state gestite.'))+
+  specialPanel('Attività del team',suiteList([suiteLink('attivita','Da fare e decisioni'),suiteLink('calendario-team','Disponibilità del team'),suiteLink('feedback','Feedback e colloqui')]));
+}
+function approvals(){
+ if(section&&detail)return reviewDetail(section,detail);
+ return heading('Approvazioni')+`<div class="filterbar"><button data-tv-review-filter="pending" aria-pressed="${filter!=='all'}">In attesa</button><button data-tv-review-filter="all" aria-pressed="${filter==='all'}">Tutte</button></div>`+reviewList();
+}
+function areaPage(group){
+ const entries=domainEntries(group);
+ const source=readSuite();
+ const pending=[];
+ for(const mod of suiteWorkflows.values()){
+  if(!entries.has('#moduli/'+mod.id))continue;
+  for(const row of ownRecords(mod.id,source)){
+   if(canSeeRecord(mod,row)&&mod.steps.some(s=>canAct(mod,row,s)))pending.push({mod,row});
+  }
+ }
+ return heading(domainNames[group])+`<div class="tv-area-layout">${specialPanel('Funzioni',portalRows([...entries].map(([href,item])=>
+  `<a class="tv-domain-row" href="${href}"><strong>${portalEscape(item.label)}</strong>${icon('chevron')}</a>`)))}
+ ${specialPanel('Da gestire',pending.length?suiteList(pending.map(({mod,row})=>recordLink(mod.id,row,flowTitle(mod,row))+'<small>'+portalEscape(row.status)+'</small>')):portalEmpty('Nessuna pratica richiede una tua azione.'))}</div>`;
+}
+function content(path){
+ [page,section='',detail='']=path.split('/');
+ let body;
+ if(!permits(path))body=suiteNoAccess();
+ else if(page==='area')body=areaPage(section);
+ else if(page==='home')body=roleHome();
+ else if(page==='approvazioni')body=approvals();
+ else if(page==='statistiche')body=chargeabilityPage();
+ else body=peoplePages[page]?.(section,detail);
+ return '<div class="tv-hr" id="main" data-workspace-route="'+portalEscape(path)+'">'+(body||suiteNoAccess())+(permits(path)?suitePageLinks(page,section):'')+'</div>';
+}
+function render(){
+ const host=document.querySelector('#main.tv-hr');
+ if(!host)return;
+ host.outerHTML=content([page,section,detail].filter(Boolean).join('/'));
+ hydrate();
+}
+function homeTasks(){
+ const docs=portalDocuments.filter(doc=>doc.action&&!receiptAt(doc));
+ return '<section class="tv-home-tasks"><h2>Attività in azienda</h2>'+
+ docs.slice(0,2).map(doc=>`<a href="#documenti/${doc.tab}/${doc.id}">${portalEscape(doc.title)}${icon('chevron')}</a>`).join('')+
+ '<a href="#moduli/attivita">Tutte le attività'+icon('chevron')+'</a></section>';
+}
+function sidebar(current,avatar){
+ const base=current.split('/')[0];
+ const lists=[];
+ function link(path,label,mark,active=false){
+  return `<a href="#${path}" title="${portalEscape(label)}" ${active?'aria-current="page" class="selected"':''}>${icon(mark)}<span>${portalEscape(label)}</span></a>`;
+ }
+ function sectionLinks(label,items){
+  if(items.length)lists.push('<div class="tv-rail-group"><p>'+label+'</p>'+items.join('')+'</div>');
+ }
+ const home=role==='employee'?'stats':'home';
+ lists.push(link(home,'Home','home',current===home));
+ if(role==='employee'){
+  sectionLinks('Il mio lavoro',[['timesheet','Timesheet','clock'],['presenze','Presenze','check'],['expenses','Spese','receipt'],['absences','Assenze','calendar'],['permissions','Abilitazioni commesse','briefcase']].map(([r,l,i])=>link(r,l,i,r===base)));
+  sectionLinks('In azienda',[['persone','Persone','users'],['documenti','Documenti','file'],['crescita','Crescita','growth'],['servizi','Servizi','help']].map(([r,l,i])=>link(r,l,i,r===base)));
+ }else{
+  if(role==='manager')lists.push(link('approvazioni','Approvazioni','checklist',base==='approvazioni'));
+  sectionLinks('Il mio lavoro',[...(workspaceModules[role]||[]).map(id=>findSuiteModule(id)).filter(m=>canViewModule(m)).map(m=>link('moduli/'+m.id,m.title,domainIcons[suiteAreas.find(a=>a.id===m.area)?.group],current.split('/').slice(0,2).join('/')==='moduli/'+m.id)),
+   ...(role==='it'?[link('servizi/ticket','Assistenza interna','help',base==='servizi')]:[])]);
+ }
+ const domains=Object.keys(domainNames).filter(k=>domainEntries(k).size);
+ const isDomain=base==='area';
+ lists.push(`<details class="tv-domains" ${isDomain?'open':''}><summary>${icon('book')}<span>Aree di lavoro</span>${icon('chevron')}</summary>${domains.map(k=>link('area/'+k,domainNames[k],domainIcons[k],current==='area/'+k)).join('')}</details>`);
+ lists.push(link('moduli','Cerca funzioni','search',current==='moduli'));
+ const bottom=role==='employee'?link('settings','Impostazioni','settings',current==='settings'):'';
+ return `<aside class="web-sidebar" id="tv-navigation"><a class="web-brand" href="#${home}"><img src="logo.png" alt=""><strong>TimeVision</strong></a><nav aria-label="Navigazione principale">${lists.join('')}</nav>
+ <div class="web-sidebar-bottom">${bottom}<a class="web-account" href="#${role==='employee'?'profile':'home'}">${avatar}<span><strong>${role==='employee'?'Francesco Urilli':suiteRoles[role]}</strong><small>AGIC Technology</small></span></a></div></aside><button class="tv-menu-dismiss" tabindex="-1" aria-label="Chiudi navigazione"></button>`;
+}
+paths.search='M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0m-1.5 4.5 6 6';
+function relatedNative(route){
+ const ids={expenses:['revisioni-spese','transazioni'],absences:['saldi','variazioni-assenze','calendario-team'],permissions:['assegnazioni'],profile:['dati-personali','rapporto'],timesheet:['attivita'],stats:['report']};
+ const entries=(ids[route]||[]).map(findSuiteModule).filter(mod=>canViewModule(mod));
+ return entries.length?'<nav class="tv-native-related" aria-label="Funzioni collegate">'+entries.map(mod=>`<a href="#moduli/${mod.id}">${portalEscape(mod.title)}</a>`).join('')+'</nav>':'';
+}
+function controls(){
+ return `<label class="tv-role"><span>Vista</span><select id="role" aria-label="Vista di lavoro">${Object.entries(suiteRoles).map(([id,label])=>`<option value="${id}" ${role===id?'selected':''}>${label}</option>`).join('')}</select></label>`+
+ (staff.includes(role)?`<a class="icon-btn tv-bell" aria-label="Notifiche" href="#moduli/notifiche">${icon('bell')}</a>`:'');
+}
+function nativeAllowed(base){return role==='employee'||base==='home';}
+function changeActor(value){if(Object.hasOwn(suiteRoles,value)){role=value;filter='pending';sessionStorage.setItem('timevision-actor',role);}}
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-tv-review-filter]');
+ if(button){filter=button.dataset.tvReviewFilter;render();}
+});
+filter='pending';
+window.TimeVisionHR={content,sidebar,controls,relatedNative,homeTasks,actor:()=>role,changeActor,nativeAllowed,permits,title,handles:key=>Object.hasOwn(basePages,key)};
+
+})();

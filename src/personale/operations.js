@@ -70,8 +70,15 @@ const portalSpaces=[
  {id:'milano-darsena',name:'Sala Darsena',place:'Milano',capacity:8,equipment:'Schermo e lavagna'},
  {id:'milano-isola',name:'Scrivania Isola',place:'Milano',capacity:1,equipment:'Monitor e docking station'}
 ];
+const bookingActor=()=>role==='employee'?'francesco':role;
+const bookingOwner=row=>row.owner||'francesco';
+function lockedBooking(mutate,path){
+ const save=()=>savePeopleAndOpen(mutate,path);
+ return navigator.locks?.request('timevision-spazi',save)||Promise.resolve().then(save);
+}
 function spaces(id){
- const booking=peopleStore.bookings.find(row=>row.id===id);
+ const mine=peopleStore.bookings.filter(row=>bookingOwner(row)===bookingActor());
+ const booking=mine.find(row=>row.id===id);
  if(booking){
   const room=portalSpaces.find(row=>row.id===booking.space);
   return `${portalBack('servizi/spazi','Torna alle prenotazioni')}<section class="panel portal-detail"><div class="section-line"><h2>${room.name}</h2>${portalBadge(booking.cancelled?'Annullata':'Prenotata',booking.cancelled?'':'green')}</div>
@@ -80,7 +87,7 @@ function spaces(id){
  }
  return `<section class="panel portal-detail"><div class="section-line"><h2>Sale e scrivanie</h2><button type="button" class="primary" data-booking-create>Prenota spazio</button></div>
  ${portalRows(portalSpaces.map(room=>`<div class="action-row"><span class="row-content"><strong>${room.name}</strong><small>${room.place} · ${room.equipment}</small></span>${portalBadge(room.capacity===1?'1 posto':room.capacity+' posti')}</div>`))}
- </section><section class="panel portal-reviews"><h2>Le mie prenotazioni</h2>${peopleStore.bookings.length?portalRows(peopleStore.bookings.slice().reverse().map(row=>{
+ </section><section class="panel portal-reviews"><h2>Le mie prenotazioni</h2>${mine.length?portalRows(mine.slice().reverse().map(row=>{
   const room=portalSpaces.find(item=>item.id===row.space);
   return actionRow('calendar','',room.name,portalDate(row.date)+' · '+row.start+'–'+row.end,portalBadge(row.cancelled?'Annullata':'Prenotata',row.cancelled?'':'green'),'servizi/spazi/'+row.id);
  })):portalEmpty('Nessuna prenotazione.')}</section>`;
@@ -92,10 +99,16 @@ function showBookingForm(){
  <label>Data<input type="date" name="date" required min="${today}"></label>
  <div class="portal-form-pair"><label>Dalle<input name="start" type="time" required></label><label>Alle<input name="end" type="time" required></label></div>`,'Conferma prenotazione',form=>{
   const {space,date,start,end}=Object.fromEntries(form),id=crypto.randomUUID();
-  return savePeopleAndOpen(next=>{
+  return lockedBooking(next=>{
    if(date<localPortalDay(new Date())||end<=start)throw Error('Scegli un orario finale successivo all’inizio e una data valida.');
-   if(next.bookings.some(row=>!row.cancelled&&row.date===date&&start<row.end&&row.start<end))throw Error('Hai già una prenotazione che si sovrappone a questa fascia.');
-   next.bookings.push({id,space,date,start,end,cancelled:false});
+   if(!portalSpaces.some(item=>item.id===space))throw Error('Seleziona uno spazio disponibile.');
+   const overlaps=next.bookings.filter(row=>!row.cancelled&&row.date===date&&start<row.end&&row.start<end);
+   if(overlaps.some(row=>bookingOwner(row)===bookingActor()))throw Error('Hai già una prenotazione in questa fascia. Scegli un altro orario.');
+   if(overlaps.some(row=>row.space===space)){
+    const free=portalSpaces.filter(item=>!overlaps.some(row=>row.space===item.id)).map(item=>item.name);
+    throw Error('Spazio occupato.'+(free.length?' Disponibili in questa fascia: '+free.join(', ')+'.':' Scegli un altro orario.'));
+   }
+   next.bookings.push({id,owner:bookingActor(),space,date,start,end,cancelled:false});
    return 'Prenotazione salvata nel portale demo.';
   },'servizi/spazi/'+id);
  });
@@ -106,9 +119,9 @@ document.addEventListener('click',event=>{
  try {
   if(punch)refreshPeople(savePunch(punch));
   if(event.target.closest('[data-booking-create]'))showBookingForm();
-  if(booking)showPeopleForm('Annulla prenotazione','<p class="portal-muted">Lo spazio tornerà disponibile nella demo.</p>','Conferma annullamento',()=>savePeopleAndOpen(next=>{
+  if(booking)showPeopleForm('Annulla prenotazione','<p class="portal-muted">Lo spazio tornerà disponibile nella demo.</p>','Conferma annullamento',()=>lockedBooking(next=>{
    const row=next.bookings.find(item=>item.id===booking);
-   if(!row||row.cancelled)throw Error('La prenotazione è già annullata.');
+   if(!row||bookingOwner(row)!==bookingActor()||row.cancelled)throw Error('La prenotazione è già annullata.');
    row.cancelled=true;
    return 'Prenotazione annullata.';
   }));

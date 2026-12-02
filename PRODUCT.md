@@ -4,7 +4,7 @@
 Applicazione operativa web per ore, spese, assenze e abilitazioni commesse. Adatta al PC i flussi e il motore dimostrativo dell’app iPhone, mantenendo l’identità AGIC approvata.
 
 ## Superficie e comportamento
-Il sito è destinato a finestre orizzontali di almeno 1024 pixel CSS, con larghezza maggiore o uguale all’altezza. Finestre più strette o verticali mostrano l’invito ad allargare la finestra o usare l’app su iPhone.
+Il workspace usa una barra laterale su desktop e un menu apribile sotto i 1024 pixel. Le stesse destinazioni, i dati e il pannello di dettaglio sono disponibili su finestre strette.
 
 La Home presenta la quindicina corrente e gli elementi da completare, poi andamento annuale e riepilogo commesse/clienti. Il Timesheet apre una matrice della quindicina: una cella mostra le attività del giorno e un’attività apre l’editor a destra. Spese, Assenze e Abilitazioni commesse usano elenchi tabellari e dettagli contestuali. Il Profilo si apre dal nome dell’account in fondo alla barra laterale; non è una voce del menu principale. Le Impostazioni sono organizzate su due colonne.
 

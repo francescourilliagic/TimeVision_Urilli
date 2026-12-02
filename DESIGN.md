@@ -52,7 +52,7 @@ Usare il carattere nativo di sistema. Il saluto resta su due righe; i titoli del
 
 ## Layout
 
-Il sito si usa con larghezza di almeno 1024 pixel CSS e larghezza maggiore o uguale all’altezza. Sotto questa soglia o in verticale compare una schermata che invita ad allargare la finestra o usare l’app su iPhone; il workspace diventa inerte e non accessibile alla navigazione. Il sito non espone un flusso mobile alternativo.
+Il workspace usa una barra laterale su desktop e un menu apribile sotto i 1024 pixel. Le stesse destinazioni, i dati e il pannello di dettaglio sono disponibili su finestre strette.
 
 La barra laterale resta fissa (216px), con testata superiore (64px) e contenuto scorrevole senza limite globale di larghezza. Il padding orizzontale ordinario è 32px. Tra 1024 e 1199px la barra misura 190px e il padding 24px; da 1600px misurano rispettivamente 232px e 40px.
 
@@ -75,7 +75,7 @@ Pannelli principali con angoli morbidi, tabelle e gruppi leggermente più compat
 - **Andamento:** valore annuale, obiettivo e linea mensile. I mesi senza dati restano vuoti e interrompono la linea. Cambio anno e selezione mese aggiornano il relativo contesto; sono disponibili controlli da tastiera.
 - **Tabelle e inspector:** righe compatte con etichette persistenti, stati testuali e azioni esplicite. Elenco, periodo, scorrimento e focus vengono ripristinati al ritorno; le bozze mantengono la protezione delle modifiche. I documenti inviati o bloccati restano in sola lettura.
 - **Campi e selettori:** etichette visibili, ricerca e scelta singola o multipla secondo il campo. I selettori sono ancorati al trigger, si adattano allo spazio sopra o sotto e mantengono ricerca, Escape, navigazione da tastiera e ripristino del focus.
-- **Accessibilità:** focus visibile, controlli con nome accessibile, collegamento per saltare la navigazione e attenzione al focus iniziale dei dettagli. La schermata di accesso desktop rende inerte il workspace fuori soglia. Verificare anche testo ingrandito, lingue e temi.
+- **Accessibilità:** focus visibile, controlli con nome accessibile, collegamento per saltare la navigazione e attenzione al focus iniziale dei dettagli. Verificare anche testo ingrandito, lingue e temi.
 
 ## Do's and Don'ts
 
@@ -83,7 +83,7 @@ Pannelli principali con angoli morbidi, tabelle e gruppi leggermente più compat
 - Do mantenere il gradiente azione scuro per i pulsanti con testo bianco.
 - Do conservare il contesto dell’elenco, l’indipendenza dei periodi e la protezione delle bozze.
 - Don't introdurre punteggi, serie, premi o altre forme di gamification.
-- Don't ripristinare layout telefonici, navigazione mobile o una voce Profilo nel menu principale del sito.
+- Il Profilo si apre dall’account in fondo alla navigazione.
 - Don't presentare dati e invii locali come integrazione aziendale reale.
 
 ## Calendari dei campi data

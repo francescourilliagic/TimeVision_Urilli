@@ -19,3 +19,11 @@ I test coprono scenari selezionati della V2. Nella mappa di copertura sono indic
 ## Integrazione nel progetto web del 17 novembre
 
 Verifica in Chrome sul progetto originale servito da un server di test su loopback. Dal menu TimeVision si apre il catalogo Persone e moduli. Timesheet e catalogo leggono lo stesso archivio. Un’assenza approvata in Persone compare nella matrice originale come ore unchargeable. Il report apre il giorno pertinente nella matrice. Il passaggio al catalogo protegge le ore non salvate e permette di restare nell’attività oppure proseguire dopo aver scartato. Passano anche le verifiche originali del riepilogo giornaliero in tema chiaro e scuro.
+
+## Portale unificato
+
+Il test Chrome passa dalla Home a Persone, Documenti e ai moduli operativi nello stesso documento. Verifica i link precedenti, la cronologia del browser, 48 aree accessibili nei relativi contesti, il menu stretto a 390 px, la persistenza della decisione e il ritorno al Timesheet con protezione della bozza. Le verifiche giornaliere originali in chiaro e scuro sono passate.
+
+I test di dominio coprono rettifiche con decorrenza, organigramma e ruoli, aspettative ereditate, certificazioni con scadenza e rinnovo, preboarding, pubblicazione PDF e firme ordinate. Chrome verifica anche l’invio e la correzione della stessa revisione Finance, il cambio di contenuto della ricevuta a parità di nome, il rimborso personale escluso per pagamenti con carta e la collisione di due prenotazioni contemporanee.
+
+La suite operativa verifica procurement con ricezioni parziali, recruiting e onboarding, assenze, offboarding, tesoreria, incentivi, sondaggi, visibilità report, ricerca procedure, import idempotente, dipendenze workflow, revisione salariale, migrazione campi e promemoria Timesheet.

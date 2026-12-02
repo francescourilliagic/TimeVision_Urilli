@@ -36,7 +36,7 @@ paths.bed='M3 20V5m18 15V9M3 16h18M3 9h7v7m0-7h8a3 3 0 0 1 3 3v4M6 7h1';
 paths.parking='M5 3h14v18H5V3zm5 14V7h3a3 3 0 0 1 0 6h-3';
 const icon = name => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]||paths.info}"/></svg>`;
 const badge = s => `<span class="badge ${['Approvata','Attiva','Registrata'].includes(s)?'green':s==='Respinta'?'red':s==='In approvazione'?'amber':''}">${esc(s)}</span>`;
-function persist(next) { try { localStorage.setItem(KEY,JSON.stringify(next));storageAvailable=true; } catch { storageAvailable=false;throw Error('Spazio del browser insufficiente: riduci gli allegati o rimuovi dati di test. I dati precedenti sono conservati.'); } db=next; }
+function persist(next) { try { localStorage.setItem(KEY,JSON.stringify(next));storageAvailable=true; } catch { storageAvailable=false;throw Error('Spazio del browser insufficiente: riduci gli allegati o rimuovi dati di test. I dati precedenti sono conservati.'); } db=next;window.dispatchEvent(new Event('timevision:sync')); }
 function toast(message){$('#toast').textContent=translateUI(message);$('#toast').classList.add('visible');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').classList.remove('visible'),3500);}
 paths.bell='M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4';
 paths.home='m3 10 9-7 9 7v11h-6v-7H9v7H3V10';
@@ -262,6 +262,7 @@ document.addEventListener('pointercancel',()=>{sheetDrag=null;});
 let pickerState=null;
 function enhancePickers(){
  document.querySelectorAll('#app select').forEach((select,i)=>{
+  if(select.closest('.tv-hr'))return;
   if(select.nextElementSibling?.matches('.picker-trigger')){select.nextElementSibling.dataset.pickerIndex=String(i);return;}
   const label=select.closest('label')?.querySelector('span')?.textContent||select.getAttribute('aria-label')||'Seleziona';
   const value=select.selectedOptions[0]?.textContent||'Seleziona';
@@ -671,11 +672,13 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('submit',e=>{if(e.target.id==='edit-form')save(e);});
 document.addEventListener('input',e=>{
+ if(e.target.closest('.tv-hr'))return;
  if(e.target.id==='permission-search'){search=e.target.value;const p=new DOMParser().parseFromString(permissionList(),'text/html');$('#permission-results').innerHTML=p.querySelector('#permission-results').innerHTML;}
  if(e.target.closest('#edit-form')){if(e.target.name==='hours'){e.target.setCustomValidity(e.target.value&&!Number.isInteger(Number(e.target.value))?translateUI('Inserisci solo ore intere, senza decimali.'):'');const n=Number(e.target.value);const minus=$('[data-hours-step="-1"]'),plus=$('[data-hours-step="1"]');if(minus)minus.disabled=n<=1;if(plus)plus.disabled=n>=hoursAvailable(draft.date,editId);}captureDraft();if($('#duration'))$('#duration').textContent=durationText();}
 });
 document.addEventListener('change',async e=>{
  const el=e.target;
+ if(el.closest('.tv-hr'))return;
  if(saveSettingControl(el))return;
  if(el.id==='copy-source'){loadCopySource(el.value);render();return;}
  if(el.dataset.copyField){readCopyInputs();if(el.type==='checkbox'){const top=$('.screen').scrollTop;render();$('.screen').scrollTop=top;}return;}
@@ -694,7 +697,7 @@ document.addEventListener('change',async e=>{
  if(el.id==='setting-weekends'){const next=structuredClone(db);next.settings.weekends=el.checked;try{persist(next);}catch(x){toast(x.message);}return;}
  if((el.name==='task'||el.name==='date')&&draft.kind==='hours'){captureDraft();const top=$('.screen').scrollTop;render();$('.screen').scrollTop=top;return;}
  if(el.name==='client'||el.name==='project'){captureDraft();if(el.name==='client')draft.project='';draft.task='';const top=$('.screen').scrollTop;render();$('.screen').scrollTop=top;return;}
- if(el.type==='file'){
+ if(el.type==='file'&&el.closest('#edit-form')){
   const picked=[...el.files];if(!picked.length)return;captureDraft();busy=true;const submit=$('#edit-form button[type="submit"]');submit.disabled=true;
   try{const additions=[];for(const f of picked){if(!f.type.startsWith('image/')&&f.type!=='application/pdf')throw Error('Sono ammessi immagini e PDF.');if(f.size>1024*1024)throw Error('Il file supera 1 MB. Scegli un file di test più piccolo.');if([...files,...additions].reduce((s,x)=>s+(x.size||0),0)+f.size>3*1024*1024)throw Error('Gli allegati superano 3 MB complessivi.');const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error('Impossibile leggere il file.'));r.readAsDataURL(f);});additions.push({name:f.name,type:f.type,size:f.size,data});}files.push(...additions);$('#file-list').innerHTML=fileList();toast('Allegato aggiunto alla spesa');}catch(x){toast(x.message);}finally{busy=false;submit.disabled=false;el.value='';}
  }

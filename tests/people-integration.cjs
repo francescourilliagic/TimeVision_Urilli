@@ -8,7 +8,8 @@ const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png
 const server=http.createServer(async (request,response)=>{
  try{
   const url=new URL(request.url,'http://localhost');
-  const file=path.resolve(root,'.'+decodeURIComponent(url.pathname));
+  const filename=url.pathname.endsWith('/')?url.pathname+'index.html':url.pathname;
+  const file=path.resolve(root,'.'+decodeURIComponent(filename));
   if(!file.startsWith(root+path.sep))throw Error('Invalid path');
   response.setHeader('Content-Type',types[path.extname(file)]||'application/octet-stream');
   response.end(await fs.readFile(file));
@@ -22,6 +23,7 @@ const server=http.createServer(async (request,response)=>{
  try{
   const page=await browser.newPage({viewport:{width:1440,height:900}});
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  page.setDefaultTimeout(6500);
   await page.goto(origin+'/index.html');
   await page.locator('#home-performance').waitFor();
   const base=await page.evaluate(()=>{
@@ -31,17 +33,37 @@ const server=http.createServer(async (request,response)=>{
   assert.ok(base.nov.projects.some(row=>row.project==='Assenze approvate'&&row.hours===10));
   assert.match(await page.locator('#home-performance').innerText(),/Dalle ore del Timesheet/);
   assert.ok(await page.locator('#home-performance .metric-main strong').first().innerText());
-  await page.getByRole('link',{name:'Persone e moduli',exact:true}).click();
-  await page.getByRole('heading',{name:'Moduli TimeVision'}).waitFor();
+  await page.getByRole('link',{name:'Cerca funzioni',exact:true}).click();
+  await page.getByRole('heading',{name:'Cerca funzioni'}).waitFor();
   const snapshot=await page.evaluate(()=>{
    const db=TimeVision.snapshot(),report=TimeVision.chargeability(2026);
    return {total:report.annual.percent,entries:db.entries.map(item=>item.id),day:TimeVision.today,
-    clients:TimeVisionData.clients.map(item=>item.id),regions:Object.keys(suiteRoles).length,areas:suiteAreas.length};
+    clients:TimeVisionData.clients.map(item=>item.id),regions:document.querySelector('#role').length};
   });
   assert.deepEqual(snapshot.entries,base.entries);
   assert.equal(snapshot.day,base.day);
   assert.equal(snapshot.total,base.total);
-  assert.ok(snapshot.clients.includes('blueice'));assert.equal(snapshot.regions,14);assert.equal(snapshot.areas,48);
+  assert.ok(snapshot.clients.includes('blueice'));assert.equal(snapshot.regions,14);
+  const roles=await page.locator('#role option').evaluateAll(nodes=>nodes.map(n=>n.value));
+  const areas=new Map();
+  const stamp=await page.evaluate(()=>performance.timeOrigin);
+  for(const actor of roles){
+   await page.selectOption('#role',actor);
+   await page.locator('.suite-catalog').waitFor();
+   for(const row of await page.locator('[data-area-id]').evaluateAll(nodes=>nodes.map(n=>[n.dataset.areaId,n.hash])))if(!areas.has(row[0]))areas.set(row[0],{actor,hash:row[1]});
+  }
+  assert.equal(areas.size,48);
+  for(const {actor,hash} of areas.values()){
+   await page.selectOption('#role',actor);
+   await page.evaluate(hash=>{location.hash=hash},hash);
+   await page.waitForFunction(hash=>location.hash===hash||['#home','#profilo','#spese','#commesse','#assenze'].includes(hash),hash);
+   await page.waitForTimeout(25);
+   assert.equal(await page.getByRole('heading',{name:'Accesso limitato'}).count(),0,actor+' '+hash);
+   assert.ok(await page.locator('#content h1').count(),hash);
+   assert.equal(await page.locator('#tv-navigation').count(),1);
+  }
+  assert.equal(await page.evaluate(()=>performance.timeOrigin),stamp);
+  await page.getByRole('link',{name:'Cerca funzioni',exact:true}).click();
   await page.selectOption('#role','hr');
   await page.locator('#suite-area-search').fill('recruiting');
   await page.getByRole('link',{name:/Recruiting e ATS/}).click();
@@ -56,6 +78,9 @@ const server=http.createServer(async (request,response)=>{
   await page.getByRole('dialog',{name:'Conferma approvazione'}).getByRole('button',{name:'Conferma approvazione'}).click();
   await page.locator('.portal-detail').getByText('Approvata',{exact:true}).waitFor();
 
+  await page.reload();
+  await page.locator('.portal-detail').getByText('Approvata',{exact:true}).waitFor();
+  await page.selectOption('#role','employee');
   await page.goto(origin+'/index.html?day=2026-11-23#timesheet');
   await page.locator('.web-timesheet-table').waitFor();
   const overtime=await page.evaluate(()=>({day:date,billing:tvDayHourTotals(date),absence:dayAccounting(date).absenceHours}));
@@ -75,15 +100,22 @@ const server=http.createServer(async (request,response)=>{
   await page.goto(origin+'/index.html?day=2026-11-11#timesheet');
   await page.locator('[data-desktop-entry="e1"]').click();
   await page.locator('[name="hours"]').fill('1');
-  await page.getByRole('link',{name:'Persone e moduli',exact:true}).click();
+  await page.getByRole('link',{name:'Cerca funzioni',exact:true}).click();
   await page.getByRole('dialog').getByRole('button',{name:'Rimani qui',exact:true}).click();
   assert.ok(page.url().includes('/index.html#timesheet'));
   assert.equal(await page.locator('[name="hours"]').inputValue(),'1');
-  await page.getByRole('link',{name:'Persone e moduli',exact:true}).click();
+  await page.getByRole('link',{name:'Cerca funzioni',exact:true}).click();
   await page.getByRole('dialog').getByRole('button',{name:'Continua senza salvare',exact:true}).click();
-  await page.getByRole('heading',{name:'Moduli TimeVision'}).waitFor();
+  await page.getByRole('heading',{name:'Cerca funzioni'}).waitFor();
   assert.equal(await page.evaluate(()=>TimeVision.snapshot().entries.find(item=>item.id==='e1').hours),2);
 
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('button',{name:'Apri navigazione'}).click();
+  await page.getByRole('link',{name:'Documenti',exact:true}).click();
+  await page.getByRole('heading',{name:'Documenti',exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  assert.equal(await page.locator('.web-sidebar').isVisible(),false);
+  await page.goBack();await page.getByRole('heading',{name:'Cerca funzioni'}).waitFor();
   if(process.env.TV_LEGACY_TESTS){
    for(const file of ['test-daily-summary.js','test-daily-summary-dark.js']){
     const original=await browser.newPage({viewport:{width:1440,height:900}});

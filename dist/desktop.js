@@ -34,7 +34,7 @@ permissionList=function(){
  return node.innerHTML;
 };
 desktopHome=function(){
- return '<div class="tv-home desktop-home">'+homeWelcome()+'<div class="desktop-home-top">'+periodHome().replace('period-home home-focus','period-home home-focus web-period-home')+'<aside class="context-column"><section class="watch"><h2>Da tenere d’occhio</h2>'+(homeWatch()||'<p class="muted">Nessun documento da completare.</p>')+'</section></aside></div><div class="desktop-home-bottom">'+webPerformance()+'<aside class="desktop-work-column">'+webWorkSummary()+'</aside></div></div>';
+ return '<div class="tv-home desktop-home">'+homeWelcome()+'<div class="desktop-home-top">'+periodHome().replace('period-home home-focus','period-home home-focus web-period-home')+'<aside class="context-column"><section class="watch"><h2>Da tenere d’occhio</h2>'+(homeWatch()||'<p class="muted">Nessun documento da completare.</p>')+'</section></aside></div><div class="desktop-home-bottom">'+webPerformance()+'<aside class="desktop-work-column">'+webWorkSummary()+TimeVisionHR.homeTasks()+'</aside></div></div>';
 };
 const desktopFoldedClients=new Set(),desktopMatrixPositions=new Map();
 const desktopBaseTimesheetTable=desktopTimesheetTable;
@@ -83,6 +83,7 @@ function desktopSplit(context,body,kind){
 }
 const desktopPreviousBody=desktopBody;
 desktopBody=function(body){
+ if(view==='personale')return TimeVisionHR.content(hrPath);
  if(view==='stats'&&screen==='main')return desktopHome();
  if(view==='timesheet'&&(screen==='main'||screen==='form'&&draft.kind==='hours'))return desktopTimesheet(screen==='form'?body:'');
  if(screen==='form'){
@@ -101,7 +102,8 @@ desktopBody=function(body){
   return '<div class="web-page web-page-period-review">'+node.innerHTML+'</div>';
  }
  if(view==='profile'&&screen==='main'){const node=document.createElement('div');node.innerHTML=body;node.querySelector('[data-action="permissions"]')?.remove();body=node.innerHTML;}
- return desktopPreviousBody(body);
+ const links=(screen==='main'||screen==='permissions')?TimeVisionHR.relatedNative(webRoute()):'';
+ return desktopPreviousBody(body)+links;
 };
 const desktopPreviousRender=render;
 let desktopLastPage='',desktopContextTop=0;
@@ -166,14 +168,35 @@ document.addEventListener('click',event=>{
   Object.assign(sheet.style,{position:'fixed',left:Math.max(12,Math.min(rect.left,innerWidth-width-12))+'px',right:'auto',top:useBelow?rect.bottom+6+'px':'auto',bottom:useBelow?'auto':innerHeight-rect.top+6+'px',margin:'0',width:width+'px',maxHeight:Math.min(480,Math.max(160,useBelow?below:above))+'px',transform:'none'});
  });
 },true);
-const desktopGate=document.createElement('section');desktopGate.className='desktop-size-gate';desktopGate.setAttribute('aria-labelledby','desktop-size-title');
-desktopGate.innerHTML='<img src="logo.png" alt="TimeVision"><h1 id="desktop-size-title">Da usare su uno schermo orizzontale</h1><p>Allarga la finestra ad almeno 1024 pixel e usa l’orientamento orizzontale. Su iPhone trovi TimeVision nell’app.</p><a class="web-people-link" href="people/index.html#moduli">Persone e moduli</a>';
-document.body.append(desktopGate);
-function desktopCheckViewport(){
- const blocked=innerWidth<1024||innerHeight>innerWidth;
- document.documentElement.classList.toggle('desktop-size-blocked',blocked);
- document.querySelector('.device-stage').inert=blocked;document.querySelector('#web-topbar').inert=blocked;
- desktopGate.inert=!blocked;
-}
-window.addEventListener('resize',desktopCheckViewport);
-render();desktopCheckViewport();
+document.addEventListener('click',event=>{
+ const toggle=event.target.closest('.tv-menu-toggle');
+ if(toggle){
+  const open=document.documentElement.classList.toggle('tv-menu-open');
+  toggle.setAttribute('aria-expanded',String(open));
+  document.querySelector('#content').inert=open;
+  document.querySelector('.topbar-actions').inert=open;
+  if(open)document.querySelector('.web-sidebar [aria-current="page"],.web-sidebar nav a')?.focus();
+ }else if(event.target.closest('.tv-menu-dismiss')){
+  document.documentElement.classList.remove('tv-menu-open');
+  document.querySelector('#content').inert=false;
+  document.querySelector('.topbar-actions').inert=false;
+  const button=document.querySelector('.tv-menu-toggle');button.setAttribute('aria-expanded','false');button.focus();
+ }
+});
+document.addEventListener('keydown',event=>{
+ if(!document.documentElement.classList.contains('tv-menu-open'))return;
+ if(event.key==='Tab'){
+  const links=[...document.querySelectorAll('.tv-menu-toggle,.web-sidebar a,.web-sidebar summary')].filter(node=>node.getClientRects().length);
+  if(event.shiftKey&&document.activeElement===links[0]){event.preventDefault();links.at(-1)?.focus();}
+  if(!event.shiftKey&&document.activeElement===links.at(-1)){event.preventDefault();links[0]?.focus();}
+ }
+ if(event.key==='Escape'){
+  document.documentElement.classList.remove('tv-menu-open');
+  document.querySelector('#content').inert=false;document.querySelector('.topbar-actions').inert=false;
+  const button=document.querySelector('.tv-menu-toggle');button.setAttribute('aria-expanded','false');button.focus();
+ }
+});
+matchMedia('(max-width:1023px)').addEventListener('change',()=>{
+ if(document.documentElement.classList.contains('tv-menu-open'))document.querySelector('.tv-menu-dismiss').click();
+});
+render();

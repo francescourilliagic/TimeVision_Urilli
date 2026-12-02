@@ -1,0 +1,67 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const src=path.join(process.argv[2]||path.resolve(__dirname,'..'), 'src/personale');
+const ui={querySelector(){return ui;},querySelectorAll(){return [];},addEventListener(){},showModal(){},close(){}};
+const values=new Map();
+const env=vm.createContext({assert,document:ui,window:ui,navigator:{},crypto:require('node:crypto').webcrypto,
+ localStorage:{getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)},FormData,URL,Blob,TimeVision:{today:'2026-11-18'},role:'prehire',
+ console,structuredClone,icon:()=>'',heading:x=>x,actionRow:(icon,color,label,sub,status,href)=>href+' '+label+' '+status,render(){}});
+for (const file of ['people-data','people','suite/core','suite/people-flows','suite/finance-flows','suite/admin-flows','suite/special','suite/fixtures']){
+ let p=path.join(src,file+'.js');
+ if(file==='people'&&process.argv[3])p=process.argv[3];
+ vm.runInContext(fs.readFileSync(p,'utf8'),env,{filename:file});
+}
+vm.runInContext(fs.readFileSync(path.join(src,'suite/journeys-documents.js'),'utf8'),env);
+vm.runInContext(`(async()=>{
+const seed=ownRecords('ingressi')[0];
+assert.match(hireChecklist(seed),/4 di 7/);
+assert.match(hireChecklist(seed),/Lettura del regolamento/);
+assert.doesNotMatch(hireChecklist(seed),/Consegna del notebook/);
+assert.equal(viewHire({...seed,id:'altro'},'prehire'),false);
+role='it';
+assert.match(hireChecklist(seed),/Consegna del notebook/);
+assert.doesNotMatch(hireChecklist(seed),/contratto|Lettura del regolamento|Recapito/i);
+suiteSpecialCommands.get('hire-task')(seed.id+'|device|'+seed.revision);
+await suiteSubmit(new Map([['evidence','PC-123']]));
+assert.equal(ownRecords('ingressi')[0].data.journey.tasks.find(t=>t.id==='device').status,'Completata');
+role='prehire';
+let row=ownRecords('ingressi')[0];
+suiteSpecialCommands.get('hire-task')(row.id+'|policy|'+row.revision);
+await suiteSubmit(new Map());
+assert.equal(ownRecords('ingressi')[0].data.journey.tasks.find(t=>t.id==='policy').status,'In verifica');
+row=ownRecords('ingressi')[0];role='hr';
+suiteSpecialCommands.get('hire-task')(row.id+'|policy|'+row.revision);
+await suiteSubmit(new Map());
+assert.equal(ownRecords('ingressi')[0].data.journey.tasks.find(t=>t.id==='policy').status,'Completata');
+assert.equal(ownRecords('ingressi')[0].data.journey.access,'Preboarding');
+const signature=await createFlowRecord(envelopes,new Map([['title','Regolamento aziendale'],['due','2026-12-09'],['signer','francesco'],['second','giulia']]));
+let envelope=ownRecords('firme')[0];
+assert.equal(envelopeVisible(envelope,'manager'),false);
+await transitionFlowRecord(envelopes,envelope.id,envelope.revision,envelopes.steps[0],new Map());
+envelope=ownRecords('firme')[0];role='manager';
+await assert.rejects(transitionFlowRecord(envelopes,envelope.id,envelope.revision,envelopes.steps[1],new Map()));
+role='hr';
+await transitionFlowRecord(envelopes,envelope.id,envelope.revision,envelopes.steps[3],new Map([['reason','Esito non disponibile']]));
+assert.equal(ownRecords('firme')[0].status,'In attesa');
+role='employee';envelope=ownRecords('firme')[0];
+assert.match(documentEnvelopes(documentInfo('regulations')),/In attesa/);
+await transitionFlowRecord(envelopes,envelope.id,envelope.revision,envelopes.steps[1],new Map());
+assert.equal(ownRecords('firme')[0].status,'In attesa');
+role='manager';envelope=ownRecords('firme')[0];
+await transitionFlowRecord(envelopes,envelope.id,envelope.revision,envelopes.steps[1],new Map());
+assert.equal(ownRecords('firme')[0].status,'Sequenza confermata in simulazione');
+role='employee';const doc=documentInfo('regulations');
+assert.equal(receiptAt(doc),null);
+applyPeopleAction('document','regulations','2026');
+assert.ok(receiptAt(doc));assert.ok(onboardingComplete({document:'regulations'}));
+await suiteCommit(state=>state.preferences.documentVersions={regulations:[{version:'2026.2',date:'2026-11-18',data:'data:application/pdf;base64,JVBERi0='}]});
+assert.equal(receiptAt(doc),null);assert.equal(onboardingComplete({document:'regulations'}),false);
+assert.throws(()=>applyPeopleAction('document','regulations','2026'));
+applyPeopleAction('document','regulations','2026.2');
+assert.ok(receiptAt(doc));assert.equal(peopleStore.documentReceipts.regulations.length,2);
+assert.match(documentsPage('aziendali','regulations'),/Storico versioni/);
+console.log('OK · 4/7, perimetro IT e preassunto, completamento e verifica separati, firma sequenziale, errore firma, storico e presa visione versionata');
+})()`,env).catch(err=>{console.error(err);process.exitCode=1;});

@@ -1,6 +1,6 @@
 const areaAlternatives={
- '02':[['rapporto','Rapporto di lavoro'],['rettifiche','Rettifiche']],
- '03':[['posizioni','Catalogo posizioni']],
+ '02':[['dati-personali','Dati personali'],['rapporto','Rapporto di lavoro'],['rettifiche','Rettifiche']],
+ '03':[['struttura','Assegnazioni organizzative'],['posizioni','Catalogo posizioni']],
  '04':[['deleghe','Deleghe operative']],
  '05':[['rettifiche-presenza','Rettifiche presenza']],
  '06':[['cambi-turno','Cambi turno']],
@@ -11,8 +11,8 @@ const areaAlternatives={
  '13':[['preboarding','Preboarding']],
  '16':[['firme','Richieste di firma']],
  '17':[['esecuzioni','Esecuzioni workflow']],
- '18':[['evidenze','Evidenze competenze']],
- '19':[['richieste-formazione','Richieste formazione']],
+ '18':[['matrice-competenze','Matrice competenze'],['catalogo-competenze','Catalogo competenze'],['evidenze','Evidenze competenze']],
+ '19':[['attestati','Registro certificazioni'],['richieste-formazione','Richieste formazione']],
  '21':[['obiettivi-team','Obiettivi di team']],
  '22':[['feedback','Feedback']],
  '24':[['bacheca','Bacheca aziendale']],
@@ -91,7 +91,7 @@ function suiteCatalog(){
   admin:['admin'],director:['analisi','finance'],facilities:['azienda','lavoro'],project:['lavoro','finance'],tutor:['hr'],
   manager:['lavoro','personale'],casekeeper:['riservato'],prehire:['hr']}[role]||[];
  const groups=[...new Set([...priority,...Object.keys(suiteGroups)])];
- return `${heading('Moduli TimeVision','Contesto '+suiteRoles[role]+' · Flussi dimostrativi')}
+ return `${heading('Cerca funzioni','Funzioni disponibili per la vista '+suiteRoles[role]+'.')}
  <div class="suite-searchbar"><label>Cerca un modulo <input id="suite-area-search" type="search" placeholder="Per esempio onboarding"></label></div>
  <div class="suite-catalog">${groups.map(key=>{
   const title=suiteGroups[key],entries=areas.filter(item=>item.group===key);
@@ -116,7 +116,10 @@ document.addEventListener('input',event=>{
  if(event.target.id==='suite-list-search')filterWorkflowList();
 });
 document.addEventListener('change',event=>{if(event.target.id==='suite-list-status')filterWorkflowList();});
+const moduleFilters=new Map();
 function filterWorkflowList(){
+ const saved={text:document.querySelector('#suite-list-search').value,status:document.querySelector('#suite-list-status').value};
+ moduleFilters.set(role+'/'+section,saved);
  const query=terms(document.querySelector('#suite-list-search').value);
  const status=document.querySelector('#suite-list-status').value;
  let n=0;
@@ -151,12 +154,18 @@ function flowDetail(module,row){
  ${specialPanel('Cronologia',suiteList(row.history.map(event=>`<strong>${portalEscape(event.text)}</strong><small>${portalEscape(suiteRoles[event.actor]||event.actor)} · ${portalLabelDate(event.at)}</small>`)))}</div>`;
 }
 function flowList(module,records){
+ const saved=moduleFilters.get(role+'/'+module.id)||{text:'',status:''};
+ const searchable=row=>[flowTitle(module,row),...(module.display||[]).map(id=>{
+  const field=flowFields(module).find(item=>item.id===id);
+  return field?formatValue(row.data[id],field):'';
+ })].join(' ');
+ const visible=row=>(!saved.status||saved.status===row.status)&&terms(saved.text).every(term=>terms(searchable(row)).join(' ').includes(term));
  const status=[...new Set(records.map(row=>row.status))];
- const create=module.create.includes(role)?suiteButton('Nuova pratica',`data-suite-create="${module.id}"`,'primary'):'';
- const showCard=row=>`<article data-suite-row="${portalEscape(flowTitle(module,row))}" data-suite-status="${portalEscape(row.status)}">${recordLink(module.id,row,flowTitle(module,row))}<small>${portalEscape((module.display||[]).filter(name=>name!=='title').map(name=>{const item=flowFields(module).find(field=>field.id===name);return item?formatValue(row.data[name],item):'—';}).join(' · '))}</small></article>`;
+ const create=module.create.includes(role)?suiteButton('Crea '+module.item,`data-suite-create="${module.id}"`,'primary'):'';
+ const showCard=row=>`<article ${visible(row)?'':'hidden'} data-suite-row="${portalEscape(searchable(row))}" data-suite-status="${portalEscape(row.status)}">${recordLink(module.id,row,flowTitle(module,row))}<small>${portalEscape((module.display||[]).filter(name=>name!=='title').map(name=>{const item=flowFields(module).find(field=>field.id===name);return item?formatValue(row.data[name],item):'—';}).join(' · '))}</small></article>`;
  const headers=(module.display||[]).filter(name=>name!=='title');
  const fieldList=headers.map(name=>flowFields(module).find(item=>item.id===name)||{id:name,label:name});
- const tools=records.length?`<div class="portal-filters suite-list-filters"><label>Cerca<input id="suite-list-search" type="search" placeholder="Cerca per titolo"></label><label>Stato<select id="suite-list-status"><option value="">Tutti</option>${status.map(item=>`<option>${portalEscape(item)}</option>`).join('')}</select></label></div>`:'';
+ const tools=records.length?`<div class="portal-filters suite-list-filters"><label>Cerca<input id="suite-list-search" type="search" placeholder="Cerca nei risultati" value="${portalEscape(saved.text)}"></label><label>Stato<select id="suite-list-status"><option value="">Tutti</option>${status.map(item=>`<option ${saved.status===item?'selected':''}>${portalEscape(item)}</option>`).join('')}</select></label></div>`:'';
  let contents='';
  if(module.layout==='pipeline'&&records.length){
   const stages=[...new Set([module.start,...module.steps.map(item=>item.to),...status])];
@@ -164,21 +173,25 @@ function flowList(module,records){
  }else{
   contents=records.length?`<div class="table-wrap" tabindex="0" aria-label="${portalEscape(module.title)}"><table><thead><tr><th scope="col">${portalEscape(module.item)}</th>
   ${fieldList.map(item=>`<th scope="col">${portalEscape(item.label)}</th>`).join('')}<th scope="col">Stato</th></tr></thead><tbody>
-  ${records.map(row=>`<tr data-suite-row="${portalEscape(flowTitle(module,row))}" data-suite-status="${portalEscape(row.status)}"><th scope="row">${recordLink(module.id,row,flowTitle(module,row))}</th>
+  ${records.map(row=>`<tr ${visible(row)?'':'hidden'} data-suite-row="${portalEscape(searchable(row))}" data-suite-status="${portalEscape(row.status)}"><th scope="row">${recordLink(module.id,row,flowTitle(module,row))}</th>
   ${fieldList.map(item=>`<td>${portalEscape(formatValue(row.data[item.id],item))}</td>`).join('')}<td>${flowBadge(row.status)}</td></tr>`).join('')}</tbody></table></div>`:portalEmpty('Nessuna pratica registrata.');
  }
- return (module.summary?.(records)||'')+specialPanel(module.layout==='pipeline'?'Pipeline':'Pratiche',tools+contents+'<p class="portal-empty" id="suite-list-empty" hidden>Nessuna pratica corrisponde ai filtri.</p>',create);
+ return (module.summary?.(records)||'')+specialPanel(module.layout==='pipeline'?'Pipeline':module.title,tools+contents+`<p class="portal-empty" id="suite-list-empty" ${records.length&&!records.some(visible)?'':'hidden'}>Nessuna pratica corrisponde ai filtri.</p>`,create);
 }
 function suitePage(id,rowId){
  if(!id)return suiteCatalog();
  const module=findSuiteModule(id);
  if(!canViewModule(module))return suiteNoAccess();
- const detailRoute=rowId?portalBack('moduli/'+id,'Torna a '+module.title.toLowerCase()):portalBack('moduli','Torna ai moduli');
+ const detailRoute=rowId?portalBack('moduli/'+id,'Torna a '+module.title.toLowerCase()):portalBack('area/'+suiteAreas.find(a=>a.id===module.area).group,domainNames[suiteAreas.find(a=>a.id===module.area).group]);
  const related=relatedLinks([module.area],'#moduli/'+id);
  let body;
  if(suiteWorkflows.has(id)){
   const records=ownRecords(id).filter(row=>canSeeRecord(module,row));
-  body=rowId?flowDetail(module,records.find(row=>row.id===rowId)):flowList(module,records);
+  if(rowId){
+   const current=records.find(row=>row.id===rowId);
+   const siblings=records.map(row=>`<a href="#moduli/${id}/${portalEscape(row.id)}" ${row.id===rowId?'aria-current="page"':''}><strong>${portalEscape(flowTitle(module,row))}</strong>${flowBadge(row.status)}</a>`).join('');
+   body=current?`<div class="tv-register-detail"><aside class="tv-register-index"><h2>${portalEscape(module.title)}</h2>${siblings}</aside>${flowDetail(module,current)}</div>`:suiteNoAccess();
+  }else body=flowList(module,records);
  }else body=module.draw(rowId);
  return `${heading(module.title,module.description||'Contesto '+suiteRoles[role]+' · Dati demo')}
   ${detailRoute}<div class="suite-content">${body}${related?`<nav class="suite-shortcuts" aria-label="Funzioni collegate">${related}</nav>`:''}</div>`;
@@ -232,20 +245,3 @@ function workspaceHome(){
  ${specialPanel('Strumenti del contesto',suiteList([...modules.map(module=>suiteLink(module.id,module.title)),...(role==='it'?['<a class="text-link" href="#servizi/ticket">Assistenza interna →</a>']:[])]))}</div>`;
 }
 peoplePages.moduli=suitePage;
-function showSuiteIdentity(){
- const identity=document.querySelector('.sidebar .identity');
- const employee=role==='employee';
- identity.querySelector('strong').textContent=employee?'Francesco Urilli':suiteRoles[role];
- identity.querySelector('small').textContent=employee?'AGIC · Consulente':'Contesto dimostrativo';
- identity.querySelector('.avatar').textContent=employee?'FU':portalInitials(suiteRoles[role]).slice(0,2).toUpperCase();
- identity.setAttribute('aria-label',employee?'Apri il tuo profilo':'Vai alla Home');
- document.querySelectorAll('.sidebar-bottom [data-page]').forEach(control=>{control.hidden=!canOpenBase(control.dataset.page);});
- const bell=document.querySelector('#notifications');
- bell.hidden=!staff.includes(role);
- bell.querySelector('i').hidden=!(role==='employee'||localNotifications().some(item=>!item.read));
-}
-function initializeSuiteControls(){
- const select=document.querySelector('#role');
- select.innerHTML=Object.entries(suiteRoles).map(([value,label])=>`<option value="${value}">${label}</option>`).join('');
- select.value=role;
-}

@@ -80,10 +80,10 @@ function completedLessons(course,state=peopleStore){
  return course.lessons.filter(([id])=>state.lessons[course.id]?.includes(id)).length;
 }
 function onboardingComplete(item,state=peopleStore){
- if(item.document)return Boolean(state.documents[item.document]);
+ if(item.document)return Boolean(receiptAt(documentInfo(item.document),state));
  if(item.course){
   const course=portalCourses.find(row=>row.id===item.course);
-  return completedLessons(course,state)===course.lessons.length;
+  return course && courseHasCertificate(course);
  }
  return state.onboarding.includes(item.id);
 }
@@ -94,7 +94,7 @@ function onboarding(itemId){
   return `${portalBack('persone/onboarding','Torna al percorso')}<section class="panel portal-detail"><div class="section-line"><h2>${item.title}</h2>${onboardingComplete(item)?portalBadge('Completata','green'):portalBadge('Da completare','amber')}</div><p>${item.detail}</p>
    <div class="portal-actions">${item.href?`<a class="outline" href="${item.href}">Apri risorsa</a>`:''}${!item.document&&!item.course&&!onboardingComplete(item)?portalButton('onboard','Segna come completata',item.id,'primary'):''}</div></section>`;
  }
- return `<section class="panel"><div class="section-line"><h2>Il mio percorso</h2>${portalBadge(`${completed} di ${portalOnboarding.length} completate`)}</div>
+ return `${employeeHireLinks()}<section class="panel"><div class="section-line"><h2>Il mio percorso</h2>${portalBadge(`${completed} di ${portalOnboarding.length} completate`)}</div>
  <p class="portal-muted">Referente <a class="portal-inline-link" href="#persone/directory/giulia">Giulia Rossi</a></p>${portalProgress(completed,portalOnboarding.length,'Avanzamento onboarding')}
  ${portalRows(portalOnboarding.map(item=>actionRow('checklist','',item.title,item.detail,portalBadge(onboardingComplete(item)?'Completata':'Da fare',onboardingComplete(item)?'green':'amber'),'persone/onboarding/'+item.id)))}</section>`;
 }
@@ -109,7 +109,7 @@ function peoplePage(section,id){
  return peopleWorkspace('Persone','Colleghi, team e attività in azienda.',portalTabs('persone',tabs,active),body);
 }
 function documentState(doc){
- const entry=peopleStore.documents[doc.id];
+ const entry=receiptAt(doc);
  if(entry)return portalBadge(doc.action==='read'?'Presa visione':'Confermato in demo','green');
  if(doc.action)return portalBadge(doc.action==='read'?'Da leggere':'Da confermare','amber');
  return portalBadge('Disponibile');
@@ -119,14 +119,17 @@ function documentsPage(section,id){
  const active=tabs.some(([key])=>key===section)?section:'personali';
  const docs=portalDocuments.filter(doc=>doc.tab===active);
  const doc=docs.find(row=>row.id===id);
+ if(id&&!doc)return suiteNoAccess();
+ const version=doc&&activeVersion(doc),receipt=doc&&receiptAt(doc);
+ const versionHistory=doc&&publishedVersions(doc);
  const body=doc?`${portalBack('documenti/'+active,'Torna ai documenti')}<section class="panel portal-detail">
  <div class="section-line"><h2>${doc.title}</h2>${documentState(doc)}</div>
- <dl class="portal-fields"><div><dt>Categoria</dt><dd>${doc.type}</dd></div><div><dt>Versione</dt><dd>${doc.version}</dd></div><div><dt>Data</dt><dd>${portalDate(doc.date)}</dd></div></dl>
- <p>Facsimile PDF</p>
- <div class="portal-actions"><a class="outline" href="documenti/${doc.file}" target="_blank" rel="noopener">Apri PDF <span class="portal-sr-only">(nuova scheda)</span></a><a class="outline" href="documenti/${doc.file}" download>Scarica</a>
- ${doc.action&&!peopleStore.documents[doc.id]?portalButton('document',doc.action==='read'?'Registra presa visione':'Conferma consegna in demo',doc.id,'primary'):''}</div>
- ${peopleStore.documents[doc.id]?`<p class="portal-muted">Registrazione locale del ${portalLabelDate(peopleStore.documents[doc.id])} · versione ${doc.version}</p>`:''}
- ${doc.action==='accept'?'<p class="portal-muted">La conferma di consegna viene salvata nell’anteprima.</p>':''}</section>`:
+ <dl class="portal-fields"><div><dt>Categoria</dt><dd>${doc.type}</dd></div><div><dt>Versione</dt><dd>${portalEscape(version.version)}</dd></div><div><dt>Data</dt><dd>${portalDate(version.date)}</dd></div></dl>
+ <p>${version.base?'Facsimile PDF':'Documento PDF pubblicato da HR'}</p>
+ <div class="portal-actions">${documentFile(doc,version)}${documentFile(doc,version,true)}
+ ${doc.action&&!receipt?portalButton('document',doc.action==='read'?'Registra presa visione':'Conferma consegna',doc.id,'primary').replace('<button ','<button data-document-version="'+portalEscape(version.version)+'" '):''}</div>
+ ${receipt?`<p class="portal-muted">Registrazione del ${portalLabelDate(receipt)} · versione ${portalEscape(version.version)}</p>`:''}
+ ${doc.action==='accept'?'<p class="portal-muted">La conferma di consegna viene salvata nell’anteprima.</p>' :''}</section>${documentEnvelopes(doc)}${versionHistory.length>1?specialPanel('Storico versioni',suiteList(versionHistory.slice().reverse().map(item=>'<strong>Versione '+portalEscape(item.version)+'</strong><span>'+portalDate(item.date)+'</span>'+(receiptAt(doc,peopleStore,item.version)?portalBadge('Confermata','green'):'')+documentFile(doc,item)))):''}`:
  `<section class="panel"><h2>${tabs.find(([key])=>key===active)[1]}</h2>${portalRows(docs.map(doc=>actionRow('file','',doc.title,`${doc.type} · ${portalDate(doc.date)}`,documentState(doc),`documenti/${active}/${doc.id}`)))}</section>`;
  return peopleWorkspace('Documenti','Consulta documenti, procedure e cedolini dimostrativi.',portalTabs('documenti',tabs,active),body);
 }
@@ -288,7 +291,7 @@ function configurePeopleForm(action,id){
   }));
  }
 }
-function applyPeopleAction(action,id){
+function applyPeopleAction(action,id,expectedVersion){
  const now=new Date().toISOString();
  return updatePeopleState(next=>{
   switch(action){
@@ -298,9 +301,16 @@ function applyPeopleAction(action,id){
    case 'event':
     next.eventAttendance=!next.eventAttendance;
     return next.eventAttendance?'Partecipazione confermata.':'Partecipazione annullata.';
-   case 'document':
-    next.documents[id] ||= now;
+   case 'document': {
+    const doc=documentInfo(id),version=doc&&activeVersion(doc).version;
+    if(role!=='employee'||!doc?.action||version!==expectedVersion)throw Error('Il documento è cambiato. Riapri la versione attuale.');
+    if(!receiptAt(doc,next,version)){
+     const ledger=next.documentReceipts||={};
+     (ledger[id]||=[]).push({person:'francesco',version,at:now});
+     if(version===doc.version)next.documents[id] ||= now;
+    }
     return 'Conferma registrata nel portale demo.';
+   }
    case 'lesson': {
     const [course,lesson]=id.split('|');
     const lessons=next.lessons[course] ||= [];
@@ -330,13 +340,17 @@ document.addEventListener('click',event=>{
  const {peopleAction:action,peopleId:id}=control.dataset;
  try{
   if(action.endsWith('-form'))configurePeopleForm(action,id);
-  else refreshPeople(applyPeopleAction(action,id),`[data-people-action="${action}"][data-people-id="${id}"]`);
+  else refreshPeople(applyPeopleAction(action,id,control.dataset.documentVersion),`[data-people-action="${action}"][data-people-id="${id}"]`);
  }catch(error){peopleAnnounce(error.message);}
 });
-peopleForm.addEventListener('submit',event=>{
+peopleForm.addEventListener('submit',async event=>{
  event.preventDefault();
  try{
-  const {message,path}=peopleDialogSubmit(new FormData(peopleForm));
+  const submit=peopleForm.querySelector('[type="submit"]');
+  if(submit.disabled)return;
+  submit.disabled=true;
+  let result;try{result=await peopleDialogSubmit(new FormData(peopleForm));}finally{submit.disabled=false;}
+  const {message,path}=result;
   peopleDialog.close();
   if(path)location.hash=path;
   else refreshPeople(message);

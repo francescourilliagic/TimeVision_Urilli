@@ -1,9 +1,9 @@
 # TimeVision Web
 
-Applicazione web dimostrativa per PC, adattata dall’app iPhone nell’identità AGIC approvata. Progetto statico senza compilazione: `dist/`.
+Portale TimeVision nell’identità AGIC. Il sito statico viene pubblicato da `dist/`.
 
 ## Uso e flussi
-Usare una finestra orizzontale larga almeno 1024 pixel CSS, con larghezza maggiore o uguale all’altezza. Finestre strette o verticali mostrano l’invito ad allargare la finestra o usare l’app su iPhone.
+La barra laterale raccoglie Timesheet, Presenze, Spese, Assenze, Commesse, Persone, Documenti, Crescita e Servizi. Su finestre strette si apre dal pulsante di navigazione. Le aree e le relative azioni seguono la vista di lavoro selezionata.
 
 Home su due righe; Timesheet con matrice della quindicina, dettaglio giornaliero e inspector destro; Spese, Assenze e Abilitazioni commesse in tabelle; Impostazioni su due colonne. Il Profilo si apre dal nome Francesco Urilli in basso nella barra laterale e non compare nel menu principale. Sono disponibili anche Supporto e dettagli.
 
@@ -22,7 +22,7 @@ Il calendario dimostrativo usa otto ore lun–ven. Restano le date e le assenze 
 ## Struttura
 - `dist/core/`: motore, traduzioni e componenti ripresi dall’app; la versione iPhone resta separata.
 - `dist/workspace.js`, `dist/workspace.css`: collegamento tra motore, navigazione web e Home approvata.
-- `dist/desktop.js`, `dist/desktop.css`: composizione desktop, tabelle, inspector, selettori ancorati e schermata di accesso per finestre non supportate; caricati dopo gli adattamenti precedenti.
+- `dist/desktop.js`, `dist/desktop.css`: composizione desktop, tabelle, inspector, selettori ancorati e menu per finestre strette; caricati dopo gli adattamenti precedenti.
 - `dist/home-template.js`, `dist/styles.css`: struttura e identità della Home web approvata.
 - `PRODUCT.md`, `DESIGN.md`, `DESKTOP-BRIEF.md`: contesto prodotto, sistema visivo e contratto della superficie desktop.
 
@@ -50,8 +50,10 @@ Aggiornamento: griglia giornaliera ripristinata, celle senza ore vuote; tre righ
 
 ## Persone, moduli e chargeability
 
-La voce **Persone e moduli** del menu apre l’estensione Factorial V2 in `dist/people/`, nello stesso progetto. Il catalogo mostra le aree disponibili al contesto selezionato. Timesheet, spese, assenze, commesse e preferenze continuano ad aprirsi nelle schermate originali. Le approvazioni demo effettuate dal portale leggono e aggiornano gli stessi dati TimeVision nel browser, quando le due pagine sono servite dallo stesso indirizzo.
+Le aree operative si aprono nello stesso documento della Home. Le schermate gestionali mostrano l’elenco, i dati della pratica, le azioni consentite e la cronologia. I link precedenti sotto `/people/` riaprono la destinazione nel portale. Il selettore Vista cambia il ruolo dimostrativo nella scheda del browser.
 
-Il grafico della Home usa le ore del Timesheet e adotta le stesse regole del riepilogo giornaliero. Le ore su clienti esterni sono chargeable. Ore AGIC e assenze approvate sono unchargeable. Le righe legacy già coperte da un’assenza approvata vengono conteggiate una sola volta. Il target dimostrativo resta 85%.
+Il grafico della Home e il riepilogo giornaliero usano i dati del Timesheet. Le ore su clienti esterni sono chargeable. Ore AGIC e assenze approvate sono unchargeable. Il calcolo riconosce le vecchie righe del Timesheet già coperte da un’assenza approvata. L’obiettivo dimostrativo è 85%.
 
-Per verificare l’integrazione tra le pagine, eseguire `node tests/people-integration.cjs` con Node, Playwright e Chrome installati. Il test apre un server temporaneo su loopback. La [mappa di copertura](COPERTURA-FACTORIAL.md) distingue i flussi dimostrativi dai requisiti ancora aperti.
+I sorgenti dei moduli si trovano in `src/personale/`. Dopo una modifica, eseguire `python3 scripts/build-people.py` per aggiornare JavaScript e CSS in `dist/`. Il modulo usa il router, il menu e l’archivio del Timesheet. Le pratiche e gli allegati vengono conservati nel browser.
+
+Le suite in `tests/` coprono navigazione e dati condivisi, flussi operativi tra ruoli, casi di concorrenza e regressioni di dominio. La mappa in `COPERTURA-FACTORIAL.md` registra flussi disponibili e requisiti ancora aperti.

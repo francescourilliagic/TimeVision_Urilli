@@ -7,25 +7,50 @@ function expenseChoices(){
   expense.id,expense.category+' · '+expense.date+' · '+cash(Math.round(expense.amount*100))
  ]);
 }
+function reviewExpense(id){
+ return TimeVision.snapshot().expenses.find(item=>item.id===id&&item.status==='Registrata');
+}
+async function reviewSnapshot(expense){
+ const payload=[expense.category,expense.date,expense.amount,expense.trace,expense.client,expense.project,expense.task,expense.note,expense.files||[]];
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(payload)));
+ return {title:expense.category,date:expense.date,amount:moneyCents(expense.amount),trace:expense.trace,files:expense.files?.length||0,receiptHash:Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')};
+}
+function reviewReceipts(row){
+ const expense=reviewExpense(row.data.expense);
+ if(!expense)return portalEmpty('La spesa collegata non è più disponibile.');
+ const attachments=(expense.files||[]).map(file=>{
+  const safe=/^data:(application\/pdf|image\/(?:jpeg|png|webp|gif));base64,[A-Za-z0-9+/=\s]+$/i.test(file.data);
+  return safe?`<a class="outline" href="${portalEscape(file.data)}" download="${portalEscape(file.name)}">${portalEscape(file.name)}</a>`:portalEscape(file.name);
+ });
+ return `<p>${cash(row.data.amount)} · ${portalDate(row.data.date)} · ${row.data.method==='Carta aziendale'?'Esclusa dal rimborso personale':'Pagamento personale'}</p>
+ <h3>Giustificativi</h3>${attachments.length?suiteList(attachments):portalEmpty('Nessun giustificativo allegato alla spesa.')}
+ ${expense.note?'<p>'+portalEscape(expense.note)+'</p>':''}`;
+}
 defineFlow('revisioni-spese','11','Revisione spese e rimborsi',{
  view:['employee','finance'],create:['employee'],own:['employee'],item:'revisione',start:'In verifica',display:['expense','method'],
  fields:[choice('expense','Spesa registrata',expenseChoices),choice('method','Modalità',['Personale','Carta aziendale']),noteField],
  describe:row=>row.data.title,
- beforeCreate(data,state){
-  const expense=TimeVision.snapshot().expenses.find(item=>item.id===data.expense&&item.status==='Registrata');
+ async beforeCreate(data,state){
+  const expense=reviewExpense(data.expense);
   if(!expense)throw Error('La spesa non è registrata o è stata modificata.');
-  if(ownRecords('revisioni-spese',state).some(row=>row.data.expense===expense.id&&row.status!=='Da correggere'&&row.status!=='Respinta'))throw Error('La spesa è già in verifica o è stata approvata.');
-  if(ownRecords('transazioni',state).some(row=>row.data.expense===expense.id)&&data.method!=='Carta aziendale')throw Error('La spesa risulta collegata a una carta aziendale.');
-  Object.assign(data,{title:expense.category,amount:moneyCents(expense.amount),date:expense.date,trace:expense.trace,files:expense.files?.length||0});
+  if(ownRecords('revisioni-spese',state).some(row=>row.data.expense===expense.id&&row.status!=='Respinta'))throw Error('Apri la revisione già presente per questa spesa.');
+  if(ownRecords('transazioni',state).some(row=>row.data.expense===expense.id)&&data.method!=='Carta aziendale')throw Error('Questa spesa è collegata a una carta aziendale.');
+  Object.assign(data,await reviewSnapshot(expense));
  },
- steps:[step('In verifica','Approvata','Approva giustificativo',['finance'],{
- apply(row,d,state){
-  const expense=TimeVision.snapshot().expenses.find(item=>item.id===row.data.expense&&item.status==='Registrata');
-  if(!expense || moneyCents(expense.amount)!==row.data.amount || expense.date!==row.data.date || expense.trace!==row.data.trace || (expense.files?.length||0)!==row.data.files)throw Error('La spesa è cambiata. Chiedi un nuovo controllo.');
-  if(row.data.method==='Personale'&&ownRecords('transazioni',state).some(item=>item.data.expense===expense.id))throw Error('Questo giustificativo risulta pagato con carta aziendale.');
- }}),step('In verifica','Da correggere','Chiedi correzione',['finance'],{fields:[decisionReason],apply:remember()}),
- step('In verifica','Respinta','Respingi spesa',['finance'],{fields:[decisionReason],apply:remember()})],
- extras:row=>`<p>${cash(row.data.amount)} · ${portalDate(row.data.date)} · ${row.data.files} allegati · ${row.data.method==='Carta aziendale'?'Rimborso personale non applicabile':'Esito pagamento separato'}</p>`
+ steps:[
+  step('In verifica','Approvata','Approva giustificativo',['finance'],{async apply(row,d,state){
+   const expense=reviewExpense(row.data.expense);
+   if(!expense||row.data.receiptHash!==(await reviewSnapshot(expense)).receiptHash)throw Error('Richiedi una correzione per acquisire e verificare la versione corrente della spesa.');
+   if(row.data.method==='Personale'&&ownRecords('transazioni',state).some(item=>item.data.expense===expense.id))throw Error('La spesa è collegata a una carta aziendale.');
+  }}),
+  step('In verifica','Da correggere','Chiedi correzione',['finance'],{fields:[decisionReason],apply:remember()}),
+  step('Da correggere','In verifica','Ripresenta giustificativo',['employee'],{fields:[noteField],async apply(row,d){
+   const expense=reviewExpense(row.data.expense);
+   if(!expense)throw Error('La spesa registrata non è disponibile.');
+   Object.assign(row.data,await reviewSnapshot(expense),d);
+  }}),
+  step('In verifica','Respinta','Respingi spesa',['finance'],{fields:[decisionReason],apply:remember()})
+ ],extras:reviewReceipts
 });
 defineFlow('carte','12','Carte aziendali',{
  view:['employee','finance'],create:['employee'],own:['employee'],item:'richiesta carta',start:'Richiesta',display:['title','limit','due'],

@@ -1,21 +1,21 @@
 (function(){
  const data=TimeVisionData;
- let {db}=data.initialize();
+ let db=TimeVisionWorkspace.read();
  const {dayDate:dt,toDay:iso,timeHours}=data;
  const accounting=day=>data.dayAccounting(db,day);
  const periodLocked=day=>data.periodState(db,day)!=='Aperto';
  const formatDate=(day,options)=>dt(day).toLocaleDateString('it-IT',options);
  function label(start,end){return Number(start.slice(8))+'–'+formatDate(end,{day:'numeric',month:'long',year:'numeric'});}
  function write(next){
-  localStorage.setItem(data.KEY,JSON.stringify(next));
+  TimeVisionWorkspace.save(next);
   db=next;
   window.dispatchEvent(new Event('timevision:change'));
  }
  function refresh(){
-  db=data.initialize().db;
+  db=TimeVisionWorkspace.read();
   window.dispatchEvent(new Event('timevision:change'));
  }
- addEventListener('storage',event=>{if(event.key===data.KEY)refresh();});
+ addEventListener('timevision:sync',refresh);
  addEventListener('pageshow',event=>{if(event.persisted)refresh();});
  function period(anchor=data.today()){
   const {start,end}=data.periodBounds(anchor),days=[];
@@ -32,15 +32,15 @@
  }
  function reviewRequests(){
   const periods=Object.values(db.periodSubmissions).map(row=>({
-   id:row.start,kind:'period',type:'Timesheet',summary:label(row.start,row.end||data.periodBounds(row.start).end)+' · '+row.hours+' ore',status:row.status,reason:row.reviewReason
+   id:row.start,kind:'period',type:'Timesheet',summary:label(row.start,row.end||data.periodBounds(row.start).end)+' · '+row.hours+' ore',status:row.status,reviewedAt:row.reviewedAt,reason:row.reviewReason
   }));
   const absences=db.absences.map(row=>({
    id:row.id,kind:'absence',type:row.type,summary:row.type==='Permesso'?`${row.from} · ${row.start}–${row.end}`:`${row.from} → ${row.to||row.from}`,
-   status:row.status,note:row.note,reason:row.reason
+   status:row.status,note:row.note,reviewedAt:row.reviewedAt,reason:row.reason
   }));
   const permissions=db.permissions.map(row=>{
    const project=data.clients.find(client=>client.id===row.client)?.projects.find(project=>project.id===row.project);
-   return {id:row.id,kind:'permission',type:'Abilitazione',summary:project?project.name+' · '+project.code:'Commessa',status:row.status,note:row.reason,reason:row.reviewReason};
+   return {id:row.id,kind:'permission',type:'Abilitazione',summary:project?project.name+' · '+project.code:'Commessa',status:row.status,note:row.reason,reviewedAt:row.reviewedAt,reason:row.reviewReason};
   });
   return [...periods,...absences,...permissions];
  }
@@ -73,11 +73,11 @@
   if(kind==='absence'){row.status=approve?'Approvata':'Respinta';row.reason=reason.trim();}
   if(kind==='permission')row.status=approve?'Attiva':'Respinta';
   row.reviewedAt=new Date().toISOString();
-  row.reviewReason=reason.trim();
+  row.reviewReason=reason.trim();row.reviewedBy='Responsabile';
   write(next);
  }
  function applyAbsenceVariation(requestId,id,original,change,from,to){
-  db=data.initialize().db;
+  db=TimeVisionWorkspace.read();
   if(db.absenceChanges?.[requestId])return;
   const row=db.absences.find(item=>item.id===id);
   if(row?.status!=='Approvata'||row.from!==original.from||(row.to||row.from)!==original.to)throw Error('L’assenza originale è cambiata.');

@@ -1,6 +1,6 @@
 # Desktop workspace
 
-Mode: Operate. Extension of the approved AGIC world for a person recording work at a computer. Landscape windows from 1024 CSS pixels; the native app serves iPhone.
+Mode: Operate. Extension of the approved AGIC world for a person recording work at a computer. Shared desktop workspace with a navigation drawer for narrow windows.
 
 ## Direction contract
 

@@ -68,7 +68,7 @@ defineScreen('preboarding','13','Il tuo preboarding',['prehire'],()=>{
  const progress=readSuite().preferences.prehire||[];
  return specialPanel('Ingresso demo · 1 dicembre 2026',`<p>Referente People Operations. Le attività del preboarding riguardano il primo giorno di lavoro.</p>
  ${portalProgress(progress.length,demoPrehireTasks.length,'Avanzamento preboarding')}${suiteList(demoPrehireTasks.map((task,index)=>`<strong>${task}</strong>
- ${index===2?'<a class="portal-inline-link" href="documenti/regolamento-esempio.pdf" target="_blank" rel="noopener">Apri facsimile</a>':''}
+ ${index===2?'<a class="portal-inline-link" href="people/documenti/regolamento-esempio.pdf" target="_blank" rel="noopener">Apri facsimile</a>':''}
  ${progress.includes(index)?portalBadge('Completata','green'):specialButton('Completa','prehire-task',String(index))}`))}`);
 });
 suiteCommand('prehire-task',id=>{

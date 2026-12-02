@@ -1,0 +1,105 @@
+/* Shared workspace shell, including the personnel modules. */
+.desktop-web .web-sidebar{display:flex;flex-direction:column;gap:0;background:var(--surface);border-right:1px solid var(--line);height:100dvh;overflow:hidden}
+.desktop-web .web-brand{padding-bottom:21px;flex:none}
+.desktop-web .web-sidebar nav{display:block;overflow:auto;scrollbar-width:thin;min-height:0;flex:1}
+.desktop-web .web-sidebar a:not(.web-brand),.desktop-web .tv-domains summary{
+ display:flex;align-items:center;gap:11px;min-height:37px;padding:8px 12px;margin:1px 0;border-radius:8px;color:var(--text-primary);text-decoration:none;font-size:calc(13px * var(--ui-scale,1));line-height:1.3;font-weight:500;cursor:pointer
+}
+.desktop-web .web-sidebar nav a:hover,.desktop-web .tv-domains summary:hover,.web-sidebar-bottom a:hover{background:var(--surface-secondary)}
+.desktop-web .web-sidebar a.selected{background:var(--soft);color:var(--pink);font-weight:650}
+.tv-rail-group{margin:11px 0 9px}
+.tv-rail-group p{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.025em;margin:0 12px 4px}
+.tv-domains{margin-top:11px;border-top:1px solid var(--line);padding-top:9px}
+.tv-domains summary{list-style:none}.tv-domains summary::-webkit-details-marker{display:none}
+.tv-domains summary svg:last-child{width:12px;margin-left:auto}.tv-domains[open] summary svg:last-child{transform:rotate(90deg)}
+.web-sidebar nav svg,.tv-home-tasks svg,.tv-domain-row svg,.tv-bell svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.desktop-web .web-sidebar .tv-domains a{padding-left:21px}
+.desktop-web .web-sidebar-bottom{margin:8px 0 0;flex:none;position:static;display:block}
+.desktop-web .web-account{display:flex;align-items:center;color:inherit;text-decoration:none}
+.tv-role{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.tv-role select{width:auto;max-width:171px;height:35px;border:1px solid var(--line);background:var(--surface);color:var(--text-primary);border-radius:8px;padding:0 9px;font:inherit;font-size:13px}
+.tv-bell{display:grid;place-items:center;color:var(--text-primary)}
+.tv-home-tasks{margin:22px 0 0;padding-top:14px;border-top:1px solid var(--line)}
+.tv-home-tasks h2{margin-bottom:8px}.tv-home-tasks a,.tv-domain-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;text-decoration:none;color:inherit;font-size:14px;border-bottom:1px solid var(--line)}.tv-home-tasks a:hover,.tv-domain-row:hover{color:var(--pink)}
+.tv-menu-toggle,.tv-menu-dismiss{display:none!important}
+.tv-hr{
+ --ink:var(--text-primary);--canvas:var(--page);--portal-surface:var(--surface);--portal-soft:var(--surface-secondary);--portal-interactive:var(--text-primary);--portal-interactive-ink:var(--surface);
+ --green:#176747;--orange:#ab5410;--radius:14px;--accent:var(--pink);--charge-blue:#0000cd;--charge-orange:#eb5e2d;--charge-orange-text:#a13b17;
+ color:var(--text-primary);font-family:inherit;font-size:calc(14px * var(--ui-scale,1));min-width:0
+}
+.desktop-web .tv-hr [hidden]{display:none!important}
+.desktop-web .tv-hr .intro{align-items:center;display:flex;gap:16px;justify-content:space-between;margin:0 0 22px}
+.desktop-web .tv-hr .intro h1{font-size:calc(28px * var(--ui-scale,1));line-height:1.2;letter-spacing:-.7px;margin:0;font-weight:650}
+.desktop-web .tv-hr .intro p{margin:6px 0 0;color:var(--muted);font-size:14px}
+.desktop-web .tv-hr .panel{background:var(--surface);color:var(--text-primary);border:1px solid var(--line);padding:20px 24px;border-radius:14px;min-width:0;box-shadow:none}
+.desktop-web .tv-hr .panel h2,.desktop-web .tv-hr dialog h2{font-size:18px;font-weight:650;letter-spacing:-.025em}
+.desktop-web .tv-hr .panel h3{font-size:15px}
+.desktop-web .tv-hr :is(select,input:not([type=checkbox]),textarea){background:var(--surface);color:var(--text-primary);border:1px solid var(--line);border-radius:8px;font-size:14px}
+.desktop-web .tv-hr .primary{background:linear-gradient(110deg,#c74318,#cc303d,#bd0067);color:white;min-height:38px;border:0}
+.desktop-web .tv-hr :is(.outline,.filterbar button,.icon-button){background:var(--surface);color:var(--text-primary);border:1px solid var(--line);border-radius:8px}
+.desktop-web .tv-hr .filterbar [aria-pressed=true]{background:var(--soft);color:var(--pink)}
+.desktop-web .tv-hr .panel .rows,.desktop-web .tv-hr .panel .portal-history{padding:0}
+.desktop-web .tv-hr .table-wrap{width:100%;overflow:auto;max-height:67vh}
+.desktop-web .tv-hr table{width:100%;border-collapse:collapse;margin:0;font-variant-numeric:tabular-nums}
+.desktop-web .tv-hr th,.desktop-web .tv-hr td{padding:12px;text-align:left;color:var(--text-primary);font-size:13px;border-bottom:1px solid var(--line)}
+.desktop-web .tv-hr thead th{position:sticky;top:0;background:var(--surface-secondary);color:var(--muted);font-weight:600}
+.desktop-web .tv-hr .portal-tabs{display:flex;overflow-x:auto;gap:16px;flex-wrap:wrap;margin:0 0 17px;padding:0 0 1px;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0}
+.desktop-web .tv-hr .portal-tabs a{color:var(--muted);font-size:14px;font-weight:550;padding:10px 0;border:0;border-bottom:2px solid transparent;border-radius:0}
+.desktop-web .tv-hr .portal-tabs a[aria-current=page]{color:var(--pink);border-color:currentColor;background:none}
+.desktop-web .tv-hr .portal-back{padding:0;margin-bottom:14px}
+.tv-area-layout,.tv-record-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,34%);gap:22px;align-items:start}
+.desktop-web .tv-hr .tv-domain-row svg{width:14px}
+.desktop-web .tv-hr dialog{color:var(--ink);background:var(--surface);border:1px solid var(--line);padding:22px;border-radius:16px;max-height:85dvh;overflow:auto}
+.desktop-web .tv-hr dialog::backdrop{background:#15121b66}
+.desktop-web .tv-hr .badge{display:inline-flex;align-items:center;width:max-content;max-width:100%;height:auto}
+.desktop-web.dark-mode .tv-hr{--green:#80d4a8;--charge-blue:#a2afff;--charge-orange-text:#ffad88}
+.desktop-web.dark-mode .tv-hr .badge,.desktop-web.dark-mode .tv-hr .date-box,.desktop-web.dark-mode .tv-hr .quick{background:var(--surface-secondary);color:var(--text-primary)}
+.desktop-web.dark-mode .tv-hr .badge.green{color:#9fdbb6}.desktop-web.dark-mode .tv-hr .badge.amber{color:#f2c588}
+@media(max-width:1023px){
+ .desktop-web{--desktop-rail:0px;--desktop-pad:18px;--desktop-bar:56px}
+ .desktop-web #web-topbar{inset:0 0 auto 0;padding:0 14px;justify-content:flex-start;gap:10px}
+ .desktop-web #web-topbar .topbar-actions{margin-left:auto;gap:4px}
+ .desktop-web #app>.screen{inset:var(--desktop-bar) 0 auto!important;width:100%!important;height:calc(100dvh - var(--desktop-bar))!important;padding:18px var(--desktop-pad)!important}
+ .desktop-web .tv-menu-toggle{display:grid!important;place-items:center}
+ .desktop-web .web-sidebar{display:none}
+ .desktop-web.tv-menu-open .web-sidebar{display:flex;position:fixed;inset:var(--desktop-bar) auto 0 0;width:min(290px,84vw);height:calc(100dvh - var(--desktop-bar));padding:12px 14px;z-index:24}
+ .desktop-web.tv-menu-open .web-sidebar nav{display:block;height:auto;overflow:auto}
+ .desktop-web.tv-menu-open .web-sidebar .web-brand{display:none}
+ .desktop-web.tv-menu-open .tv-menu-dismiss{display:block!important;position:fixed;inset:var(--desktop-bar) 0 0;z-index:20;background:#15121b50;border:0}
+ .desktop-web .desktop-home-top,.desktop-web .desktop-home-bottom{grid-template-columns:minmax(0,1fr);gap:18px}
+ .desktop-web .tv-home .context-column{display:block}
+ .desktop-web .desktop-home .web-period-home,.desktop-web .desktop-home .performance{padding:20px}
+ .desktop-web .desktop-split{grid-template-columns:minmax(0,1fr);position:relative}
+ .desktop-web .desktop-split .desktop-inspector{position:absolute;inset:0 0 0 auto;width:min(100%,450px);max-width:100vw;background:var(--surface);z-index:3;overflow:auto}
+ .desktop-web .desktop-split .desktop-context{width:100%}
+ .desktop-web .desktop-review-layout,.tv-area-layout,.tv-record-layout{grid-template-columns:minmax(0,1fr)}
+ .desktop-web .desktop-period-toolbar{flex-wrap:wrap}
+ .desktop-web .web-page-settings .settings-page{grid-template-columns:minmax(0,1fr)}
+ .desktop-web #app>.bottom-action{left:0;right:0}
+}
+@media(max-width:600px){
+ .desktop-web{--desktop-pad:12px}
+ .tv-role>span,.desktop-web #web-topbar .breadcrumb span,.desktop-web #web-topbar .breadcrumb strong{display:none}
+ .tv-role select{max-width:119px}
+ .desktop-web .desktop-home .web-period-home{display:block}
+ .desktop-web .tv-hr .suite-detail-grid,.desktop-web .tv-hr .suite-home,.desktop-web .tv-hr .suite-areas{grid-template-columns:minmax(0,1fr)}
+ .desktop-web .tv-hr .panel{padding:16px}
+ .desktop-web .tv-hr .intro h1{font-size:24px}
+ .desktop-web .tv-hr .portal-tabs{gap:12px;flex-wrap:nowrap;white-space:nowrap}
+ .desktop-web .desktop-home .line-chart{min-width:0}
+ .desktop-web .desktop-home .performance{overflow:hidden}
+}
+.web-sidebar-bottom svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.tv-profile-links{display:flex;flex-wrap:wrap;gap:14px;margin-top:18px}.tv-profile-links a{color:var(--pink);font-weight:600}
+@media(max-width:1023px){.desktop-web .desktop-home-bottom>.performance{order:0}.desktop-web .desktop-home-bottom>.desktop-work-column{order:1}}
+.tv-native-related{display:flex;flex-wrap:wrap;gap:18px;padding:16px 0;border-top:1px solid var(--line);margin-top:18px}
+.tv-native-related a{font-size:14px;color:var(--pink);text-decoration:none}.tv-native-related a:hover{text-decoration:underline}
+.tv-register-detail{display:grid;grid-template-columns:minmax(170px,25%) minmax(0,1fr);gap:20px;align-items:start}
+.tv-register-index{border-right:1px solid var(--line);padding-right:16px;max-height:65vh;overflow:auto}
+.tv-register-index h2{font-size:15px;margin:0 0 12px}
+.tv-register-index a{display:grid;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line);font-size:13px;border-radius:8px}
+.tv-register-index a[aria-current=page]{color:var(--pink);background:var(--soft)}
+.tv-register-detail .suite-detail-grid{grid-template-columns:minmax(0,1fr)}
+@media(max-width:900px){.tv-register-detail{display:block}.tv-register-index{display:none}}
+
+@media(max-width:1023px){.desktop-web #web-topbar .breadcrumb{display:block;font-weight:650;color:var(--text-primary)}}

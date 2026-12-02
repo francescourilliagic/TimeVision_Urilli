@@ -45,8 +45,8 @@ function appendRecord(state,table,record){
  return record;
 }
 function suiteCommit(mutator){
- const run=()=>{
-  const state=readSuite(),out=mutator(state);
+ const run=async()=>{
+  const state=readSuite(),out=await mutator(state);
   localStorage.setItem(suiteStorageKey,JSON.stringify(state));
   return out;
  };
@@ -154,9 +154,9 @@ suiteForm.addEventListener('submit',async event=>{
 });
 function createFlowRecord(module,form){
  const actor=role,data=parseSuiteFields(form,module.fields);
- return suiteCommit(state=>{
+ return suiteCommit(async state=>{
   if(actor!==role||!module.create.includes(role)||!canViewModule(module))throw Error('Il contesto non può creare questa pratica.');
-  module.beforeCreate?.(data,state);
+  await module.beforeCreate?.(data,state);
   const row={id:suiteId(),data,owner:role,status:module.start,revision:0,history:[]};
   recordEvent(row,module.createdText||'Pratica registrata');
   appendRecord(state,module.id,row);
@@ -171,11 +171,11 @@ function canEditFlow(module,row,actor=role){
 }
 function editFlowRecord(module,rowId,revision,form){
  const actor=role,data=parseSuiteFields(form,module.fields);
- return suiteCommit(state=>{
+ return suiteCommit(async state=>{
   const entries=ownRecords(module.id,state),row=entries.find(item=>item.id===rowId);
   if(actor!==role||!row||!canEditFlow(module,row)||row.revision!==revision)throw Error('La bozza è cambiata o non è più modificabile.');
   const peers={...state,tables:{...state.tables,[module.id]:entries.filter(item=>item.id!==rowId)}};
-  module.beforeCreate?.(data,peers);
+  await module.beforeCreate?.(data,peers);
   row.data={...row.data,...data};
   recordEvent(row,'Bozza aggiornata');
   addSuiteEvent(state,module.id,row.id,'Modifica bozza');
@@ -184,10 +184,10 @@ function editFlowRecord(module,rowId,revision,form){
 }
 function transitionFlowRecord(module,rowId,revision,transition,form){
  const actor=role,fields=transition.fields||[],data=parseSuiteFields(form,fields);
- return suiteCommit(state=>{
+ return suiteCommit(async state=>{
   const row=ownRecords(module.id,state).find(record=>record.id===rowId);
   if(actor!==role||!row||!canAct(module,row,transition)||row.revision!==revision)throw Error('La pratica è cambiata. Chiudi, ricarica e riprova.');
-  const nextStatus=transition.apply?.(row,data,state)||transition.to;
+  const nextStatus=await transition.apply?.(row,data,state)||transition.to;
   row.status=nextStatus;
   recordEvent(row,transition.label);
   addSuiteEvent(state,module.id,rowId,transition.label);
@@ -200,5 +200,5 @@ function suiteNoAccess(){
  return `${heading('Accesso limitato','Questa pagina appartiene a un altro contesto demo.')}<section class="panel portal-detail"><h2>Moduli disponibili</h2><p>Consulta le sezioni assegnate a ${suiteRoles[role]}.</p>${suiteLink('','Apri i moduli')}</section>`;
 }
 function catalogCards(areas){
- return areas.map(area=>`<a class="suite-area" href="${area.href}" data-suite-match="${portalEscape(area.title+' '+area.summary)}"><strong>${portalEscape(area.title)}</strong><span>${portalEscape(area.summary)}</span>${icon('chevron')}</a>`).join('');
+ return areas.map(area=>`<a class="suite-area" href="${area.href}" data-area-id="${area.id}" data-suite-match="${portalEscape(area.title+' '+area.summary)}"><strong>${portalEscape(area.title)}</strong><span>${portalEscape(area.summary)}</span>${icon('chevron')}</a>`).join('');
 }
