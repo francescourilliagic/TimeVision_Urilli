@@ -23,11 +23,6 @@ const areaAlternatives={
  '46':[['cicli-retributivi','Cicli retributivi']],
  '47':[['migrazione-campi','Migrazione dei campi']]
 };
-const relatedPageAreas={
- profilo:['02'],presenze:['05','06'],assenze:['08','09'],commesse:['10'],spese:['11','12'],
- approvazioni:['04'],persone:['03','13','24','25'],documenti:['16','31'],crescita:['18','19','20','21','22','23'],
- servizi:['26','27','28','29','30','45'],statistiche:['36']
-};
 function canOpenBase(target,sub='',actor=role){
  if(target==='home'||target==='moduli')return true;
  if(actor==='prehire'||actor==='casekeeper')return false;
@@ -64,29 +59,8 @@ function resolveSuiteArea(area){
  const alternative=activeAreaLinks(area.id)[0];
  return alternative?{...area,href:'#moduli/'+alternative[0]}:null;
 }
-function relatedLinks(areaIds,skip){
- const selected=suiteAreas.filter(area=>areaIds.includes(area.id));
- const links=new Map();
- for(const area of selected){
-  const resolved=resolveSuiteArea(area);
-  if(resolved&&resolved.href!==skip)links.set(resolved.href,resolved.title);
-  for(const [id,title] of activeAreaLinks(area.id)){
-   const url='#moduli/'+id;
-   if(url!==skip)links.set(url,title);
-  }
- }
- return [...links].map(([url,label])=>`<a class="outline" href="${url}">${portalEscape(label)}</a>`).join('');
-}
-function suitePageLinks(active,sub){
- const areas=relatedPageAreas[active];
- if(!areas)return '';
- if(active==='persone'&&sub==='onboarding')return '';
- const direct='#'+active+(sub?'/'+sub:'');
- const links=relatedLinks(areas,direct);
- return links?`<nav class="suite-shortcuts" aria-label="Funzioni collegate">${links}</nav>`:'';
-}
 function suiteCatalog(){
- const areas=suiteAreas.map(resolveSuiteArea).filter(Boolean);
+ const areas=suiteAreas.map(resolveSuiteArea).filter(area=>area&&!(role==='employee'&&employeeOwner(area.href.slice(1))));
  const priority={hr:['hr','crescita'],recruiter:['hr'],finance:['finance','analisi'],procurement:['finance'],it:['it','admin'],
   admin:['admin'],director:['analisi','finance'],facilities:['azienda','lavoro'],project:['lavoro','finance'],tutor:['hr'],
   manager:['lavoro','personale'],casekeeper:['riservato'],prehire:['hr']}[role]||[];
@@ -184,7 +158,7 @@ function suitePage(id,rowId){
  if(!canViewModule(module))return suiteNoAccess();
  const group=suiteAreas.find(area=>area.id===module.area)?.group;
  const listPath='moduli/'+id;
- const tabs=group?operationalTabs(listPath,group):'';
+ const tabs=group&&!(role==='employee'&&employeeOwner(listPath))?operationalTabs(listPath,group):'';
  let body;
  if(suiteWorkflows.has(id)){
   const records=ownRecords(id).filter(row=>canSeeRecord(module,row));

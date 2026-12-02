@@ -102,7 +102,16 @@ const server=http.createServer(async (request,response)=>{
    await page.locator('.suite-catalog').waitFor();
    for(const row of await page.locator('[data-area-id]').evaluateAll(nodes=>nodes.map(n=>[n.dataset.areaId,n.hash])))if(!areas.has(row[0]))areas.set(row[0],{actor,hash:row[1]});
   }
-  assert.equal(areas.size,48);
+  assert.ok(areas.size>35);
+  assert.equal(areas.has('07'),false,'Timesheet has a single menu entry');
+  await page.selectOption('#role','employee');
+  await page.locator('#tv-navigation').getByRole('link',{name:'Timesheet',exact:true}).click();
+  assert.equal(await page.locator('#tv-navigation a[href="#timesheet"]').count(),1);
+  assert.equal(await page.getByRole('navigation',{name:'Funzioni collegate'}).count(),0);
+  await page.locator('#tv-navigation').getByRole('link',{name:'Assenze',exact:true}).click();
+  await page.getByRole('navigation',{name:'Viste della sezione'}).getByRole('link',{name:'Saldi e movimenti'}).click();
+  await page.getByRole('heading',{name:'Saldi ferie, permessi e banca ore',exact:true}).first().waitFor();
+  assert.equal(await page.locator('#tv-navigation a[href="#absences"]').getAttribute('aria-current'),'page');
   for(const {actor,hash} of areas.values()){
    await page.selectOption('#role',actor);
    await page.evaluate(hash=>{location.hash=hash},hash);

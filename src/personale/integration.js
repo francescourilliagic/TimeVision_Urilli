@@ -13,6 +13,32 @@ let workspaceGroup='';
 const sessionRole=sessionStorage.getItem('timevision-actor');
 if(Object.hasOwn(suiteRoles,sessionRole))role=sessionRole;
 
+const personalWorkspaceTabs={
+ presenze:[['presenze','Presenze'],['moduli/turni','Turni'],['moduli/cambi-turno','Cambi turno'],['moduli/rettifiche-presenza','Rettifiche']],
+ absences:[['absences','Richieste'],['moduli/saldi','Saldi e movimenti'],['moduli/variazioni-assenze','Variazioni']],
+ expenses:[['expenses','Note spese'],['moduli/revisioni-spese','Revisioni e rimborsi'],['moduli/carte','Carte aziendali']],
+ permissions:[['permissions','Abilitazioni commesse'],['moduli/assegnazioni','Assegnazioni']],
+ profile:[['profile','Profilo'],['moduli/dati-personali','Dati personali'],['moduli/rapporto','Rapporto di lavoro'],['moduli/rettifiche','Rettifiche']],
+ persone:[['persone/directory','Directory'],['persone/organigramma','Organigramma'],['persone/onboarding','Onboarding'],['persone/community','Community'],['moduli/kudos','Riconoscimenti']],
+ documenti:[['documenti/personali','Personali'],['documenti/aziendali','Aziendali'],['documenti/cedolini','Cedolini'],['moduli/firme','Firme']],
+ crescita:[['crescita/formazione','Formazione'],['crescita/certificazioni','Certificazioni'],['crescita/competenze','Competenze'],['crescita/obiettivi','Obiettivi'],['crescita/incontri','Incontri 1:1'],['moduli/sondaggi','Sondaggi']],
+ servizi:[['servizi/ticket','Assistenza'],['servizi/dotazioni','Dotazioni'],['servizi/spazi','Sale e scrivanie'],['servizi/procedure','Procedure'],['moduli/applicazioni','Applicazioni']]
+};
+function employeeOwner(path){
+ const [base,...rest]=path.split('/');
+ const key=[nativeAliases[base]||base,...rest].join('/');
+ if(['timesheet','stats','settings','support','moduli/notifiche'].includes(key))return key;
+ return Object.entries(personalWorkspaceTabs).find(([root,tabs])=>key===root||tabs.some(([url])=>key===url||key.startsWith(url+'/')))?.[0];
+}
+function employeeTabs(path){
+ if(role!=='employee')return '';
+ const root=employeeOwner(path),tabs=personalWorkspaceTabs[root];
+ if(!tabs)return '';
+ const active=tabs.find(([href])=>path===href||path.startsWith(href+'/'))?.[0]||tabs[0][0];
+ const available=tabs.filter(([href])=>!href.startsWith('moduli/')||canViewModule(findSuiteModule(href.split('/')[1])));
+ if(available.length<2)return '';
+ return '<div class="tv-hr tv-contextual-tabs"><nav class="portal-tabs tv-operational-tabs" aria-label="Viste della sezione">'+available.map(([href,label])=>`<a href="#${href}" ${active===href?'aria-current="page"':''}>${label}</a>`).join('')+'</nav></div>';
+}
 function domainEntries(key){
  const entries=new Map();
  for(const area of suiteAreas.filter(item=>item.group===key)){
@@ -24,6 +50,7 @@ function domainEntries(key){
    if(!entries.has(href))entries.set(href,{label:mod.title,description:mod.description||''});
   }
  }
+ if(role==='employee')for(const href of entries.keys())if(employeeOwner(href.slice(1)))entries.delete(href);
  return entries;
 }
 function permits(path){
@@ -54,6 +81,7 @@ function approvals(){
 function areaDestination(path){
  const [base,group]=path.split('/');
  if(base==='area'&&Object.hasOwn(domainNames,group)&&!(role==='project'&&group==='crescita')){
+  if(role==='employee'&&group==='lavoro'&&!domainEntries(group).size)return 'timesheet';
   workspaceGroup=group;
   return domainEntries(group).keys().next().value?.slice(1)||path;
  }
@@ -68,6 +96,7 @@ function domainTabKey(path,group){
  }).sort((a,b)=>b.length-a.length)[0];
 }
 function contextualTabs(path){
+ if(role==='employee')return employeeTabs(path);
  return workspaceGroup&&domainTabKey(path,workspaceGroup)&&!path.startsWith('moduli/')?
   '<div class="tv-hr tv-contextual-tabs">'+operationalTabs(path,workspaceGroup)+'</div>':'';
 }
@@ -120,7 +149,11 @@ function content(path){
  else if(page==='approvazioni')body=detail?heading('Approvazioni')+detailWorkspace(reviewList(),reviewDetail(section,detail),'approvazioni'):approvals();
  else if(page==='statistiche')body=chargeabilityPage();
  else body=peopleDetailWorkspace();
- return '<div class="tv-hr" id="main" data-workspace-route="'+portalEscape(path)+'">'+contextualTabs(path)+(body||suiteNoAccess())+(permits(path)?suitePageLinks(page,section):'')+'</div>';
+ if(role==='employee'&&permits(path)&&employeeOwner(path)&&['persone','documenti','crescita','servizi'].includes(page)){
+  const template=document.createElement('template');template.innerHTML=body;
+  template.content.querySelector('nav.portal-tabs')?.remove();body=template.innerHTML;
+ }
+ return '<div class="tv-hr" id="main" data-workspace-route="'+portalEscape(path)+'">'+(permits(path)?contextualTabs(path):'')+(body||suiteNoAccess())+'</div>';
 }
 function render(){
  const host=document.querySelector('#main.tv-hr');
@@ -135,7 +168,7 @@ function homeTasks(){
  '<a href="#moduli/attivita">Tutte le attività'+icon('chevron')+'</a></section>';
 }
 function sidebar(current,avatar){
- const base=current.split('/')[0];
+ const base=role==='employee'?(employeeOwner(current)||current.split('/')[0]):current.split('/')[0];
  const lists=[];
  function link(path,label,mark,active=false){
   return `<a href="#${path}" title="${portalEscape(label)}" ${active?'aria-current="page" class="selected"':''}>${icon(mark)}<span>${portalEscape(label)}</span></a>`;
@@ -163,11 +196,6 @@ function sidebar(current,avatar){
  <div class="web-sidebar-bottom">${bottom}<a class="web-account" href="#${role==='employee'?'profile':'home'}">${avatar}<span><strong>${role==='employee'?'Francesco Urilli':suiteRoles[role]}</strong><small>AGIC Technology</small></span></a></div></aside><button class="tv-menu-dismiss" tabindex="-1" aria-label="Chiudi navigazione"></button>`;
 }
 paths.search='M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0m-1.5 4.5 6 6';
-function relatedNative(route){
- const ids={expenses:['revisioni-spese','transazioni'],absences:['saldi','variazioni-assenze','calendario-team'],permissions:['assegnazioni'],profile:['dati-personali','rapporto'],timesheet:['attivita'],stats:['report']};
- const entries=(ids[route]||[]).map(findSuiteModule).filter(mod=>canViewModule(mod));
- return entries.length?'<nav class="tv-native-related" aria-label="Funzioni collegate">'+entries.map(mod=>`<a href="#moduli/${mod.id}">${portalEscape(mod.title)}</a>`).join('')+'</nav>':'';
-}
 function controls(){
  return `<label class="tv-role"><span>Vista</span><select id="role" aria-label="Vista di lavoro">${Object.entries(suiteRoles).map(([id,label])=>`<option value="${id}" ${role===id?'selected':''}>${label}</option>`).join('')}</select></label>`+
  (staff.includes(role)?`<a class="icon-btn tv-bell" aria-label="Notifiche" href="#moduli/notifiche">${icon('bell')}</a>`:'');
@@ -179,4 +207,4 @@ document.addEventListener('click',event=>{
  if(button){filter=button.dataset.tvReviewFilter;render();}
 });
 filter='pending';
-window.TimeVisionHR={content,sidebar,controls,relatedNative,homeTasks,actor:()=>role,changeActor,nativeAllowed,permits,title,areaDestination,contextualTabs,handles:key=>Object.hasOwn(basePages,key)};
+window.TimeVisionHR={content,sidebar,controls,homeTasks,actor:()=>role,changeActor,nativeAllowed,permits,title,areaDestination,contextualTabs,handles:key=>Object.hasOwn(basePages,key)};

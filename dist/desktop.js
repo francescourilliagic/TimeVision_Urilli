@@ -102,8 +102,7 @@ desktopBody=function(body){
   return '<div class="web-page web-page-period-review">'+node.innerHTML+'</div>';
  }
  if(view==='profile'&&screen==='main'){const node=document.createElement('div');node.innerHTML=body;node.querySelector('[data-action="permissions"]')?.remove();body=node.innerHTML;}
- const links=(screen==='main'||screen==='permissions')?TimeVisionHR.relatedNative(webRoute()):'';
- return desktopPreviousBody(body)+links;
+ return desktopPreviousBody(body);
 };
 const desktopPreviousRender=render;
 let desktopLastPage='',desktopContextTop=0;
