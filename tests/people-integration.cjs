@@ -98,6 +98,14 @@ const server=http.createServer(async (request,response)=>{
   assert.equal(await davide.evaluate(row=>getComputedStyle(row).backgroundColor),absenceFill);
   await davide.click();
   await page.locator('.tv-operational-inspector').getByRole('heading',{name:'Davide Costa'}).waitFor();
+  await page.evaluate(()=>location.hash='persone/onboarding');
+  const onboarding=page.locator('a.action-row[href^="#persone/onboarding/"]').first();
+  await onboarding.hover();
+  const geometry=await onboarding.evaluate(row=>{
+   const panel=row.closest('.panel').getBoundingClientRect(),box=row.getBoundingClientRect();
+   return [box.left-panel.left,panel.right-box.right,getComputedStyle(row).backgroundColor];
+  });
+  assert.deepEqual(geometry,[1,1,absenceFill]);
   await page.evaluate(()=>location.hash='persone/organigramma');
   await page.locator('.tv-org-children').getByRole('link',{name:/Francesco Urilli/}).click();
   await page.locator('.tv-org-ancestors').getByRole('link',{name:/Giulia Rossi/}).waitFor();

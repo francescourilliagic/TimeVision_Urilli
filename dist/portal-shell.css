@@ -31,7 +31,7 @@
 .desktop-web .tv-hr .intro{align-items:center;display:flex;gap:16px;justify-content:space-between;margin:0 0 22px}
 .desktop-web .tv-hr .intro h1{font-size:calc(28px * var(--ui-scale,1));line-height:1.2;letter-spacing:-.7px;margin:0;font-weight:650}
 .desktop-web .tv-hr .intro p{margin:6px 0 0;color:var(--muted);font-size:14px}
-.desktop-web .tv-hr .panel{background:var(--surface);color:var(--text-primary);border:1px solid var(--line);padding:20px 24px;border-radius:14px;min-width:0;box-shadow:none}
+.desktop-web .tv-hr .panel{background:var(--surface);color:var(--text-primary);border:1px solid var(--line);--tv-panel-inline-padding:24px;padding:20px var(--tv-panel-inline-padding);border-radius:14px;min-width:0;box-shadow:none}
 .desktop-web .tv-hr .panel h2,.desktop-web .tv-hr dialog h2{font-size:18px;font-weight:650;letter-spacing:-.025em}
 .desktop-web .tv-hr .panel h3{font-size:15px}
 .desktop-web .tv-hr :is(select,input:not([type=checkbox]),textarea){background:var(--surface);color:var(--text-primary);border:1px solid var(--line);border-radius:8px;font-size:14px}
@@ -83,7 +83,7 @@
  .tv-role select{max-width:119px}
  .desktop-web .desktop-home .web-period-home{display:block}
  .desktop-web .tv-hr .suite-detail-grid,.desktop-web .tv-hr .suite-home,.desktop-web .tv-hr .suite-areas{grid-template-columns:minmax(0,1fr)}
- .desktop-web .tv-hr .panel{padding:16px}
+ .desktop-web .tv-hr .panel{--tv-panel-inline-padding:16px;padding:16px}
  .desktop-web .tv-hr .intro h1{font-size:24px}
  .desktop-web .tv-hr .portal-tabs{gap:12px;flex-wrap:nowrap;white-space:nowrap}
  .desktop-web .desktop-home .line-chart{min-width:0}
@@ -176,3 +176,12 @@
 .desktop-web .tv-hr .tv-directory-table tbody tr:has([aria-current="page"]){background:var(--soft)}
 .desktop-web .tv-hr .tv-directory-table .desktop-record-name{width:100%;min-height:40px}
 .desktop-web .tv-hr .tv-directory-table td:last-child svg{width:16px;height:16px;color:var(--muted)}
+
+.desktop-web .tv-hr .panel > .rows:has(> .action-row[href]),
+.desktop-web .tv-hr .panel > .suite-list:has(> .tv-record-row){
+ margin-inline:calc(-1 * var(--tv-panel-inline-padding));
+}
+.desktop-web .tv-hr .panel > .rows:has(> .action-row[href]) > .action-row,
+.desktop-web .tv-hr .panel > .suite-list:has(> .tv-record-row) > li{
+ padding-inline:var(--tv-panel-inline-padding);
+}
