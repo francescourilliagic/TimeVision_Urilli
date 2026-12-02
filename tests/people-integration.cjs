@@ -63,6 +63,10 @@ const server=http.createServer(async (request,response)=>{
   await page.evaluate(()=>location.hash='documenti/personali/contract');
   await page.getByRole('region',{name:'Dettaglio',exact:true}).getByRole('link',{name:/Apri PDF/}).waitFor();
   await page.getByRole('region',{name:'Elenco',exact:true}).getByRole('link',{name:/Contratto di lavoro/}).waitFor();
+  const selectedDoc=page.locator('.tv-operational-list a.action-row[aria-current="page"]');
+  await selectedDoc.hover();
+  assert.equal(await selectedDoc.evaluate(el=>getComputedStyle(el).borderTopLeftRadius),'9px');
+  assert.equal(await selectedDoc.evaluate(el=>getComputedStyle(el).boxShadow),'none');
   await page.getByRole('link',{name:'Chiudi dettaglio',exact:true}).click();
   assert.equal(await page.locator('.tv-operational-inspector').count(),0);
   await page.evaluate(()=>location.hash='stats');

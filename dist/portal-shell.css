@@ -151,3 +151,37 @@
 .tv-org-branch::before{top:0;height:18px}
 .tv-org-children{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
 .tv-org-leaf{margin:12px 0 0}
+
+/* Use the same rounded interaction states across native and HR records. */
+.desktop-web{--tv-interaction-radius:9px}
+.desktop-web :is(a,button,summary,input,select,textarea):focus-visible{
+ outline:2px solid var(--pink);outline-offset:2px;
+}
+.desktop-web :is(a,button,summary):where(:focus-visible):not(.portal-tabs a){
+ border-radius:var(--tv-interaction-radius);
+}
+.desktop-web :is(input,textarea,select):focus-visible{box-shadow:none}
+.desktop-web .tv-hr :is(.action-row,.suite-area)[href]{
+ border-radius:var(--tv-interaction-radius);padding-inline:10px;
+}
+.desktop-web .tv-hr :is(.action-row,.suite-area)[href]:is(:hover,:focus-visible){
+ background:var(--surface-secondary);box-shadow:none;
+}
+.desktop-web .tv-hr :is(.action-row,.suite-area)[aria-current="page"]{
+ background:var(--soft);color:var(--pink);
+}
+.desktop-web :is(.desktop-record-table,.tv-hr .table-wrap table){
+ border-collapse:separate;border-spacing:0;
+}
+.desktop-web :is(.desktop-record-table,.tv-hr .table-wrap table) tbody tr:has(a[href],button:not(:disabled)):is(:hover,:focus-within) > :is(th,td){
+ background:var(--surface-secondary);
+}
+.desktop-web :is(.desktop-record-table,.tv-hr .table-wrap table) tbody tr:is(.current-record,:has([aria-current="page"])) > :is(th,td){
+ background:var(--soft);
+}
+.desktop-web :is(.desktop-record-table,.tv-hr .table-wrap table) tbody tr > :is(th,td):first-child{
+ border-start-start-radius:var(--tv-interaction-radius);border-end-start-radius:var(--tv-interaction-radius);
+}
+.desktop-web :is(.desktop-record-table,.tv-hr .table-wrap table) tbody tr > :is(th,td):last-child{
+ border-start-end-radius:var(--tv-interaction-radius);border-end-end-radius:var(--tv-interaction-radius);
+}
