@@ -67,6 +67,15 @@ const server=http.createServer(async (request,response)=>{
   assert.equal(await page.locator('.tv-operational-inspector').count(),0);
   await page.evaluate(()=>location.hash='stats');
   await page.locator('#home-performance').waitFor();
+  await page.evaluate(()=>location.hash='persone/organigramma');
+  await page.locator('.tv-org-children').getByRole('link',{name:/Francesco Urilli/}).click();
+  await page.locator('.tv-org-ancestors').getByRole('link',{name:/Giulia Rossi/}).waitFor();
+  await page.locator('.tv-org-ancestors').getByRole('link',{name:/Giulia Rossi/}).click();
+  await page.getByRole('heading',{name:/Riporti diretti/}).waitFor();
+  await page.getByRole('link',{name:'Apri scheda persona'}).click();
+  await page.locator('.tv-operational-inspector').getByRole('heading',{name:'Giulia Rossi'}).waitFor();
+  await page.evaluate(()=>location.hash='stats');
+  await page.locator('#home-performance').waitFor();
   const base=await page.evaluate(()=>{
    const totals=TimeVisionData.chargeability(db,2026);
    return {total:totals.annual.percent,day:homeReferenceDay(),entries:db.entries.map(item=>item.id),nov:totals.months[10]};

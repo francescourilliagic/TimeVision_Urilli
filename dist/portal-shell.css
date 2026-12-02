@@ -132,3 +132,22 @@
 }
 .tv-contextual-tabs{margin-bottom:14px}
 .desktop-web .tv-contextual-tabs .portal-tabs{margin-bottom:0}
+
+.tv-org-toolbar{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:14px 0}
+.tv-org-toolbar label{display:grid;gap:5px;font-weight:600}
+.tv-org-toolbar [data-org-person]+button{min-width:210px}
+.tv-org-tree{padding:24px 12px;text-align:center;border-radius:12px;background:var(--surface-secondary)}
+.tv-org-tree h3{margin:0 0 12px;color:var(--muted)}
+.tv-org-tree h3 span{font-variant-numeric:tabular-nums;margin-left:4px}
+.tv-org-ancestors,.tv-org-current{display:grid;justify-items:center}
+.desktop-web .tv-hr .tv-org-node{position:relative;display:flex;align-items:center;text-align:left;gap:10px;width:min(100%,260px);min-height:64px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text-primary)}
+.tv-org-node-name{display:grid;gap:3px;min-width:0}
+.tv-org-node-name small,.tv-org-count,.tv-org-leaf{color:var(--muted)}
+.tv-org-count{margin-left:auto;font-variant-numeric:tabular-nums}
+.desktop-web .tv-hr .tv-org-node:hover,.desktop-web .tv-hr .tv-org-node[aria-current]{border-color:var(--pink);background:var(--soft)}
+.tv-org-ancestors .tv-org-node{margin-bottom:20px}
+.tv-org-ancestors .tv-org-node::after,.tv-org-branch::before{content:"";position:absolute;background:var(--muted);opacity:.5;width:1px;height:20px;left:50%;top:100%}
+.tv-org-branch{position:relative;padding-top:24px}
+.tv-org-branch::before{top:0;height:18px}
+.tv-org-children{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.tv-org-leaf{margin:12px 0 0}

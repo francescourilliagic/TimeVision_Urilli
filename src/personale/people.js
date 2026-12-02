@@ -105,7 +105,7 @@ function community(){
 function peoplePage(section,id){
  const tabs=[['directory','Directory'],['organigramma','Organigramma'],['onboarding','Onboarding'],['community','Community']];
  const active=tabs.some(([key])=>key===section)?section:'directory';
- const body={directory:()=>id?showPerson(portalPerson(id)):directory(),organigramma:orgChart,onboarding:()=>onboarding(id),community}[active]();
+ const body={directory:()=>id?showPerson(portalPerson(id)):directory(),organigramma:()=>orgChart(id),onboarding:()=>onboarding(id),community}[active]();
  return peopleWorkspace('Persone','Colleghi, team e attività in azienda.',portalTabs('persone',tabs,active),body);
 }
 function documentState(doc){

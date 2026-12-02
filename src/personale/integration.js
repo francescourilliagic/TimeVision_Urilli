@@ -94,7 +94,7 @@ function peopleDetailWorkspace(){
  const draw=peoplePages[page];
  if(!draw)return '';
  const body=draw(section,detail);
- if(!detail||!['persone','documenti','crescita','servizi'].includes(page))return body;
+ if(!detail||(page==='persone'&&section==='organigramma')||!['persone','documenti','crescita','servizi'].includes(page))return body;
  const path=page+'/'+section;
  const list=document.createElement('template');
  const inspector=document.createElement('template');
