@@ -103,3 +103,16 @@
 @media(max-width:900px){.tv-register-detail{display:block}.tv-register-index{display:none}}
 
 @media(max-width:1023px){.desktop-web #web-topbar .breadcrumb{display:block;font-weight:650;color:var(--text-primary)}}
+
+.tv-project-surveys{display:grid;grid-template-columns:minmax(235px,34%) minmax(0,1fr);gap:18px;align-items:start}
+.tv-project-survey-row{display:flex;flex-direction:column;gap:4px;padding:12px;border-bottom:1px solid var(--line);border-radius:8px}
+.tv-project-survey-row:hover,.tv-project-survey-row[aria-current=page]{background:var(--soft);color:var(--pink)}
+.tv-project-survey-row small{color:var(--muted)}
+.desktop-web .tv-hr .tv-project-detail-tabs button{border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);padding:10px 0;font-weight:550;white-space:nowrap;cursor:pointer}
+.desktop-web .tv-hr .tv-project-detail-tabs button[aria-pressed=true]{border-color:var(--pink);color:var(--pink)}
+.tv-project-poll-bars{list-style:none;padding:0;display:grid;gap:12px}
+.tv-project-poll-bars li{display:grid;grid-template-columns:minmax(78px,1fr) minmax(40px,3fr) auto;align-items:center;gap:12px}
+.tv-project-poll-bars meter{width:100%;height:14px}
+.tv-project-poll-bars meter::-webkit-meter-bar{background:var(--surface-secondary);border:0}
+.tv-project-poll-bars meter::-webkit-meter-optimum-value{background:var(--pink)}
+@media(max-width:850px){.tv-project-surveys{grid-template-columns:minmax(0,1fr)}}

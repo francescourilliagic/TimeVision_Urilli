@@ -201,6 +201,7 @@ document.addEventListener('click',event=>{
  if(!control)return;
  const {suiteCreate,suiteEdit,suiteTransition,suiteId:id,suiteCommand:command}=control.dataset;
  const module=page==='moduli'?findSuiteModule(section):
+  role==='project'&&page==='area'&&section==='crescita'&&detail==='sondaggi'&&command==='poll-vote'?suiteSpecial.get('sondaggi'):
   page==='home'&&role==='prehire'?suiteSpecial.get('preboarding'):
   page==='home'&&role==='casekeeper'?suiteSpecial.get('canale'):null;
  if(!canViewModule(module))return;

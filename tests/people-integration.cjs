@@ -47,6 +47,19 @@ const server=http.createServer(async (request,response)=>{
   await cardForm.getByRole('button',{name:'Annulla'}).click();
   await page.evaluate(()=>location.hash='stats');
   await page.locator('#home-performance').waitFor();
+  await page.selectOption('#role','project');
+  await page.locator('#tv-navigation').getByRole('link',{name:'Sviluppo e formazione',exact:true}).first().click();
+  await page.getByRole('table',{name:'Registro sondaggi'}).waitFor();
+  await page.locator('[data-project-survey-search]').fill('Clima');
+  await page.getByRole('link',{name:'Clima e modalità di lavoro',exact:true}).click();
+  await page.getByRole('button',{name:'Risultati',exact:true}).click();
+  await page.getByRole('heading',{name:'Quale modalità di lavoro preferisci?'}).waitFor();
+  assert.equal(await page.locator('[data-project-survey-search]').inputValue(),'Clima');
+  await page.getByRole('link',{name:'Formazione',exact:true}).click();
+  await page.getByText('Aggiungi un’assegnazione attiva', {exact:false}).waitFor();
+  await page.selectOption('#role','employee');
+  await page.evaluate(()=>location.hash='stats');
+  await page.locator('#home-performance').waitFor();
   const base=await page.evaluate(()=>{
    const totals=TimeVisionData.chargeability(db,2026);
    return {total:totals.annual.percent,day:homeReferenceDay(),entries:db.entries.map(item=>item.id),nov:totals.months[10]};

@@ -27,6 +27,7 @@ function domainEntries(key){
 }
 function permits(path){
  const [base,sub='']=path.split('/');
+ if(role==='project'&&base==='area'&&sub==='crescita')return true;
  if(base==='area')return Object.hasOwn(domainNames,sub)&&domainEntries(sub).size>0;
  if(base==='moduli'&&sub)return canViewModule(findSuiteModule(sub));
  return Object.hasOwn(basePages,base)&&canOpenBase(base,sub);
@@ -67,6 +68,8 @@ function content(path){
  [page,section='',detail='']=path.split('/');
  let body;
  if(!permits(path))body=suiteNoAccess();
+ else if(role==='project'&&page==='area'&&section==='crescita'){const [,,,id]=path.split('/');body=projectGrowthWorkspace(detail,id||'');}
+ else if(role==='project'&&page==='moduli'&&section==='sondaggi')body=projectGrowthWorkspace('sondaggi',detail);
  else if(page==='area')body=areaPage(section);
  else if(page==='home')body=roleHome();
  else if(page==='approvazioni')body=approvals();
@@ -77,7 +80,7 @@ function content(path){
 function render(){
  const host=document.querySelector('#main.tv-hr');
  if(!host)return;
- host.outerHTML=content([page,section,detail].filter(Boolean).join('/'));
+ host.outerHTML=content(host.dataset.workspaceRoute);
  hydrate();
 }
 function homeTasks(){
@@ -102,6 +105,7 @@ function sidebar(current,avatar){
   sectionLinks('In azienda',[['persone','Persone','users'],['documenti','Documenti','file'],['crescita','Crescita','growth'],['servizi','Servizi','help']].map(([r,l,i])=>link(r,l,i,r===base)));
  }else{
   if(role==='manager')lists.push(link('approvazioni','Approvazioni','checklist',base==='approvazioni'));
+  if(role==='project')lists.push(link('area/crescita','Sviluppo e formazione','growth',current.startsWith('area/crescita')||current.startsWith('moduli/sondaggi')));
   sectionLinks('Il mio lavoro',[...(workspaceModules[role]||[]).map(id=>findSuiteModule(id)).filter(m=>canViewModule(m)).map(m=>link('moduli/'+m.id,m.title,domainIcons[suiteAreas.find(a=>a.id===m.area)?.group],current.split('/').slice(0,2).join('/')==='moduli/'+m.id)),
    ...(role==='it'?[link('servizi/ticket','Assistenza interna','help',base==='servizi')]:[])]);
  }
