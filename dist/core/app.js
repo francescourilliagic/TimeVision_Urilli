@@ -372,12 +372,19 @@ function refreshHomeWelcome(){
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshHomeWelcome();});
 setInterval(refreshHomeWelcome,60000);
 let chartMonth=10;
-function monthlyLineChart(months){
- const selected=chartMonth;
- const monthLabel=i=>new Date(statYear,i,1).toLocaleDateString(uiLocale(),{month:'long'});
- const values=months.map(row=>row.percent),value=values[selected],has=value!==null;
- const viewport=window.innerWidth,content=viewport-(viewport>899?216:viewport>560?72:0)-(viewport>1000?88:viewport>560?56:32),mainWidth=content-(viewport>1250?324:viewport>1000?266:0),width=Math.max(240,document.querySelector('.line-chart')?.clientWidth||mainWidth-(viewport>560?58:42)),step=(width-52)/11;
- const x=i=>34+i*step,y=v=>220-v*2.02;
+let monthlyChartObserver;
+function fitMonthlyChart(values,selected){
+ const chart=document.querySelector('#monthly-trend');
+ monthlyChartObserver?.disconnect();
+ if(!chart)return;
+ monthlyChartObserver=new ResizeObserver(([{contentRect:{width,height}}])=>{
+  if(width>52&&height>38&&chart.isConnected)chart.innerHTML=monthlyChartGraphic(values,selected,width,height);
+ });
+ monthlyChartObserver.observe(chart);
+}
+function monthlyChartGraphic(values,selected,width,height){
+ const step=(width-52)/11,bottom=height-20;
+ const x=i=>34+i*step,y=v=>bottom-v*(bottom-18)/100;
  const segments=[];let segment=[];
  values.forEach((v,i)=>{if(v===null){if(segment.length)segments.push(segment);segment=[];}else segment.push({x:x(i),y:y(v)});});if(segment.length)segments.push(segment);
  const paths=segments.map(points=>{
@@ -386,9 +393,18 @@ function monthlyLineChart(months){
   return `M${points[0].x},${points[0].y} `+points.slice(1).map((p,j)=>`C${points[j].x+step/3},${points[j].y+tangents[j]*step/3} ${p.x-step/3},${p.y-tangents[j+1]*step/3} ${p.x},${p.y}`).join(' ');
  });
  const path=paths.join(' ');
- const areas=paths.map((d,i)=>`${d} L${segments[i].at(-1).x},220 L${segments[i][0].x},220 Z`).join(' ');
+ const areas=paths.map((d,i)=>`${d} L${segments[i].at(-1).x},${bottom} L${segments[i][0].x},${bottom} Z`).join(' ');
+ return `<svg viewBox="0 0 ${width} ${height}" aria-hidden="true"><defs><linearGradient id="trend-stroke" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#f65b2a"/><stop offset="48%" stop-color="#f23e46"/><stop offset="100%" stop-color="#e5007d"/></linearGradient><linearGradient id="trend-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e5007d" stop-opacity=".14"/><stop offset="100%" stop-color="#e5007d" stop-opacity="0"/></linearGradient></defs><path class="line-area" d="${areas}" fill="url(#trend-fill)"/><g class="line-grid">${[0,50,100].map(v=>`<line x1="34" y1="${y(v)}" x2="${width-18}" y2="${y(v)}"/>`).join('')}</g><g class="line-axis">${[0,50,100].map(v=>`<text x="26" y="${y(v)+4}" text-anchor="end">${v}%</text>`).join('')}</g><line class="line-target" x1="34" y1="${y(85)}" x2="${width-18}" y2="${y(85)}"/>${values[selected]!==null?`<line class="line-cursor" x1="${x(selected)}" x2="${x(selected)}" y1="${y(100)}" y2="${y(0)}"/>`:''}<path class="line-series" d="${path.trim()}"/>${values.map((v,i)=>v===null?'':`<circle class="line-point ${i===selected?'selected':''}" cx="${x(i)}" cy="${y(v)}" r="${i===selected?5.5:2.5}"/>`).join('')}</svg>`;
+}
+function monthlyLineChart(months){
+ const selected=chartMonth;
+ const monthLabel=i=>new Date(statYear,i,1).toLocaleDateString(uiLocale(),{month:'long'});
+ const values=months.map(row=>row.percent),value=values[selected];
+ const chart=document.querySelector('#monthly-trend');
+ const width=chart?.clientWidth||520,height=chart?.clientHeight||230;
+ queueMicrotask(()=>fitMonthlyChart(values,selected));
  const description=`${monthLabel(selected)} ${statYear}: ${value===null?'nessun dato':`${num(value)}% chargeable`}`;
- return `<section class="monthly-trend" aria-label="Andamento mensile"><h2>Andamento mensile</h2><div class="line-chart-legend"><span><i class="swatch"></i>Chargeable</span><span><i class="line-target-key"></i>Obiettivo 85%</span></div><div id="monthly-trend" class="line-chart" data-month-chart role="slider" tabindex="0" aria-label="Mese del grafico di chargeability" aria-valuemin="1" aria-valuemax="12" aria-valuenow="${selected+1}" aria-valuetext="${esc(description)}" aria-orientation="horizontal"><svg viewBox="0 0 ${width} 240" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="trend-stroke" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#f65b2a"/><stop offset="48%" stop-color="#f23e46"/><stop offset="100%" stop-color="#e5007d"/></linearGradient><linearGradient id="trend-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e5007d" stop-opacity=".14"/><stop offset="100%" stop-color="#e5007d" stop-opacity="0"/></linearGradient></defs><path class="line-area" d="${areas}" fill="url(#trend-fill)"/><g class="line-grid">${[0,50,100].map(v=>`<line x1="34" y1="${y(v)}" x2="${width-18}" y2="${y(v)}"/>`).join('')}</g><g class="line-axis">${[0,50,100].map(v=>`<text x="26" y="${y(v)+4}" text-anchor="end">${v}%</text>`).join('')}</g><line class="line-target" x1="34" y1="${y(85)}" x2="${width-18}" y2="${y(85)}"/>${has?`<line class="line-cursor" x1="${x(selected)}" x2="${x(selected)}" y1="${y(100)}" y2="${y(0)}"/>`:''}<path class="line-series" d="${path.trim()}"/>${values.map((v,i)=>v===null?'':`<circle class="line-point ${i===selected?'selected':''}" cx="${x(i)}" cy="${y(v)}" r="${i===selected?5.5:2.5}"/>`).join('')}</svg></div><div class="line-month-labels" aria-hidden="true">${Array.from({length:12},(_,i)=>`<span>${i%2===0?new Date(statYear,i,1).toLocaleDateString(uiLocale(),{month:'short'}):''}</span>`).join('')}</div><div class="line-selection"><button type="button" class="icon-btn" data-chart-step="-1" aria-label="Mese precedente" ${selected===0?'disabled':''}>${icon('left')}</button><div class="line-selection-value" aria-live="polite" aria-atomic="true"><strong>${esc(monthLabel(selected))} ${statYear}</strong></div><button type="button" class="icon-btn" data-chart-step="1" aria-label="Mese successivo" ${selected===11?'disabled':''}>${icon('chevron')}</button></div>${value===null?'<p class="line-no-data">Nessun dato per questo mese</p>':`<div class="line-month-values" aria-live="polite" aria-atomic="true"><div><span>Chargeable</span><strong class="line-charge-value">${num(value)}%</strong></div></div>`}</section>`;
+ return `<section class="monthly-trend" aria-label="Andamento mensile"><h2>Andamento mensile</h2><div class="line-chart-legend"><span><i class="swatch"></i>Chargeable</span><span><i class="line-target-key"></i>Obiettivo 85%</span></div><div id="monthly-trend" class="line-chart" data-month-chart role="slider" tabindex="0" aria-label="Mese del grafico di chargeability" aria-valuemin="1" aria-valuemax="12" aria-valuenow="${selected+1}" aria-valuetext="${esc(description)}" aria-orientation="horizontal">${monthlyChartGraphic(values,selected,width,height)}</div><div class="line-month-labels" aria-hidden="true">${Array.from({length:12},(_,i)=>`<span>${i%2===0?new Date(statYear,i,1).toLocaleDateString(uiLocale(),{month:'short'}):''}</span>`).join('')}</div><div class="line-selection"><button type="button" class="icon-btn" data-chart-step="-1" aria-label="Mese precedente" ${selected===0?'disabled':''}>${icon('left')}</button><div class="line-selection-value" aria-live="polite" aria-atomic="true"><strong>${esc(monthLabel(selected))} ${statYear}</strong></div><button type="button" class="icon-btn" data-chart-step="1" aria-label="Mese successivo" ${selected===11?'disabled':''}>${icon('chevron')}</button></div>${value===null?'<p class="line-no-data">Nessun dato per questo mese</p>':`<div class="line-month-values" aria-live="polite" aria-atomic="true"><div><span>Chargeable</span><strong class="line-charge-value">${num(value)}%</strong></div><div><span>Unchargeable</span><strong class="line-uncharge-value">${num(100-value)}%</strong></div></div>`}</section>`;
 }
 function selectChartMonth(month,focus=false){
  const next=Math.max(0,Math.min(11,month));
@@ -398,8 +414,10 @@ function selectChartMonth(month,focus=false){
 }
 document.addEventListener('click',e=>{
  const chart=e.target.closest('[data-month-chart]');if(!chart)return;
- const r=chart.getBoundingClientRect(),position=e.clientX-r.left;
- selectChartMonth(Math.round((position-34)/((r.width-52)/11)));
+ const svg=chart.querySelector('svg'),matrix=svg.getScreenCTM();
+ if(!matrix)return;
+ const {x}=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse());
+ selectChartMonth(Math.round((x-34)/((svg.viewBox.baseVal.width-52)/11)));
 });
 document.addEventListener('keydown',e=>{
  if(!e.target.matches('[data-month-chart]'))return;

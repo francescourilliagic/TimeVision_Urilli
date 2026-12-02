@@ -94,10 +94,10 @@
 .desktop-web .desktop-home .metric-main strong{font-size:calc(30px * var(--ui-scale,1))}
 .desktop-web .desktop-home .metric-main .target{font-size:calc(27px * var(--ui-scale,1))}
 .desktop-web .desktop-home .monthly-trend{margin-top:18px;padding:0;background:transparent;border:0;border-radius:0}
-.desktop-web .desktop-home .line-chart{height:190px}
+.desktop-web .desktop-home .line-chart{height:230px}
 .desktop-web .desktop-home .monthly-trend h2{font-size:calc(14px * var(--ui-scale,1));margin-bottom:10px}
 .desktop-web .desktop-home .line-chart-legend{margin-bottom:8px}
-.desktop-web .desktop-home .line-month-values{display:flex;gap:28px;justify-content:flex-end;margin:0}
+.desktop-web .desktop-home .line-month-values{display:flex;gap:28px;justify-content:space-between;margin:0}
 .desktop-web .desktop-home .line-month-values strong{font-size:calc(19px * var(--ui-scale,1))}
 .desktop-web .desktop-home .line-selection{float:left;width:220px;padding-top:4px}
 .desktop-web .desktop-home .monthly-trend:after{content:"";display:block;clear:both}
@@ -299,3 +299,5 @@
 .desktop-web .web-timesheet-table .desktop-approved-absence th>strong{font-size:12px}
 .desktop-web .web-timesheet-table .desktop-approved-absence th>span{font-size:10px;color:var(--muted)}
 .desktop-web .web-timesheet-table .desktop-approved-absence td button{color:var(--text-primary);background:color-mix(in srgb,var(--soft) 45%,var(--surface))}
+
+.desktop-web .desktop-home .line-month-values > :last-child{text-align:right}

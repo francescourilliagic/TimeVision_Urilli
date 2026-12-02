@@ -31,7 +31,17 @@ const server=http.createServer(async (request,response)=>{
   assert.ok(Number(await trend.locator('.line-target').getAttribute('y1'))>Number(await trend.locator('.line-grid line').last().getAttribute('y1')));
   assert.equal(await trend.locator('.line-series').count(),1);
   assert.match(await trend.locator('.line-charge-value').textContent(),/^[\d,.]+%$/);
-  assert.equal(await trend.getByText('Unchargeable',{exact:true}).count(),0);
+  assert.match(await trend.locator('.line-uncharge-value').textContent(),/^[\d,.]+%$/);
+  for(const width of [1440,1080]){
+   await page.setViewportSize({width,height:900});
+   await page.waitForFunction(()=>{
+    const svg=document.querySelector('#monthly-trend svg');
+    if(!svg)return false;
+    const transform=svg.getScreenCTM();
+    return Math.abs(transform.a-transform.d)<.01&&Math.abs(svg.viewBox.baseVal.width-svg.clientWidth)<1;
+   });
+  }
+  await page.setViewportSize({width:1440,height:900});
   const roleButton=page.locator('.tv-role .tv-select-trigger');
   await roleButton.click();
   await page.getByRole('listbox').getByRole('option',{name:'Responsabile',exact:true}).click();
