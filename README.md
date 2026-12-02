@@ -66,5 +66,7 @@ Per ricompilare: `npm ci` e `npm run build`. Il risultato rimane un sito statico
 
 ## Dashboard Finance e Facilities
 Finance dispone di una home con spese in verifica, carte da emettere, movimenti da riconciliare e pagamenti. Può creare richieste carta assegnate a una persona del catalogo demo; richiedente, titolare e cronologia restano distinti. Il dipendente richiede la carta per sé.
-Facilities vede sedi, spazi e prenotazioni future di tutte le persone. L’esploratore in prospettiva 3D è uno schema illustrativo delle sedi demo: selezione sede/data/spazio, vista dall’alto, dettaglio e prenotazione precompilata. Il controllo dei conflitti resta alla conferma; le prenotazioni altrui sono consultabili da Facilities e non cancellabili come proprie.
-Verifica browser: creazione carta per Luca, approvazione, consultazione prenotazione altrui, precompilazione spazio, nessun errore JS o overflow a 390 px.
+Facilities vede sedi, spazi e prenotazioni future di tutte le persone. La vista spazi usa l’elenco standard di sale e scrivanie con prenotazione. Il controllo dei conflitti resta alla conferma; le prenotazioni altrui sono consultabili da Facilities e non cancellabili come proprie.
+Verifica browser: creazione carta per Luca, approvazione, consultazione prenotazione altrui, nessun errore JS o overflow a 390 px.
+
+La vista 3D degli spazi è stata rimossa su richiesta: sono ripristinati elenco e prenotazioni standard.
