@@ -63,3 +63,8 @@ Le suite in `tests/` coprono navigazione e dati condivisi, flussi operativi tra 
 Save Status è installato con React, Motion e Lucide React. Il sorgente originale e la licenza sono in `src/kokonut/vendor/`; provenienza e adattamenti sono descritti in `src/kokonut/README.md`.
 
 Per ricompilare: `npm ci` e `npm run build`. Il risultato rimane un sito statico in `dist/`. La prima applicazione completa del componente è nei punti da discutere degli incontri 1:1 pianificati, con salvataggio reale locale e Ctrl/Cmd+S.
+
+## Dashboard Finance e Facilities
+Finance dispone di una home con spese in verifica, carte da emettere, movimenti da riconciliare e pagamenti. Può creare richieste carta assegnate a una persona del catalogo demo; richiedente, titolare e cronologia restano distinti. Il dipendente richiede la carta per sé.
+Facilities vede sedi, spazi e prenotazioni future di tutte le persone. L’esploratore in prospettiva 3D è uno schema illustrativo delle sedi demo: selezione sede/data/spazio, vista dall’alto, dettaglio e prenotazione precompilata. Il controllo dei conflitti resta alla conferma; le prenotazioni altrui sono consultabili da Facilities e non cancellabili come proprie.
+Verifica browser: creazione carta per Luca, approvazione, consultazione prenotazione altrui, precompilazione spazio, nessun errore JS o overflow a 390 px.

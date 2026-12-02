@@ -53,8 +53,10 @@ defineFlow('revisioni-spese','11','Revisione spese e rimborsi',{
  ],extras:reviewReceipts
 });
 defineFlow('carte','12','Carte aziendali',{
- view:['employee','finance'],create:['employee'],own:['employee'],item:'richiesta carta',start:'Richiesta',display:['title','limit','due'],
- fields:[choice('title','Tipo carta demo',['Virtuale di progetto','Fisica per trasferte']),eur('limit','Limite richiesto'),field('due','Validità fino al','date'),field('motivation','Motivo','textarea')],
+ view:['employee','finance'],create:['employee','finance'],own:['employee'],item:'richiesta carta',start:'Richiesta',display:['title','limit','due'],
+ canSee:(row,actor)=>actor==='finance'||row.owner==='employee'||row.data.person==='francesco',
+ beforeCreate(data){if(role==='finance'&&!data.person)throw Error('Seleziona il titolare della carta.');if(role==='employee')data.person='francesco';},
+ fields:[field('person','Titolare della carta','person',{optional:true}),choice('title','Tipo carta demo',['Virtuale di progetto','Fisica per trasferte']),eur('limit','Limite richiesto'),field('due','Validità fino al','date'),field('motivation','Motivo','textarea')],
  steps:[step('Richiesta','Approvata','Approva richiesta',['finance']),step('Richiesta','Respinta','Respingi',['finance'],{fields:[decisionReason],apply:remember()}),
  step('Approvata','Emissione simulata','Simula esito emissione',['finance'],{apply(row){row.data.providerRef='CARD-DEMO-'+row.id.slice(0,6).toUpperCase();}}),
  step('Emissione simulata','Sospensione richiesta','Registra richiesta blocco',['finance'],{fields:[decisionReason],apply:remember()})],

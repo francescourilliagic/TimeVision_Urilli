@@ -679,14 +679,14 @@ function lockedBooking(mutate,path){
 }
 function spaces(id){
  const mine=peopleStore.bookings.filter(row=>bookingOwner(row)===bookingActor());
- const booking=mine.find(row=>row.id===id);
+ const booking=(role==='facilities'?peopleStore.bookings:mine).find(row=>row.id===id);
  if(booking){
   const room=portalSpaces.find(row=>row.id===booking.space);
   return `${portalBack('servizi/spazi','Torna alle prenotazioni')}<section class="panel portal-detail"><div class="section-line"><h2>${room.name}</h2>${portalBadge(booking.cancelled?'Annullata':'Prenotata',booking.cancelled?'':'green')}</div>
   <p>${room.place} · ${portalDate(booking.date)} · ${booking.start}–${booking.end}</p><p>${room.equipment}</p>
-  ${booking.cancelled?'':`<button class="outline" data-booking-cancel="${booking.id}">Annulla prenotazione</button>`}</section>`;
+  ${booking.cancelled||bookingOwner(booking)!==bookingActor()?'':`<button class="outline" data-booking-cancel="${booking.id}">Annulla prenotazione</button>`}</section>`;
  }
- return `<section class="panel portal-detail"><div class="section-line"><h2>Sale e scrivanie</h2><button type="button" class="primary" data-booking-create>Prenota spazio</button></div>
+ return spaceExplorer()+`<section class="panel portal-detail"><div class="section-line"><h2>Sale e scrivanie</h2><button type="button" class="primary" data-booking-create>Prenota spazio</button></div>
  ${portalRows(portalSpaces.map(room=>`<div class="action-row"><span class="row-content"><strong>${room.name}</strong><small>${room.place} · ${room.equipment}</small></span>${portalBadge(room.capacity===1?'1 posto':room.capacity+' posti')}</div>`))}
  </section><section class="panel portal-reviews"><h2>Le mie prenotazioni</h2>${mine.length?portalRows(mine.slice().reverse().map(row=>{
   const room=portalSpaces.find(item=>item.id===row.space);
@@ -729,6 +729,16 @@ document.addEventListener('click',event=>{
  }catch(error){peopleAnnounce(error.message);}
 });
 peoplePages.presenze=presencePage;
+
+let spaceSite='Roma',spaceDate=TimeVision.today,spaceSelected='',spaceFlat=false;
+function spaceExplorer(){
+ const rooms=portalSpaces.filter(r=>r.place===spaceSite);const selected=rooms.find(r=>r.id===spaceSelected)||rooms[0];
+ const bookings=peopleStore.bookings.filter(r=>!r.cancelled&&r.date===spaceDate);
+ const visible=bookings.filter(r=>r.space===selected.id);
+ return `<section class="panel space-explorer"><div class="section-line"><div><h2>Esplora gli uffici</h2><p>Schema illustrativo delle sedi demo</p></div><button class="outline" data-space-flat aria-pressed="${spaceFlat}">${spaceFlat?'Vista 3D':'Vista dall’alto'}</button></div><div class="space-toolbar"><label>Sede<select id="space-site">${['Roma','Milano','Bologna'].map(v=>`<option ${v===spaceSite?'selected':''}>${v}</option>`).join('')}</select></label><label>Data<input id="space-date" type="date" value="${portalEscape(spaceDate)}"></label></div><div class="space-layout"><div class="space-scene"><div class="space-floor ${spaceFlat?'is-flat':''}"><div class="space-corridor">${portalEscape(spaceSite)} · AGIC</div>${rooms.map((r,i)=>`<button class="space-room room-${i} ${selected.id===r.id?'is-selected':''}" data-space-select="${r.id}" aria-pressed="${selected.id===r.id}"><span class="space-furniture">${Array.from({length:Math.min(r.capacity,6)},()=>'<i></i>').join('')}</span><strong>${r.capacity===1?'Scrivania':'Sala riunioni'}</strong><span>${bookings.filter(b=>b.space===r.id).length} prenotazioni</span></button>`).join('')}</div></div><div class="space-inspector"><h3>${portalEscape(selected.name)}</h3><p>${selected.capacity} posti · ${portalEscape(selected.equipment)}</p><p><strong>${visible.length?'Con prenotazioni':'Nessuna prenotazione'}</strong> il ${portalDate(spaceDate)}</p>${visible.map(r=>`<p>${r.start}–${r.end}${role==='facilities'||bookingOwner(r)===bookingActor()?` · <a class="text-link" href="#servizi/spazi/${r.id}">Apri prenotazione</a>`:''}</p>`).join('')}<button class="primary" data-space-book="${selected.id}">Prenota questo spazio</button><p class="portal-muted">La disponibilità oraria viene verificata alla conferma.</p></div></div><div class="space-list" aria-label="Spazi della sede">${rooms.map(r=>`<button class="outline" data-space-select="${r.id}" aria-pressed="${selected.id===r.id}">${portalEscape(r.name)} · ${r.capacity} posti</button>`).join('')}</div></section>`;
+}
+document.addEventListener('change',e=>{if(e.target.id==='space-site'){spaceSite=e.target.value;spaceSelected='';render();}if(e.target.id==='space-date'){spaceDate=e.target.value||TimeVision.today;render();}});
+document.addEventListener('click',e=>{const pick=e.target.closest('[data-space-select]'),book=e.target.closest('[data-space-book]');if(pick){spaceSelected=pick.dataset.spaceSelect;render();}if(e.target.closest('[data-space-flat]')){spaceFlat=!spaceFlat;render();}if(book){showBookingForm();const form=document.querySelector('#people-dialog form')||document.querySelector('dialog[open] form');if(form){form.querySelector('[name=space]').value=book.dataset.spaceBook;form.querySelector('[name=date]').value=spaceDate;}}});
 
 // chargeability
 const chargeTarget = 85;
@@ -1694,8 +1704,10 @@ defineFlow('revisioni-spese','11','Revisione spese e rimborsi',{
  ],extras:reviewReceipts
 });
 defineFlow('carte','12','Carte aziendali',{
- view:['employee','finance'],create:['employee'],own:['employee'],item:'richiesta carta',start:'Richiesta',display:['title','limit','due'],
- fields:[choice('title','Tipo carta demo',['Virtuale di progetto','Fisica per trasferte']),eur('limit','Limite richiesto'),field('due','Validità fino al','date'),field('motivation','Motivo','textarea')],
+ view:['employee','finance'],create:['employee','finance'],own:['employee'],item:'richiesta carta',start:'Richiesta',display:['title','limit','due'],
+ canSee:(row,actor)=>actor==='finance'||row.owner==='employee'||row.data.person==='francesco',
+ beforeCreate(data){if(role==='finance'&&!data.person)throw Error('Seleziona il titolare della carta.');if(role==='employee')data.person='francesco';},
+ fields:[field('person','Titolare della carta','person',{optional:true}),choice('title','Tipo carta demo',['Virtuale di progetto','Fisica per trasferte']),eur('limit','Limite richiesto'),field('due','Validità fino al','date'),field('motivation','Motivo','textarea')],
  steps:[step('Richiesta','Approvata','Approva richiesta',['finance']),step('Richiesta','Respinta','Respingi',['finance'],{fields:[decisionReason],apply:remember()}),
  step('Approvata','Emissione simulata','Simula esito emissione',['finance'],{apply(row){row.data.providerRef='CARD-DEMO-'+row.id.slice(0,6).toUpperCase();}}),
  step('Emissione simulata','Sospensione richiesta','Registra richiesta blocco',['finance'],{fields:[decisionReason],apply:remember()})],
@@ -3570,7 +3582,7 @@ document.addEventListener('click',event=>{
  if(!canViewModule(module))return;
  if(command){suiteSpecialCommands.get(command)?.(id);return;}
  if(suiteCreate&&module.create?.includes(role)){
-  openSuiteDialog('Crea '+module.item,module.fields.map(item=>inputMarkup(item)).join(''),'Salva pratica',form=>createFlowRecord(module,form));
+  openSuiteDialog('Crea '+module.item,module.fields.filter(item=>module.id!=='carte'||role!=='employee'||item.id!=='person').map(item=>inputMarkup(item)).join(''),'Salva pratica',form=>createFlowRecord(module,form));
   return;
  }
  if(suiteEdit!==undefined){
@@ -3599,6 +3611,8 @@ function workspaceHome(){
  const queues=modules.flatMap(module=>module.steps?ownRecords(module.id,state)
   .filter(row=>module.steps.some(action=>canAct(module,row,action))).map(row=>[module,row]):[]);
  if(role==='project')return projectWorkspaceHome(modules,state,queues);
+ if(role==='finance')return financeDashboard(state,queues);
+ if(role==='facilities')return facilitiesDashboard();
  return `${heading(titles[role]||suiteRoles[role],'Contesto '+suiteRoles[role]+' · Dati dimostrativi')}
  <div class="suite-content">${specialPanel('Pratiche da gestire',queues.length?
   suiteList(queues.slice(0,8).map(([module,row])=>recordLink(module.id,row,module.title+' · '+flowTitle(module,row)))):portalEmpty('Nessuna pratica richiede un’azione.'))}</div>`;
@@ -3631,6 +3645,18 @@ function projectWorkspaceHome(modules,state,queues){
  <section class="panel project-next"><span class="eyebrow">PROSSIMA SCADENZA</span>${nearest?`<a href="#moduli/${nearest.module.id}/${portalEscape(nearest.row.id)}"><strong>${portalEscape(flowTitle(nearest.module,nearest.row))}</strong><span>${portalDate(nearest.date)} · ${portalEscape(nearest.module.title)}</span>${icon('arrow')}</a>`:'<p>Nessuna scadenza imminente.</p>'}</section></div></div></div>`;
 }
 peoplePages.moduli=suitePage;
+
+function financeDashboard(state,queues){
+ const count=(table,status)=>ownRecords(table,state).filter(row=>status.includes(row.status)).length;
+ const cards=ownRecords('carte',state),issued=cards.filter(row=>row.status==='Emissione simulata');
+ const metrics=[['Spese in verifica',count('revisioni-spese',['In verifica']),'revisioni-spese'],['Carte da emettere',count('carte',['Richiesta','Approvata']),'carte'],['Movimenti da riconciliare',count('transazioni',['Contabilizzata in demo']),'transazioni'],['Pagamenti da lavorare',count('tesoreria',['Preparata','Autorizzata','Errore simulazione']),'tesoreria']];
+ const unique=queues.filter(([m,r],i,all)=>all.findIndex(([n,t])=>n.id===m.id&&t.id===r.id)===i);
+ return heading('Gestione economica','Spese, carte e pagamenti · dati demo')+`<div class="role-dashboard"><section class="role-hero"><div><h2>Le operazioni di oggi</h2><p>Controlla i giustificativi, assegna le carte e prepara i pagamenti.</p></div><a class="primary" href="#moduli/carte">Gestisci carte ${icon('arrow')}</a></section><div class="role-metrics">${metrics.map(([label,value,id])=>`<a href="#moduli/${id}"><span>${label}</span><strong>${value}</strong><small>Apri il registro</small></a>`).join('')}</div><div class="role-dashboard-grid"><section class="panel"><h2>Da gestire</h2><div class="rows">${unique.slice(0,7).map(([m,r])=>actionRow('receipt','orange',portalEscape(flowTitle(m,r)),portalEscape(m.title),flowBadge(r.status),'moduli/'+m.id+'/'+r.id)).join('')||portalEmpty('Nessuna operazione in attesa.')}</div></section><section class="panel"><h2>Carte emesse nella demo</h2><p>${issued.length} carte · limite complessivo ${cash(issued.reduce((n,r)=>n+(r.data.limit||0),0))}</p>${cards.slice(0,4).map(r=>actionRow('receipt','pink',portalEscape(portalPerson(r.data.person||'francesco')?.name||'Titolare da verificare'),portalEscape(r.data.title),flowBadge(r.status),'moduli/carte/'+r.id)).join('')}<a class="text-link" href="#moduli/carte">Nuova carta o richiesta</a></section></div></div>`;
+}
+function facilitiesDashboard(){
+ const active=peopleStore.bookings.filter(row=>!row.cancelled&&row.date>=TimeVision.today);
+ return heading('Sedi e servizi','Panoramica Facilities · dati demo')+`<section class="role-hero"><div><h2>I tuoi uffici, a colpo d’occhio</h2><p>Esplora gli spazi e controlla le prenotazioni di tutte le persone.</p></div><a class="primary" href="#servizi/spazi">Esplora gli spazi 3D ${icon('arrow')}</a></section><div class="role-metrics"><a href="#servizi/spazi"><span>Sedi</span><strong>${new Set(portalSpaces.map(r=>r.place)).size}</strong><small>Roma, Milano e Bologna</small></a><a href="#servizi/spazi"><span>Spazi censiti</span><strong>${portalSpaces.length}</strong><small>Sale e scrivanie</small></a><a href="#servizi/spazi"><span>Prenotazioni future</span><strong>${active.length}</strong><small>Tutte le persone · da oggi</small></a><a href="#moduli/calendario-team"><span>Copertura</span><strong>Team</strong><small>Apri disponibilità e assenze</small></a></div><section class="panel"><h2>Prossime prenotazioni</h2>${active.sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start)).slice(0,6).map(r=>actionRow('calendar','orange',portalEscape(portalSpaces.find(p=>p.id===r.space)?.name||r.space),portalDate(r.date)+' · '+r.start+'–'+r.end,portalBadge(bookingOwner(r)==='francesco'?'Francesco Urilli':suiteRoles[bookingOwner(r)]||bookingOwner(r)),'servizi/spazi/'+r.id)).join('')||portalEmpty('Nessuna prenotazione futura.')}</section>`;
+}
 
 // suite/project-growth
 const projectGrowthTabs=[['formazione','Formazione'],['competenze','Competenze'],['certificazioni','Certificazioni'],['sondaggi','Sondaggi clima ed eNPS']];
