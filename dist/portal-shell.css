@@ -195,3 +195,26 @@
  border-end-start-radius:var(--tv-panel-inner-radius);
  border-end-end-radius:var(--tv-panel-inner-radius);
 }
+
+/* Registers fill their panel across the different role workspaces. */
+.desktop-web .tv-hr .panel > :is(.table-wrap,.desktop-table-scroll):has(.tv-record-row){
+ width:auto;
+ margin-inline:calc(-1 * var(--tv-panel-inline-padding));
+ border-inline:0;
+ border-radius:0;
+}
+.desktop-web .tv-hr .panel > :is(.table-wrap,.desktop-table-scroll):has(.tv-record-row) tr > :is(th,td):first-child{
+ padding-inline-start:var(--tv-panel-inline-padding);
+}
+.desktop-web .tv-hr .panel > :is(.table-wrap,.desktop-table-scroll):has(.tv-record-row) tr > :is(th,td):last-child{
+ padding-inline-end:var(--tv-panel-inline-padding);
+}
+.desktop-web .tv-hr .panel > :is(.table-wrap,.desktop-table-scroll):has(.tv-record-row:not([hidden])):nth-last-child(1 of :not([hidden])){
+ margin-block-end:calc(-1 * var(--tv-panel-block-padding));
+ border-block-end:0;
+ border-end-start-radius:var(--tv-panel-inner-radius);
+ border-end-end-radius:var(--tv-panel-inner-radius);
+}
+.desktop-web .tv-hr .panel > :is(.table-wrap,.desktop-table-scroll):has(.tv-record-row):nth-last-child(1 of :not([hidden])) tbody > tr:nth-last-child(1 of :not([hidden])) > :is(th,td){
+ border-block-end:0;
+}

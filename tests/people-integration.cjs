@@ -143,6 +143,18 @@ const server=http.createServer(async (request,response)=>{
   assert.equal(snapshot.total,base.total);
   assert.ok(snapshot.clients.includes('blueice'));assert.equal(snapshot.regions,14);
   const roles=await page.locator('#role option').evaluateAll(nodes=>nodes.map(n=>n.value));
+  for(const [actor,module] of [['manager','performance'],['hr','performance'],['it','inventario']]){
+   await page.selectOption('#role',actor);
+   await page.evaluate(id=>{location.hash='moduli/'+id;},module);
+   const register=page.locator(`[data-workspace-route="moduli/${module}"] .panel > .table-wrap tr.tv-record-row`).first();
+   await register.hover();
+   const edges=await register.evaluate(row=>{
+    const panel=row.closest('.panel').getBoundingClientRect(),box=row.getBoundingClientRect();
+    return [box.left-panel.left,panel.right-box.right,getComputedStyle(row).backgroundColor];
+   });
+   assert.deepEqual(edges,[1,1,absenceFill],actor+' '+module);
+  }
+  await page.getByRole('link',{name:'Cerca funzioni',exact:true}).click();
   const areas=new Map();
   const stamp=await page.evaluate(()=>performance.timeOrigin);
   for(const actor of roles){
