@@ -65,6 +65,7 @@
 .role-dashboard .section-line,.project-dashboard .section-line,.report-dashboard .section-line {align-items:center}
 .role-dashboard .panel .eyebrow,.project-dashboard .panel .eyebrow,.report-dashboard .panel .eyebrow {margin-bottom:5px}
 .manager-agenda-item,.project-opportunity {display:flex;align-items:center;gap:11px;padding:12px 0;border-top:1px solid var(--line);text-decoration:none;color:inherit}
+.manager-coverage-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.manager-coverage-item{display:flex;align-items:center;gap:12px;min-width:0;padding:13px;border:1px solid var(--line);border-radius:11px;text-decoration:none}.manager-coverage-item>span:nth-child(2){flex:1;min-width:0}.manager-coverage-item>span:nth-child(2)>*{display:block}.manager-coverage-item strong{font-size:12px}.manager-coverage-item small{margin-top:5px;color:var(--muted);font-size:11px;line-height:1.45;overflow-wrap:anywhere}.manager-coverage-item>svg{width:16px;height:16px;color:var(--muted)}.manager-coverage-item:hover{border-color:var(--pink);color:var(--pink)}@media(max-width:700px){.manager-coverage-list{grid-template-columns:1fr}}
 .manager-agenda-item:first-of-type,.project-opportunity:first-child {margin-top:10px}
 .manager-agenda-item>span:nth-child(2),.project-opportunity>span {flex:1;min-width:0}
 .manager-agenda-item>span:nth-child(2)>*,.project-opportunity>span>* {display:block}

@@ -1,5 +1,9 @@
 # TimeVision Web
 
+Analisi dei widget per le home di tutti i ruoli: [DASHBOARD-WIDGET-ANALYSIS.md](DASHBOARD-WIDGET-ANALYSIS.md).
+
+Primo step dopo l'analisi: la Vista Responsabile mostra i presìdi pubblicati del proprio team nei prossimi 30 giorni, con accesso al turno preciso. La vecchia fila di quattro contatori è rimossa; la lista delle scadenze esclude i turni già mostrati nel widget e non tratta la data di pubblicazione della bacheca come scadenza.
+
 Portale TimeVision nell’identità AGIC. Il sito statico viene pubblicato da `dist/`.
 
 ## Uso e flussi
