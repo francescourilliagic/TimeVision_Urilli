@@ -17,6 +17,8 @@ Per collegare GitHub Pages dopo aver creato una nuova repository personale:
 3. Eseguire il workflow **Deploy TimeVision to GitHub Pages** nella scheda **Actions** (o fare push sul branch `main`).
 4. Copiare l’URL mostrato dal workflow riuscito.
 
+Il job `build` genera e carica l’artefatto anche prima che GitHub Pages sia configurato. Per pubblicarlo, il job `deploy` richiede che **Source: GitHub Actions** sia impostato come al punto 2.
+
 Il workflow usa il percorso standard `/<nome-repository>/`; i link relativi del sito funzionano anche quando la repository non si chiama `username.github.io`.
 
 Questa repository contiene un prototipo dimostrativo. I dati d'esempio nel codice sono pubblici; i dati inseriti nell'app vengono conservati nel browser. Non inserire dati aziendali reali, credenziali o informazioni personali. Il sito pubblicato da GitHub Pages è pubblico, salvo configurazioni GitHub Enterprise specifiche.
