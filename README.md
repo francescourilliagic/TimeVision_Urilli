@@ -94,3 +94,6 @@ Il rapporto [AUDIT-LAYOUT.md](AUDIT-LAYOUT.md) raccoglie inventario per ruolo, c
 Rimossi i contatori accessori degli elenchi (totali in testata, intervalli di risultati e conteggi delle colonne pipeline/report), i comandi Precedenti/Successive e la paginazione di Da fare per tutti i ruoli. Ogni elenco espone tutti i risultati disponibili e conserva ricerca, ordinamento e apertura del dettaglio. Gli indicatori operativi delle dashboard e i progressi dei processi rimangono dati di lavoro.
 
 Il registro Da fare distingue ora tre viste compatte: Da fare (passaggio disponibile al ruolo), In attesa (pratica aperta ma senza passaggio disponibile al ruolo) e Pubblicate e concluse (risultato pubblicato o stato finale). Pubblicare una pratica la rimuove dalla coda operativa anche se rimane possibile archiviarla o ritirarla dal dettaglio. Ricerca e ordinamento operano nella vista scelta; il dettaglio resta accessibile in ogni stato.
+
+## Home Finance: primo grafico
+La home Finance mostra la distribuzione dei giustificativi per stato con barre orizzontali e valori espliciti. I dati provengono dalle pratiche `revisioni-spese` visibili a Finance e si aggiornano dopo le decisioni salvate. Ogni riga apre il registro delle revisioni. Le barre non simulano uno storico: con i dati demo iniziali una sola pratica è in verifica.
