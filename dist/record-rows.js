@@ -19,9 +19,9 @@
     table.classList.add('tv-record-table-std');
     const existing=rows.every(row=>row.querySelector('.decision-open,.desktop-open,[data-record-chevron]'));
     if(!existing){
-     const heading=document.createElement('th');heading.scope='col';heading.className='tv-record-action-cell';heading.innerHTML='<span class="portal-sr-only">Dettaglio</span>';heading.querySelector('span').textContent='Dettaglio';
-     table.querySelector('thead tr')?.append(heading);
-     for(const row of rows){const target=recordControl(row),cell=document.createElement('td'),control=target.cloneNode(false);cell.className='tv-record-action-cell';control.className='tv-record-open';control.setAttribute('data-record-chevron','');control.setAttribute('aria-label','Apri '+target.textContent.trim());control.innerHTML=chevron;cell.append(control);row.append(cell);}
+     const reuseLastCell=table.matches('.desktop-record-table')&&rows.every(row=>row.lastElementChild?.matches('td')&&row.lastElementChild.children.length===1&&row.lastElementChild.firstElementChild?.matches('svg'));
+     if(!reuseLastCell){const heading=document.createElement('th');heading.scope='col';heading.className='tv-record-action-cell';heading.innerHTML='<span class="portal-sr-only">Dettaglio</span>';heading.querySelector('span').textContent='Dettaglio';table.querySelector('thead tr')?.append(heading);}
+     for(const row of rows){const target=recordControl(row),cell=reuseLastCell?row.lastElementChild:document.createElement('td'),control=target.cloneNode(false);cell.className='tv-record-action-cell';control.className='tv-record-open';control.setAttribute('data-record-chevron','');control.setAttribute('aria-label','Apri '+target.textContent.trim());control.innerHTML=chevron;cell.replaceChildren(control);if(!reuseLastCell)row.append(cell);}
     }
     rows.forEach(row=>{const control=row.querySelector('.decision-open,.desktop-open,[data-record-chevron]');if(control){control.classList.add('tv-record-open');control.parentElement.classList.add('tv-record-action-cell');}});
    }
