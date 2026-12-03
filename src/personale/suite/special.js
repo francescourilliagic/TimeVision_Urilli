@@ -42,38 +42,33 @@ function decisionQueue(){
   row.status!=='Bozza'&&module.steps.some(action=>canAct(module,row,action))).map(row=>({module,row})));
 }
 defineScreen('attivita','04','Da fare e decisioni',staff,()=>{
- const queue=decisionQueue(),saved=decisionFilters.get(role)||{query:'',sort:'date',page:0,hidden:[]};
+ const queue=decisionQueue(),saved=decisionFilters.get(role)||{query:'',sort:'date',hidden:[]};
  decisionFilters.set(role,saved);
  const esc=portalEscape;
- return `<section class="panel decision-register" aria-label="Registro attività disponibili"><header class="decision-heading"><div><h2>Attività disponibili</h2></div><div class="decision-heading-actions"><span class="decision-total">${queue.length} ${queue.length===1?'pratica':'pratiche'}</span><details class="decision-columns"><summary>Colonne</summary><div>${[['context','Persona / riferimento'],['date','Data operativa'],['amount','Importo']].map(([id,label])=>`<label><input type="checkbox" data-decision-column="${id}" ${saved.hidden.includes(id)?'':'checked'}>${label}</label>`).join('')}</div></details><label class="decision-search-only"><span class="decision-sr-only">Cerca nelle attività</span><input id="decision-search" type="search" placeholder="Cerca pratica, persona o riferimento…" value="${esc(saved.query)}"></label></div></header>
+ return `<section class="panel decision-register" aria-label="Registro attività disponibili"><header class="decision-heading"><div><h2>Attività disponibili</h2></div><div class="decision-heading-actions"><details class="decision-columns"><summary>Colonne</summary><div>${[['context','Persona / riferimento'],['date','Data operativa'],['amount','Importo']].map(([id,label])=>`<label><input type="checkbox" data-decision-column="${id}" ${saved.hidden.includes(id)?'':'checked'}>${label}</label>`).join('')}</div></details><label class="decision-search-only"><span class="decision-sr-only">Cerca nelle attività</span><input id="decision-search" type="search" placeholder="Cerca pratica, persona o riferimento…" value="${esc(saved.query)}"></label></div></header>
  <div class="table-wrap decision-table-wrap" tabindex="0" aria-label="Attività disponibili"><table class="decision-table"><caption class="decision-sr-only">Attività disponibili per ${esc(suiteRoles[role])}</caption><thead><tr><th scope="col">Pratica</th><th scope="col">Ambito</th><th scope="col" data-decision-col="context">Persona / riferimento</th><th scope="col">Stato</th><th scope="col" data-decision-col="date" aria-sort="${saved.sort==='date'?'ascending':'none'}"><button type="button" data-decision-sort="date">Data operativa ${saved.sort==='date'?'↑':''}</button></th><th scope="col" data-decision-col="amount">Importo</th><th scope="col">Passaggio disponibile</th><th scope="col"><span class="decision-sr-only">Apri dettaglio</span></th></tr></thead><tbody>${queue.map(({module:m,row:r})=>{
  const title=flowTitle(m,r),context=r.data.person?portalPerson(r.data.person)?.name||r.data.person:r.data.client||r.data.vacancy||r.data.document||r.data.reference||'—';
  const date=decisionDate(m,r),amount=m.id==='acquisti'?r.data.quantity*r.data.price:['organico','software'].includes(m.id)?r.data.cost:r.data.amount??r.data.value??r.data.limit;
  const actions=m.steps.filter(a=>canAct(m,r,a)),main=actions.find(a=>! /resp|rifiut|chiudi candidatura|bloc|ritir|revoc/i.test(a.label))||actions[0];
  const href='#moduli/'+m.id+'/'+r.id;
  return `<tr data-decision-row data-area="${esc(m.id)}" data-status="${esc(r.status)}" data-date="${esc(date||'9999')}" data-search="${esc([title,m.title,context,r.status,...actions.map(a=>a.label)].join(' '))}"><th scope="row"><a class="decision-record" data-record-open href="${esc(href)}">${esc(title)}</a></th><td>${esc(m.title)}</td><td data-decision-col="context">${esc(context)}</td><td>${flowBadge(r.status)}</td><td data-decision-col="date">${date?portalDate(date):'—'}</td><td class="decision-money" data-decision-col="amount">${typeof amount==='number'?cash(amount):'—'}${m.id==='organico'&&typeof amount==='number'?'<small>annuo previsto</small>':''}</td><td>${esc(main.label)}${actions.length>1?`<small>Altri ${actions.length-1} esiti nel dettaglio</small>`:''}</td><td><a class="outline decision-open" data-record-open href="${esc(href)}" aria-label="Apri ${esc(title)}">${icon('chevron')}</a></td></tr>`;
- }).join('')}</tbody></table></div><p class="portal-empty" id="decision-empty" role="status" hidden>Nessuna attività trovata. Prova con altre parole.</p><footer class="decision-footer"><span id="decision-count" role="status" aria-live="polite"></span><div><button class="outline" type="button" id="decision-prev">Precedenti</button><button class="outline" type="button" id="decision-next">Successive</button></div></footer></section>`;
+ }).join('')}</tbody></table></div><p class="portal-empty" id="decision-empty" role="status" hidden>Nessuna attività trovata. Prova con altre parole.</p></section>`;
 });
-function updateDecisionTable(resetPage=false){
+function updateDecisionTable(){
  const table=document.querySelector('.decision-table');if(!table)return;
  const saved=decisionFilters.get(role);if(!saved)return;
- if(resetPage)saved.page=0;
  const search=document.querySelector('#decision-search');if(search&&search.value!==saved.query)search.value=saved.query;
  const rows=[...table.querySelectorAll('[data-decision-row]')];
  const matches=rows.filter(r=>terms(saved.query).every(word=>terms(r.dataset.search).join(' ').includes(word)));
  matches.sort((a,b)=>saved.sort==='date'?a.dataset.date.localeCompare(b.dataset.date):b.dataset.date.localeCompare(a.dataset.date));
- saved.page=Math.min(saved.page,Math.max(0,Math.ceil(matches.length/10)-1));
- rows.forEach(r=>r.hidden=true);matches.forEach((r,i)=>{table.tBodies[0].append(r);r.hidden=i<saved.page*10||i>=saved.page*10+10;});
+ rows.forEach(r=>r.hidden=true);matches.forEach(r=>{table.tBodies[0].append(r);r.hidden=false;});
  table.querySelectorAll('[data-decision-col]').forEach(cell=>cell.hidden=saved.hidden.includes(cell.dataset.decisionCol));
  document.querySelector('#decision-empty').hidden=matches.length>0;
- document.querySelector('#decision-count').textContent=matches.length?`${saved.page*10+1}–${Math.min(matches.length,saved.page*10+10)} di ${matches.length} attività`:'0 attività';
- document.querySelector('#decision-prev').disabled=saved.page===0;
- document.querySelector('#decision-next').disabled=(saved.page+1)*10>=matches.length;
  const sort=table.querySelector('[data-decision-sort]');sort.textContent='Data operativa '+(saved.sort==='date'?'↑':'↓');sort.parentElement.setAttribute('aria-sort',saved.sort==='date'?'ascending':'descending');
 }
-document.addEventListener('input',e=>{if(e.target.id==='decision-search'){decisionFilters.get(role).query=e.target.value;updateDecisionTable(true);}});
+document.addEventListener('input',e=>{if(e.target.id==='decision-search'){decisionFilters.get(role).query=e.target.value;updateDecisionTable();}});
 document.addEventListener('change',e=>{const state=decisionFilters.get(role);if(!state)return;if(e.target.matches('[data-decision-column]')){state.hidden=e.target.checked?state.hidden.filter(id=>id!==e.target.dataset.decisionColumn):[...new Set([...state.hidden,e.target.dataset.decisionColumn])];updateDecisionTable();}});
-document.addEventListener('click',e=>{const state=decisionFilters.get(role);if(!state)return;if(e.target.closest('[data-decision-sort]')){state.sort=state.sort==='date'?'date-desc':'date';updateDecisionTable(true);}if(e.target.closest('#decision-prev')){state.page--;updateDecisionTable();}if(e.target.closest('#decision-next')){state.page++;updateDecisionTable();}});
+document.addEventListener('click',e=>{const state=decisionFilters.get(role);if(!state)return;if(e.target.closest('[data-decision-sort]')){state.sort=state.sort==='date'?'date-desc':'date';updateDecisionTable();}});
 defineScreen('calendario-team','08','Disponibilità del team',['manager','hr','facilities'],()=>{
  const absences=TimeVision.snapshot().absences.filter(item=>item.status==='Approvata'&&(role!=='manager'||managerBusinessUnit==='Business Central'));
  return specialPanel('Intervalli approvati',suiteTable('Disponibilità',['Persona','Dal','Al','Disponibilità'],absences.map(item=>[
@@ -251,7 +246,7 @@ defineScreen('report','36','Report e condivisione',['employee','manager','hr','f
   return `<div class="report-dashboard"><section class="report-hero"><div><span class="eyebrow">REPORT PERSONALE · ${chargeYear}</span><h2>Le tue ore, in sintesi.</h2><p>Chargeability calcolata dalle registrazioni del Timesheet, con il target di riferimento demo.</p><a class="primary" href="#statistiche">Apri dettaglio ore ${icon('arrow')}</a></div><div class="report-highlight"><span>Chargeability annua</span><strong>${percentLabel(annual.percent)}</strong><small>${hoursLabel(annual.chargeable)} chargeable su ${hoursLabel(annual.classified)} classificate</small></div></section>
   <div class="report-metrics"><a href="#statistiche"><span>${portalEscape(chargeMonthName(chargeMonth))} · Chargeable</span><strong>${hoursLabel(month.chargeable)}</strong><small>${percentLabel(month.percent)} delle ore classificate</small></a><a href="#statistiche"><span>Non chargeable</span><strong>${hoursLabel(month.nonChargeable)}</strong><small>Nel mese selezionato</small></a><a href="#statistiche"><span>Target annuo demo</span><strong>${percentLabel(chargeTarget)}</strong><small>${annual.unclassified?hoursLabel(annual.unclassified)+' da classificare':'Ore classificate dal Timesheet'}</small></a></div>
   <section class="panel report-actions-panel"><div class="section-line"><div><span class="eyebrow">AZIONE SUCCESSIVA</span><h2>Vai direttamente al flusso</h2></div></div><div class="report-shortcuts"><a href="#statistiche">Esplora andamento e periodi ${icon('chevron')}</a><a href="#timesheet">Apri il Timesheet ${icon('chevron')}</a><a href="#commesse">Consulta le commesse ${icon('chevron')}</a></div></section>
-  ${saved.length?`<details class="panel report-saved"><summary>Report salvati <span>${saved.length}</span></summary>${suiteList(saved.map(item=>recordLink('report',item,item.data.title+' · '+item.data.period)))}</details>`:''}</div>`;
+  ${saved.length?`<details class="panel report-saved"><summary>Report salvati</summary>${suiteList(saved.map(item=>recordLink('report',item,item.data.title+' · '+item.data.period)))}</details>`:''}</div>`;
  }
  return specialPanel('Libreria report',suiteList(rows.map(item=>recordLink('report',item,item.data.title+' · '+item.data.period))),
   Object.values(reportAccess).some(list=>list.includes(role))?specialButton('Crea report','report-new','','primary'):'');

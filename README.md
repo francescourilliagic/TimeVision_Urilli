@@ -89,3 +89,6 @@ Verifica Chrome: trascinamento reale Nuova → Qualificata e Qualificata → Pro
 
 ## Coerenza del layout
 Il rapporto [AUDIT-LAYOUT.md](AUDIT-LAYOUT.md) raccoglie inventario per ruolo, campi, misure prima/dopo, correzioni e limiti. Le regole comuni sono in `src/personale/layout-system.css`; `scripts/build-people.py` genera il foglio condiviso anche per i registri nativi.
+
+## Semplificazione dei registri — 3 dicembre 2026
+Rimossi i contatori accessori degli elenchi (totali in testata, intervalli di risultati e conteggi delle colonne pipeline/report), i comandi Precedenti/Successive e la paginazione di Da fare per tutti i ruoli. Ogni elenco espone tutti i risultati disponibili e conserva ricerca, ordinamento e apertura del dettaglio. Gli indicatori operativi delle dashboard e i progressi dei processi rimangono dati di lavoro.
