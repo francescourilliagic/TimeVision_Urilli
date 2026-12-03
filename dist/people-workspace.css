@@ -277,14 +277,11 @@
 .personal-reports-search{display:block;width:min(360px,100%);margin:18px 0 4px}
 .personal-reports-search input{width:100%;min-height:44px;padding:10px 13px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px}
 .personal-reports-search input:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
-.personal-reports table th:last-child,.personal-reports table td:last-child{width:48px;text-align:right}
 .personal-reports table tbody tr{cursor:pointer}
 .personal-reports table tbody tr:hover{background:var(--soft)}
 .personal-reports table tbody th a{color:inherit;text-decoration:none}
 .personal-reports table tbody th a:hover{color:var(--pink)}
-.personal-report-open{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:8px;color:var(--muted)}
-.personal-report-open svg{width:16px;height:16px}
-.personal-report-open:focus-visible,.personal-reports table tbody th a:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+.personal-reports table tbody th a:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
 @media(max-width:620px){.personal-reports .section-line{align-items:stretch;flex-direction:column}.personal-reports .table-wrap{overflow-x:auto}.personal-reports table{min-width:620px}}
 @media(max-width:1050px){.role-metrics,.report-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}.role-dashboard-grid {grid-template-columns:minmax(0,1fr)}}
 @media(max-width:620px){.role-hero,.report-hero {align-items:stretch;flex-direction:column;padding:19px 16px;gap:10px}.role-hero h2,.report-hero h2 {font-size:21px}.role-hero .primary,.report-hero .primary {align-self:flex-start}.role-metrics,.report-metrics {gap:8px}.role-metrics>a,.report-metrics>a {padding:12px}.role-metrics strong,.report-metrics strong {font-size:21px}.role-dashboard-grid {gap:12px}.report-highlight {min-width:0}.report-shortcuts {grid-template-columns:minmax(0,1fr)}.manager-agenda-item {gap:9px}}
