@@ -76,7 +76,7 @@ Le home di Direzione, Recruiter, HR, Procurement, IT, Amministratore e Tutor ora
 Verifica Chrome: sette ruoli, quattro indicatori ciascuno, 99 destinazioni complessive senza accesso limitato, layout 390px senza overflow, nessun errore JavaScript; controllo visivo desktop e mobile. Le date del catalogo posizioni sono escluse dall’agenda operativa.
 
 ## Registro Da fare e decisioni
-Le attività disponibili sono presentate in una tabella con pratica, ambito, persona/riferimento, stato, data operativa, importo e passaggio disponibile. Un unico campo di ricerca compatto trova pratiche, persone e riferimenti. I filtri per colonna sono rimossi. Scelta delle colonne, ordinamento data e paginazione da 10 righe conservano il contesto tornando dal dettaglio. Il titolo e il pulsante Apri portano alla pratica esistente, mantenendo permessi e conferme delle azioni. Verifica Chrome su nove ruoli: ricerca, ambito, colonne, ordinamento, apertura/ritorno, nessun errore JS né overflow della pagina a 390px. La tabella scorre orizzontalmente sui dispositivi stretti.
+Le attività disponibili sono presentate in una tabella con pratica, ambito, persona/riferimento, stato, data operativa, importo e passaggio disponibile. Un unico campo di ricerca compatto trova pratiche, persone e riferimenti. I filtri per colonna sono rimossi. Scelta delle colonne e ordinamento data conservano il contesto tornando dal dettaglio. Il titolo e il pulsante Apri portano alla pratica esistente, mantenendo permessi e conferme delle azioni. Verifica Chrome su nove ruoli: ricerca, ambito, colonne, ordinamento, apertura/ritorno, nessun errore JS né overflow della pagina a 390px. La tabella scorre orizzontalmente sui dispositivi stretti.
 
 
 ## Apertura uniforme dei dettagli
@@ -92,3 +92,5 @@ Il rapporto [AUDIT-LAYOUT.md](AUDIT-LAYOUT.md) raccoglie inventario per ruolo, c
 
 ## Semplificazione dei registri — 3 dicembre 2026
 Rimossi i contatori accessori degli elenchi (totali in testata, intervalli di risultati e conteggi delle colonne pipeline/report), i comandi Precedenti/Successive e la paginazione di Da fare per tutti i ruoli. Ogni elenco espone tutti i risultati disponibili e conserva ricerca, ordinamento e apertura del dettaglio. Gli indicatori operativi delle dashboard e i progressi dei processi rimangono dati di lavoro.
+
+Il registro Da fare distingue ora tre viste compatte: Da fare (passaggio disponibile al ruolo), In attesa (pratica aperta ma senza passaggio disponibile al ruolo) e Pubblicate e concluse (risultato pubblicato o stato finale). Pubblicare una pratica la rimuove dalla coda operativa anche se rimane possibile archiviarla o ritirarla dal dettaglio. Ricerca e ordinamento operano nella vista scelta; il dettaglio resta accessibile in ogni stato.
