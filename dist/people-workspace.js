@@ -2278,15 +2278,24 @@ defineScreen('report','36','Report e condivisione',['employee','manager','hr','f
    ${row.owner===role&&row.data.recipient?specialButton('Revoca condivisione','report-revoke',id):''}</div>`);
  }
  if(role==='employee'){
-  const {annual,months}=TimeVision.chargeability(chargeYear),month=months[chargeMonth];
   const saved=rows.slice().sort((a,b)=>(b.data.period||'').localeCompare(a.data.period||''));
-  return `<div class="report-dashboard"><section class="report-hero"><div><span class="eyebrow">REPORT PERSONALE · ${chargeYear}</span><h2>Le tue ore, in sintesi.</h2><p>Chargeability calcolata dalle registrazioni del Timesheet, con il target di riferimento demo.</p><a class="primary" href="#statistiche">Apri dettaglio ore ${icon('arrow')}</a></div><div class="report-highlight"><span>Chargeability annua</span><strong>${percentLabel(annual.percent)}</strong><small>${hoursLabel(annual.chargeable)} chargeable su ${hoursLabel(annual.classified)} classificate</small></div></section>
-  <div class="report-metrics"><a href="#statistiche"><span>${portalEscape(chargeMonthName(chargeMonth))} · Chargeable</span><strong>${hoursLabel(month.chargeable)}</strong><small>${percentLabel(month.percent)} delle ore classificate</small></a><a href="#statistiche"><span>Non chargeable</span><strong>${hoursLabel(month.nonChargeable)}</strong><small>Nel mese selezionato</small></a><a href="#statistiche"><span>Target annuo demo</span><strong>${percentLabel(chargeTarget)}</strong><small>${annual.unclassified?hoursLabel(annual.unclassified)+' da classificare':'Ore classificate dal Timesheet'}</small></a></div>
-  <section class="panel report-actions-panel"><div class="section-line"><div><span class="eyebrow">AZIONE SUCCESSIVA</span><h2>Vai direttamente al flusso</h2></div></div><div class="report-shortcuts"><a href="#statistiche">Esplora andamento e periodi ${icon('chevron')}</a><a href="#timesheet">Apri il Timesheet ${icon('chevron')}</a><a href="#commesse">Consulta le commesse ${icon('chevron')}</a></div></section>
-  ${saved.length?`<details class="panel report-saved"><summary>Report salvati</summary>${suiteList(saved.map(item=>recordLink('report',item,item.data.title+' · '+item.data.period)))}</details>`:''}</div>`;
+  return `<section class="panel portal-table-panel personal-reports"><div class="section-line"><div><h2>I miei report</h2><p class="portal-muted">Riepiloghi salvati per periodo. Apri un report per esportarlo o gestirne la condivisione.</p></div>${specialButton('Crea report','report-new','','primary')}</div>
+  <label class="personal-reports-search"><span class="portal-sr-only">Cerca nei report personali</span><input id="personal-report-search" type="search" placeholder="Cerca per titolo, tipo o periodo…" autocomplete="off"></label>
+  ${saved.length?`<div class="table-wrap" tabindex="0" aria-label="Report personali salvati"><table><thead><tr><th scope="col">Report</th><th scope="col">Periodo</th><th scope="col">Tipo</th><th scope="col">Condivisione</th><th scope="col"><span class="portal-sr-only">Apri dettaglio</span></th></tr></thead><tbody>${saved.map(item=>{
+   const href='#moduli/report/'+encodeURIComponent(item.id),title=portalEscape(item.data.title),kind=portalEscape(reportKinds[item.data.dataset]||item.data.dataset),period=portalEscape(item.data.period||'—'),shared=item.data.recipient?'Condiviso':'Privato';
+   return `<tr data-personal-report-row data-search="${portalEscape([item.data.title,reportKinds[item.data.dataset],item.data.period,shared].join(' '))}"><th scope="row"><a data-record-open href="${href}">${title}</a></th><td>${period}</td><td>${kind}</td><td><span class="badge">${shared}</span></td><td><a class="personal-report-open" data-record-open href="${href}" aria-label="Apri ${title}">${icon('chevron')}</a></td></tr>`;
+  }).join('')}</tbody></table></div><p class="portal-empty" id="personal-report-empty" hidden>Nessun report trovato. Prova con altre parole.</p>`:'<p class="portal-empty">Non hai ancora salvato report. Crea il primo per ritrovare ed esportare un riepilogo per periodo.</p>'}</section>`;
  }
  return specialPanel('Libreria report',suiteList(rows.map(item=>recordLink('report',item,item.data.title+' · '+item.data.period))),
   Object.values(reportAccess).some(list=>list.includes(role))?specialButton('Crea report','report-new','','primary'):'');
+});
+document.addEventListener('input',event=>{
+ if(event.target.id!=='personal-report-search')return;
+ const query=event.target.value.trim().toLocaleLowerCase('it');
+ const rows=[...document.querySelectorAll('[data-personal-report-row]')];
+ rows.forEach(row=>{row.hidden=!row.dataset.search.toLocaleLowerCase('it').includes(query)});
+ const empty=document.querySelector('#personal-report-empty');
+ if(empty)empty.hidden=rows.some(row=>!row.hidden);
 });
 specialMutation('report-new','Definisci report',[
  field('title','Titolo'),periodField,choice('dataset','Fonte',()=>Object.entries(reportKinds).filter(([key])=>reportAccess[key].includes(role)))
