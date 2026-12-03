@@ -6,6 +6,25 @@ Primo step dopo l'analisi: la Vista Responsabile mostra i presìdi pubblicati de
 
 Portale TimeVision nell’identità AGIC. Il sito statico viene pubblicato da `dist/`.
 
+## GitHub e GitHub Pages
+
+La repository consigliata contiene **questa cartella `site/`**: codice sorgente in `src/`, sito statico in `dist/`, script, test, dipendenze bloccate (`package-lock.json`) e documentazione utile. Non caricare `archive/` né duplicare il contenuto in un'altra cartella. `dist/` è mantenuta nel repository per consentire anche la pubblicazione rapida; il workflow GitHub Actions la rigenera dal sorgente e pubblica solo quella cartella.
+
+Per collegare GitHub Pages dopo aver creato una nuova repository personale:
+
+1. Caricare il contenuto di questa cartella nella root della repository.
+2. In GitHub aprire **Settings → Pages** e impostare **Source: GitHub Actions**.
+3. Eseguire il workflow **Deploy TimeVision to GitHub Pages** nella scheda **Actions** (o fare push sul branch `main`).
+4. Copiare l’URL mostrato dal workflow riuscito.
+
+Il workflow usa il percorso standard `/<nome-repository>/`; i link relativi del sito funzionano anche quando la repository non si chiama `username.github.io`.
+
+Questa repository contiene un prototipo dimostrativo. I dati d'esempio nel codice sono pubblici; i dati inseriti nell'app vengono conservati nel browser. Non inserire dati aziendali reali, credenziali o informazioni personali. Il sito pubblicato da GitHub Pages è pubblico, salvo configurazioni GitHub Enterprise specifiche.
+
+### Istruzioni per GitHub Copilot
+
+Usare questa repository come contesto del progetto. Il file `README.md` è la guida principale; `PRODUCT.md` e `DESIGN.md` descrivono prodotto e interfaccia. Per modificare i moduli intervenire in `src/` e rigenerare `dist/` con `npm ci && npm run build`. Non modificare `dist/` a mano. La pubblicazione è gestita da `.github/workflows/pages.yml`.
+
 ## Uso e flussi
 La barra laterale raccoglie Timesheet, Presenze, Spese, Assenze, Commesse, Persone, Documenti, Crescita e Servizi. Su finestre strette si apre dal pulsante di navigazione. Le aree e le relative azioni seguono la vista di lavoro selezionata.
 
